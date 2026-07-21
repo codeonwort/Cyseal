@@ -62,35 +62,67 @@ float getLuminance(float3 color)
 	return dot(color, float3(0.2126, 0.7152, 0.0722));
 }
 
-PrevFrameInfo getReprojectedInfo(float2 currentScreenUV)
+PrevFrameInfo getReprojectedInfo(float2 currentScreenUV, float currentLinearDepth, float3 currentPositionWS)
 {
-	float2 velocity = velocityMapTexture.SampleLevel(pointSampler, currentScreenUV, 0).xy;
-	float2 screenUV = currentScreenUV - velocity;
-	float4 positionCS = textureUVToClipSpace(screenUV);
+	// Assumes prev screen size == curr screen size
+	float2 fPrevScreenSize   = float2(passUniform.screenSize);
+	float2 prevInvScreenSize = passUniform.invScreenSize;
+	
+	float2 velocity          = velocityMapTexture.SampleLevel(pointSampler, currentScreenUV, 0).xy;
+	float2 screenUV          = currentScreenUV - velocity;
+	float2 fTexel            = screenUV * fPrevScreenSize;
+	float4 positionCS        = textureUVToClipSpace(screenUV);
+	
+	float3 directLighting    = prevDirectColorTexture.SampleLevel(linearSampler, screenUV, 0).xyz;
+	float3 giLighting        = prevGiColorTexture.SampleLevel(linearSampler, screenUV, 0).xyz;
 	
 	PrevFrameInfo info;
+	info.bValid = false;
+	
 	if (uvOutOfBounds(screenUV))
 	{
-		info.bValid = false;
 		return info;
 	}
-
-	float sceneDepth        = prevSceneDepthTexture.SampleLevel(pointSampler, screenUV, 0).x;
-	float3 directLighting   = prevDirectColorTexture.SampleLevel(linearSampler, screenUV, 0).xyz;
-	float4 directMoments    = prevDirectMomentTexture.SampleLevel(pointSampler, screenUV, 0);
-	float3 giLighting       = prevGiColorTexture.SampleLevel(linearSampler, screenUV, 0).xyz;
-	float4 giMoments        = prevGiMomentTexture.SampleLevel(pointSampler, screenUV, 0);
-
-	info.bValid             = true;
-	info.positionWS         = clipSpaceToWorldSpace(positionCS, sceneUniform.prevViewProjInvMatrix);
-	info.linearDepth        = getLinearDepth(screenUV, sceneDepth, sceneUniform.projInvMatrix); // Assume projInv is invariant
-	info.directLighting     = directLighting;
-	info.directHistoryCount = directMoments.z;
-	info.directMoments      = directMoments.xy;
-	info.giLighting         = giLighting;
-	info.giHistoryCount     = giMoments.z;
-	info.giMoments          = giMoments.xy;
 	
+	float2 tabDir = step(frac(fTexel), float2(0.5, 0.5)) - 0.5;
+	float2 tabDeltaUV = tabDir * prevInvScreenSize;
+	
+	for (int dy = 0; dy <= 1; dy++)
+	{
+		for (int dx = 0; dx <= 1; dx++)
+		{
+			float2 tabUV = screenUV + float2(dx, dy) * tabDeltaUV;
+			float2 unscaledTabUV = tabUV * fPrevScreenSize * sceneUniform.unscaledScreenResolution.zw;
+			
+			float sceneDepth = prevSceneDepthTexture.SampleLevel(pointSampler, tabUV, 0).x;
+			// Use unscaled UV because projInv was built without knowing resolution scaling.
+			// Also assume projInv is same for prev and curr frames.
+			float linearDepth = getLinearDepth(unscaledTabUV, sceneDepth, sceneUniform.projInvMatrix);
+			float4 directMoments = prevDirectMomentTexture.SampleLevel(pointSampler, tabUV, 0);
+			float4 giMoments = prevGiMomentTexture.SampleLevel(pointSampler, tabUV, 0);
+			
+			float3 positionWS = getWorldPositionFromSceneDepth(unscaledTabUV, sceneDepth, sceneUniform.prevViewProjInvMatrix);
+			
+			float depthDiff = abs(linearDepth - currentLinearDepth) / currentLinearDepth;
+			bool bReproject = (length(positionWS - currentPositionWS) <= 0.05) || (depthDiff <= 0.03);
+			
+			if (bReproject)
+			{
+				info.bValid             = true;
+				info.positionWS         = positionWS;
+				info.linearDepth        = linearDepth;
+				info.directLighting     = directLighting;
+				info.directHistoryCount = directMoments.z;
+				info.directMoments      = directMoments.xy;
+				info.giLighting         = giLighting;
+				info.giHistoryCount     = giMoments.z;
+				info.giMoments          = giMoments.xy;
+				
+				break;
+			}
+		}
+	}
+
 	return info;
 }
 
@@ -125,20 +157,13 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 		giMoments.x = getLuminance(giLighting);
 		giMoments.y = giMoments.x * giMoments.x;
 		
-		// Temporal reprojection
-		PrevFrameInfo prevFrame = getReprojectedInfo(screenUV);
-		bool bTemporalReprojection = false;
-		if (passUniform.bInvalidateHistory == 0)
-		{
-			float depthDiff = abs(prevFrame.linearDepth - linearDepth) / linearDepth;
-			bTemporalReprojection = prevFrame.bValid && depthDiff <= 0.03;
-		}
+		PrevFrameInfo prevFrame = getReprojectedInfo(screenUV, linearDepth, positionWS);
 		
 		float3 prevDirectLighting = 0;
 		float2 prevDirectMoments = 0;
 		float3 prevGiLighting = 0;
 		float2 prevGiMoments = 0;
-		if (bTemporalReprojection)
+		if (prevFrame.bValid && (passUniform.bInvalidateHistory == 0))
 		{
 			directHistoryCount = prevFrame.directHistoryCount;
 			prevDirectLighting = prevFrame.directLighting;
@@ -163,8 +188,6 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 			giHistoryCount = min(giHistoryCount, MAX_HISTORY);
 		}
 	}
-
-	//variance = max(0.0, moments.y - moments.x * moments.x);
 	
 	currentDirectColorTexture[texel]  = float4(directLighting, 1);
 	currentDirectMomentTexture[texel] = float4(directMoments, directHistoryCount, 1);
