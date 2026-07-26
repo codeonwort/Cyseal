@@ -297,6 +297,8 @@ void IndirectDiffusePass::resizeTextures(RenderCommandList* commandList, uint32 
 	}
 
 	commandList->enqueueDeferredDealloc(raytracingTexture.release(), true);
+	commandList->enqueueDeferredDealloc(raytracingSRV.release(), true);
+	commandList->enqueueDeferredDealloc(raytracingUAV.release(), true);
 
 	TextureCreateParams rayTexDesc = TextureCreateParams::texture2D(
 		PF_colorHistory, ETextureAccessFlags::SRV | ETextureAccessFlags::UAV, unscaledHistoryWidth, unscaledHistoryHeight);
@@ -326,18 +328,21 @@ void IndirectDiffusePass::resizeTextures(RenderCommandList* commandList, uint32 
 	colorHistory.resizeTextures(commandList, unscaledHistoryWidth, unscaledHistoryHeight);
 	momentHistory.resizeTextures(commandList, unscaledHistoryWidth, unscaledHistoryHeight);
 
-	Texture* stbnTexture = gTextureManager->getSTBNVec3Cosine()->getGPUResource().get();
-	stbnSRV = UniquePtr<ShaderResourceView>(device->createSRV(stbnTexture,
-		ShaderResourceViewDesc{
-			.format              = stbnTexture->getCreateParams().format,
-			.viewDimension       = ESRVDimension::Texture3D,
-			.texture3D           = Texture3DSRVDesc{
-				.mostDetailedMip = 0,
-				.mipLevels       = stbnTexture->getCreateParams().mipLevels,
-				.minLODClamp     = 0.0f,
-			},
-		}
-	));
+	if (stbnSRV == nullptr)
+	{
+		Texture* stbnTexture = gTextureManager->getSTBNVec3Cosine()->getGPUResource().get();
+		stbnSRV = UniquePtr<ShaderResourceView>(device->createSRV(stbnTexture,
+			ShaderResourceViewDesc{
+				.format              = stbnTexture->getCreateParams().format,
+				.viewDimension       = ESRVDimension::Texture3D,
+				.texture3D           = Texture3DSRVDesc{
+					.mostDetailedMip = 0,
+					.mipLevels       = stbnTexture->getCreateParams().mipLevels,
+					.minLODClamp     = 0.0f,
+				},
+			}
+		));
+	}
 }
 
 void IndirectDiffusePass::resizeHitGroupShaderTable(uint32 swapchainIndex, uint32 maxRecords)

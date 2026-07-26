@@ -62,4 +62,9 @@ private:
 
 	UniquePtr<Texture>              varianceTextures[2];
 	UniquePtr<UnorderedAccessView>  varianceUAVs[2];
+
+	UniquePtr<Buffer>               lowHistoryTileBuffer; // 8x8 tiles with any pixel history < 4 frames after disocclusion.
+	UniquePtr<UnorderedAccessView>  lowHistoryTileUAV;
+	UniquePtr<Buffer>               lowHistoryTileArgsBuffer;
+	UniquePtr<UnorderedAccessView>  lowHistoryTileArgsUAV;
 };

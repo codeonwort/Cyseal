@@ -93,6 +93,7 @@ void BilateralBlur::renderBilateralBlur(RenderCommandList* commandList, const Fr
 	resizeTexture(commandList, passInput.imageWidth, passInput.imageHeight);
 
 	initPhase(commandList, frameInfo, passInput);
+	// #wip: Add phase for 7x7 bilateral filter for pixels with history < 4
 	blurPhase(commandList, frameInfo, passInput);
 }
 
@@ -102,6 +103,10 @@ void BilateralBlur::resizeTexture(RenderCommandList* commandList, uint32 width, 
 		return texture == nullptr
 			|| texture->getCreateParams().width != width
 			|| texture->getCreateParams().height != height;
+	};
+	auto bufferNullOrWrongSize = [](const UniquePtr<Buffer>& buffer, uint64 size) -> bool {
+		return buffer == nullptr
+			|| buffer->getCreateParams().sizeInBytes != size;
 	};
 
 	auto createSingleMipUAV = [device = device](Texture* texture, uint32 targetMip) -> UniquePtr<UnorderedAccessView> {
@@ -146,6 +151,63 @@ void BilateralBlur::resizeTexture(RenderCommandList* commandList, uint32 width, 
 
 			varianceUAVs[i] = createSingleMipUAV(varianceTextures[i].get(), 0);
 		}
+	}
+
+	const uint32 lowHistoryTileCount = ((width + 7) / 8) * ((height + 7) / 8);
+	const uint64 lowHistoryTileBufferSize = sizeof(uint32) * lowHistoryTileCount;
+	if (bufferNullOrWrongSize(lowHistoryTileBuffer, sizeof(uint32) * lowHistoryTileCount))
+	{
+		commandList->enqueueDeferredDealloc(lowHistoryTileBuffer.release(), true);
+		commandList->enqueueDeferredDealloc(lowHistoryTileUAV.release(), true);
+
+		lowHistoryTileBuffer = UniquePtr<Buffer>(device->createBuffer(
+			BufferCreateParams{
+				.sizeInBytes = lowHistoryTileBufferSize,
+				.alignment   = 0,
+				.accessFlags = EBufferAccessFlags::UAV,
+			}
+		));
+		lowHistoryTileUAV = UniquePtr<UnorderedAccessView>(device->createUAV(lowHistoryTileBuffer.get(),
+			UnorderedAccessViewDesc{
+				.format        = EPixelFormat::UNKNOWN,
+				.viewDimension = EUAVDimension::Buffer,
+				.buffer        = BufferUAVDesc{
+					.firstElement         = 0,
+					.numElements          = lowHistoryTileCount,
+					.structureByteStride  = sizeof(uint32),
+					.counterOffsetInBytes = 0,
+					.flags                = EBufferUAVFlags::None,
+				},
+			}
+		));
+	}
+
+	if (lowHistoryTileArgsBuffer == nullptr) // Fixed size; only null check
+	{
+		commandList->enqueueDeferredDealloc(lowHistoryTileArgsBuffer.release(), true);
+		commandList->enqueueDeferredDealloc(lowHistoryTileArgsUAV.release(), true);
+
+		const uint32 lowHistoryTileArgsCount = 4;
+		lowHistoryTileArgsBuffer = UniquePtr<Buffer>(device->createBuffer(
+			BufferCreateParams{
+				.sizeInBytes = sizeof(uint32) * lowHistoryTileArgsCount,
+				.alignment   = 0,
+				.accessFlags = EBufferAccessFlags::UAV,
+			}
+		));
+		lowHistoryTileArgsUAV = UniquePtr<UnorderedAccessView>(device->createUAV(lowHistoryTileArgsBuffer.get(),
+			UnorderedAccessViewDesc{
+				.format        = EPixelFormat::UNKNOWN,
+				.viewDimension = EUAVDimension::Buffer,
+				.buffer        = BufferUAVDesc{
+					.firstElement         = 0,
+					.numElements          = lowHistoryTileArgsCount,
+					.structureByteStride  = sizeof(uint32),
+					.counterOffsetInBytes = 0,
+					.flags                = EBufferUAVFlags::None,
+				},
+			}
+		));
 	}
 }
 
