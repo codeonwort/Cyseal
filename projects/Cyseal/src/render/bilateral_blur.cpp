@@ -128,7 +128,7 @@ void BilateralBlur::resizeTexture(RenderCommandList* commandList, uint32 width, 
 			PF_scratch, ETextureAccessFlags::UAV, width, height, 1, 1, 0);
 
 		colorScratch = UniquePtr<Texture>(device->createTexture(colorDesc));
-		colorScratch->setDebugName(L"RT_BilateralBlurColorScratch");
+		colorScratch->setDebugName(L"RT_SVGF_ColorScratch");
 
 		colorScratchUAV = createSingleMipUAV(colorScratch.get(), 0);
 	}
@@ -144,7 +144,7 @@ void BilateralBlur::resizeTexture(RenderCommandList* commandList, uint32 width, 
 				PF_variance, ETextureAccessFlags::UAV, width, height);
 
 			wchar_t debugName[128];
-			std::swprintf(debugName, _countof(debugName), L"RT_Variance_%u", i);
+			std::swprintf(debugName, _countof(debugName), L"RT_SVGF_Variance_%u", i);
 
 			varianceTextures[i] = UniquePtr<Texture>(device->createTexture(texDesc));
 			varianceTextures[i]->setDebugName(debugName);
@@ -167,6 +167,8 @@ void BilateralBlur::resizeTexture(RenderCommandList* commandList, uint32 width, 
 				.accessFlags = EBufferAccessFlags::UAV,
 			}
 		));
+		lowHistoryTileBuffer->setDebugName(L"Buffer_SVGF_LowHistoryTileCoord");
+
 		lowHistoryTileUAV = UniquePtr<UnorderedAccessView>(device->createUAV(lowHistoryTileBuffer.get(),
 			UnorderedAccessViewDesc{
 				.format        = EPixelFormat::UNKNOWN,
@@ -192,9 +194,11 @@ void BilateralBlur::resizeTexture(RenderCommandList* commandList, uint32 width, 
 			BufferCreateParams{
 				.sizeInBytes = sizeof(uint32) * lowHistoryTileArgsCount,
 				.alignment   = 0,
-				.accessFlags = EBufferAccessFlags::UAV,
+				.accessFlags = EBufferAccessFlags::UAV | EBufferAccessFlags::CPU_WRITE,
 			}
 		));
+		lowHistoryTileArgsBuffer->setDebugName(L"Buffer_SVGF_LowHistoryTileCounter");
+
 		lowHistoryTileArgsUAV = UniquePtr<UnorderedAccessView>(device->createUAV(lowHistoryTileArgsBuffer.get(),
 			UnorderedAccessViewDesc{
 				.format        = EPixelFormat::UNKNOWN,
@@ -218,9 +222,16 @@ void BilateralBlur::initPhase(RenderCommandList* commandList, const FrameInfo& f
 	const uint32 currFrame = frameInfo.frameID % 2;
 	const uint32 prevFrame = (frameInfo.frameID + 1) % 2;
 
+	uint32 zeroValues[4] = { 0, 1, 1, 0 };
+	lowHistoryTileArgsBuffer->singleWriteToGPU(commandList, zeroValues, sizeof(zeroValues), 0);
+
 	auto varianceTexture = varianceTextures[currFrame].get();
 	auto varianceUAV = varianceUAVs[currFrame].get();
 
+	BufferBarrierAuto bufferBarriers[] = {
+		{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, lowHistoryTileBuffer.get() },
+		{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, lowHistoryTileArgsBuffer.get() },
+	};
 	TextureBarrierAuto textureBarriers[] = {
 		TextureBarrierAuto::toShaderResource(passInput.inMomentTexture, EBarrierSync::COMPUTE_SHADING),
 		TextureBarrierAuto::toUnorderedAccess(varianceTexture, EBarrierSync::COMPUTE_SHADING),
@@ -231,6 +242,8 @@ void BilateralBlur::initPhase(RenderCommandList* commandList, const FrameInfo& f
 	ShaderParameterTable SPT{};
 	SPT.pushConstants("pushConstants", { passInput.imageWidth, passInput.imageHeight });
 	SPT.texture("momentTexture", passInput.inMomentSRV);
+	SPT.rwBuffer("rwTileCoordBuffer", lowHistoryTileUAV.get());
+	SPT.rwBuffer("rwTileCounterBuffer", lowHistoryTileArgsUAV.get());
 	SPT.rwTexture("rwVarianceTexture", varianceUAV);
 
 	auto pipelineState = initPipelineState.get();
