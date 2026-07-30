@@ -99,7 +99,7 @@ void BilateralBlur::renderBilateralBlur(RenderCommandList* commandList, const Fr
 
 void BilateralBlur::resizeTexture(RenderCommandList* commandList, uint32 width, uint32 height)
 {
-	auto nullOrWrongSize = [](const UniquePtr<Texture>& texture, uint32 width, uint32 height) -> bool {
+	auto textureNullOrWrongSize = [](const UniquePtr<Texture>& texture, uint32 width, uint32 height) -> bool {
 		return texture == nullptr
 			|| texture->getCreateParams().width != width
 			|| texture->getCreateParams().height != height;
@@ -119,7 +119,7 @@ void BilateralBlur::resizeTexture(RenderCommandList* commandList, uint32 width, 
 		));
 	};
 
-	if (nullOrWrongSize(colorScratch, width, height))
+	if (textureNullOrWrongSize(colorScratch, width, height))
 	{
 		commandList->enqueueDeferredDealloc(colorScratch.release(), true);
 		commandList->enqueueDeferredDealloc(colorScratchUAV.release(), true);
@@ -135,7 +135,7 @@ void BilateralBlur::resizeTexture(RenderCommandList* commandList, uint32 width, 
 
 	for (uint32 i = 0; i < 2; ++i)
 	{
-		if (nullOrWrongSize(varianceTextures[i], width, height))
+		if (textureNullOrWrongSize(varianceTextures[i], width, height))
 		{
 			commandList->enqueueDeferredDealloc(varianceTextures[i].release(), true);
 			commandList->enqueueDeferredDealloc(varianceUAVs[i].release(), true);
