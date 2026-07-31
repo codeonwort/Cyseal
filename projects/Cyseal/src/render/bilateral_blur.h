@@ -41,7 +41,8 @@ private:
 	void resizeTexture(RenderCommandList* commandList, uint32 width, uint32 height);
 
 	void initPhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const BilateralBlurInput& passInput);
-	void blurPhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const BilateralBlurInput& passInput);
+	void simpleBlurPhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const BilateralBlurInput& passInput);
+	void varianceGuidedFilterPhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const BilateralBlurInput& passInput);
 
 private:
 	RenderDevice*                   device = nullptr;
@@ -53,9 +54,13 @@ private:
 	VolatileDescriptorHelper        initPassDescriptor;
 	DescriptorIndexTracker          initDescriptorTracker;
 
-	UniquePtr<ComputePipelineState> blurPipelineState;
-	VolatileDescriptorHelper        blurPassDescriptor;
-	DescriptorIndexTracker          blurDescriptorTracker;
+	UniquePtr<ComputePipelineState> simpleBlurPipelineState;
+	VolatileDescriptorHelper        simpleBlurPassDescriptor;
+	DescriptorIndexTracker          simpleBlurDescriptorTracker;
+
+	UniquePtr<ComputePipelineState> varianceGuidedFilterPipelineState;
+	VolatileDescriptorHelper        varianceGuidedFilterPassDescriptor;
+	DescriptorIndexTracker          varianceGuidedFilterDescriptorTracker;
 
 	UniquePtr<Texture>              colorScratch;
 	UniquePtr<UnorderedAccessView>  colorScratchUAV;

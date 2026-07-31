@@ -99,6 +99,7 @@
     </FxCompile>
     <FxCompile Include="..\..\shaders\bilateral_blur_init.hlsl" />
     <FxCompile Include="..\..\shaders\path_tracing_final_merge.hlsl" />
+    <FxCompile Include="..\..\shaders\bilateral_blur_7x7.hlsl" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="amd">

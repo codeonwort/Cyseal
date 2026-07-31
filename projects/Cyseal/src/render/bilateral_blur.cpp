@@ -10,17 +10,30 @@
 // Each renderBilateralBlur() call requires N blur count, where N is given by BilateralBlurInput::blurCount.
 #define MAX_BLUR_COUNT_PER_FRAME 256
 
-struct BlurUniform
+struct SimpleBlurPassUniform
 {
-	float kernelAndOffset[4 * 25];
-	float cPhi;
-	float nPhi;
-	float pPhi;
-	float _pad0;
-	uint32 textureWidth;
-	uint32 textureHeight;
-	uint32 bSkipBlur;
-	uint32 lastPhase;
+	float     kernelAndOffset[4 * 49]; // (kernel, offsetX, offsetY, _unused)
+	float     cPhi;
+	float     nPhi;
+	float     pPhi;
+	float     _pad0;
+	uint32    textureWidth;
+	uint32    textureHeight;
+	uint32    _pad1;
+	uint32    _pad2;
+};
+
+struct SVGFPassUniform
+{
+	float     kernelAndOffset[4 * 25];
+	float     cPhi;
+	float     nPhi;
+	float     pPhi;
+	float     _pad0;
+	uint32    textureWidth;
+	uint32    textureHeight;
+	uint32    bSkipBlur;
+	uint32    lastPhase;
 };
 
 void BilateralBlur::initialize(RenderDevice* inDevice)
@@ -31,7 +44,8 @@ void BilateralBlur::initialize(RenderDevice* inDevice)
 	const uint32 maxFramesInFlight = device->maxFramesInFlight();
 
 	initPassDescriptor.initialize(L"BilateralBlurInit", maxFramesInFlight, 0);
-	blurPassDescriptor.initialize(L"BilateralBlur", maxFramesInFlight, sizeof(BlurUniform));
+	simpleBlurPassDescriptor.initialize(L"BilateralBlurSimple", maxFramesInFlight, sizeof(SimpleBlurPassUniform));
+	varianceGuidedFilterPassDescriptor.initialize(L"BilateralBlurStep", maxFramesInFlight, sizeof(SVGFPassUniform));
 
 	// Init pipeline
 	{
@@ -46,13 +60,26 @@ void BilateralBlur::initialize(RenderDevice* inDevice)
 		delete shader;
 	}
 
-	// Blur pipeline
+	// SimpleBlur pipeline
 	{
-		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "BilateralBlurCS");
+		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "BilateralBlurSimpleCS");
+		shader->declarePushConstants();
+		shader->loadFromFile(L"bilateral_blur_7x7.hlsl", "mainCS");
+
+		simpleBlurPipelineState = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
+			ComputePipelineDesc{ .cs = shader, .nodeMask = 0 }
+		));
+
+		delete shader;
+	}
+
+	// VarianceGuidedFilter pipeline
+	{
+		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "VarianceGuidedFilterCS");
 		shader->declarePushConstants({ { "pushConstants", 2} });
 		shader->loadFromFile(L"bilateral_blur.hlsl", "mainCS");
 
-		blurPipelineState = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
+		varianceGuidedFilterPipelineState = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
 			ComputePipelineDesc{ .cs = shader, .nodeMask = 0 }
 		));
 
@@ -63,7 +90,8 @@ void BilateralBlur::initialize(RenderDevice* inDevice)
 void BilateralBlur::resetPerFrameResources(const FrameInfo& frameInfo)
 {
 	initDescriptorTracker.reset();
-	blurDescriptorTracker.reset();
+	simpleBlurDescriptorTracker.reset();
+	varianceGuidedFilterDescriptorTracker.reset();
 	currentNumBlurs = 0;
 
 	// #todo-rhi: Now it's distant from actual SPT setup, more error prone.
@@ -74,13 +102,26 @@ void BilateralBlur::resetPerFrameResources(const FrameInfo& frameInfo)
 	initPassDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles * maxBlursPerFrame);
 
 	requiredVolatiles = 0;
+	requiredVolatiles += 1; // sceneUniform
+	requiredVolatiles += 1; // passUniform
+	requiredVolatiles += 1; // inTileCoordBuffer
+	requiredVolatiles += 2; // inGBuffer0Texture, inGBuffer1Texture
+	requiredVolatiles += 1; // inHistoryTexture
+	requiredVolatiles += 1; // inDepthTexture
+	requiredVolatiles += 1; // inColorTexture
+	requiredVolatiles += 1; // inVarianceTexture
+	requiredVolatiles += 1; // outColorTexture
+	requiredVolatiles += 1; // outVarianceTexture
+	simpleBlurPassDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles * maxBlursPerFrame);
+
+	requiredVolatiles = 0;
 	requiredVolatiles += 1; // pushConstants
 	requiredVolatiles += 1; // sceneUniform
 	requiredVolatiles += 1; // blurUniform
 	requiredVolatiles += 3; // inDepthTexture, inGBuffer0Texture, inGBuffer1Texture
 	requiredVolatiles += 2; // inColorTexture, outColorTexture
 	requiredVolatiles += 2; // inVarianceTexture, outVarianceTexture
-	blurPassDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles * maxBlursPerFrame);
+	varianceGuidedFilterPassDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles * maxBlursPerFrame);
 }
 
 void BilateralBlur::renderBilateralBlur(RenderCommandList* commandList, const FrameInfo& frameInfo, const BilateralBlurInput& passInput)
@@ -93,8 +134,8 @@ void BilateralBlur::renderBilateralBlur(RenderCommandList* commandList, const Fr
 	resizeTexture(commandList, passInput.imageWidth, passInput.imageHeight);
 
 	initPhase(commandList, frameInfo, passInput);
-	// #wip: Add phase for 7x7 bilateral filter for pixels with history < 4
-	blurPhase(commandList, frameInfo, passInput);
+	simpleBlurPhase(commandList, frameInfo, passInput);
+	varianceGuidedFilterPhase(commandList, frameInfo, passInput);
 }
 
 void BilateralBlur::resizeTexture(RenderCommandList* commandList, uint32 width, uint32 height)
@@ -257,7 +298,13 @@ void BilateralBlur::initPhase(RenderCommandList* commandList, const FrameInfo& f
 	commandList->dispatchCompute(dispatchX, dispatchY, 1);
 }
 
-void BilateralBlur::blurPhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const BilateralBlurInput& passInput)
+void BilateralBlur::simpleBlurPhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const BilateralBlurInput& passInput)
+{
+	// #wip: simpleBlurPhase()
+	// 7x7 bilateral filter for pixels with history < 4
+}
+
+void BilateralBlur::varianceGuidedFilterPhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const BilateralBlurInput& passInput)
 {
 	SCOPED_DRAW_EVENT(commandList, BilateralBlurIteration);
 
@@ -266,7 +313,7 @@ void BilateralBlur::blurPhase(RenderCommandList* commandList, const FrameInfo& f
 
 	// Update uniforms.
 	{
-		BlurUniform uboData;
+		SVGFPassUniform uboData;
 		int32 k = 0;
 		float kernel1D[3] = { 1.0f, 2.0f / 3.0f, 1.0f / 6.0f };
 		for (int32 y = -2; y <= 2; ++y)
@@ -288,15 +335,15 @@ void BilateralBlur::blurPhase(RenderCommandList* commandList, const FrameInfo& f
 		uboData.bSkipBlur = (uint32)false;
 		uboData.lastPhase = (uint32)(passInput.blurCount - 1);
 
-		auto uniformCBV = blurPassDescriptor.getUniformCBV(frameInfo);
-		uniformCBV->writeToGPU(commandList, &uboData, sizeof(BlurUniform));
+		auto uniformCBV = varianceGuidedFilterPassDescriptor.getUniformCBV(frameInfo);
+		uniformCBV->writeToGPU(commandList, &uboData, sizeof(SVGFPassUniform));
 	}
 
-	commandList->setComputePipelineState(blurPipelineState.get());
+	commandList->setComputePipelineState(varianceGuidedFilterPipelineState.get());
 
 	// Bind shader parameters.
-	DescriptorHeap* volatileHeap   = blurPassDescriptor.getDescriptorHeap(frameInfo);
-	ConstantBufferView* uniformCBV = blurPassDescriptor.getUniformCBV(frameInfo);
+	DescriptorHeap* volatileHeap   = varianceGuidedFilterPassDescriptor.getDescriptorHeap(frameInfo);
+	ConstantBufferView* uniformCBV = varianceGuidedFilterPassDescriptor.getUniformCBV(frameInfo);
 
 	Texture*             blurInputTexture   = passInput.inColorTexture;
 	UnorderedAccessView* blurInputUAV       = passInput.inColorUAV;
@@ -353,7 +400,7 @@ void BilateralBlur::blurPhase(RenderCommandList* commandList, const FrameInfo& f
 		SPT.rwTexture("outColorTexture", blurOutputUAV);
 		SPT.rwTexture("outVarianceTexture", outVarianceUAV);
 
-		commandList->bindComputeShaderParameters(blurPipelineState.get(), &SPT, volatileHeap, &blurDescriptorTracker);
+		commandList->bindComputeShaderParameters(varianceGuidedFilterPipelineState.get(), &SPT, volatileHeap, &varianceGuidedFilterDescriptorTracker);
 
 		uint32 groupX = (passInput.imageWidth + 7) / 8, groupY = (passInput.imageHeight + 7) / 8;
 		commandList->dispatchCompute(groupX, groupY, 1);
