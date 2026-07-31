@@ -48,6 +48,8 @@ void mainCS(uint3 tid : SV_DispatchThreadID, uint3 gtid : SV_GroupThreadID)
 	float history = sampleData.z;
 	bool shouldCheckAny = WaveActiveAllTrue(history <= 4);
 	
+	// history 1 -> zero variance -> no filter... Let's artificially boost variance.
+	if (history <= 4.0) variance = max(variance, 8.0);
 	rwVarianceTexture[tid.xy] = variance;
 	
 	if (gtid.x == 0 && gtid.y == 0 && shouldCheckAny)

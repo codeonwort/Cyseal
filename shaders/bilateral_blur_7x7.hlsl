@@ -24,7 +24,7 @@ StructuredBuffer<uint>         inTileCoordBuffer;
 Texture2D<GBUFFER0_DATATYPE>   inGBuffer0Texture;
 Texture2D<GBUFFER1_DATATYPE>   inGBuffer1Texture;
 Texture2D<float>               inDepthTexture;
-Texture2D<float4>              inHistoryTexture; // #wip: history is packed with moments :(
+Texture2D<float4>              inHistoryTexture;
 RWTexture2D<float4>            inColorTexture;
 RWTexture2D<float4>            outColorTexture;
 
@@ -130,18 +130,16 @@ void mainCS(uint3 groupThreadID : SV_GroupThreadID, uint3 groupID : SV_GroupID)
 			continue;
 		}
 		
-		const float svgf_eps = 1e-6;
-		
 		float3 diff;
 		float distSq;
 
 		// Color variance is too high. Use albedo weights instead.
-#if 0
+#if 1
+		float colorWeight = 1;
+#else
 		diff = color0 - color1;
 		distSq = dot(diff, diff);
 		float colorWeight = min(1.0, exp(-distSq / passUniform.cPhi));
-#else
-		float colorWeight = 1;
 #endif
 
 #if 0
@@ -152,13 +150,21 @@ void mainCS(uint3 groupThreadID : SV_GroupThreadID, uint3 groupID : SV_GroupID)
 		float albedoWeight = min(1.0, exp(-distSq / passUniform.cPhi));
 #endif
 
+#if 0
+		float normalWeight = 1;
+#else
 		diff = normal0 - normal1;
 		distSq = max(0.0, dot(diff, diff));
 		float normalWeight = min(1.0, exp(-distSq / passUniform.nPhi));
+#endif
 
+#if 0
+		float posWeight = 1;
+#else
 		diff = pos0 - pos1;
 		distSq = dot(diff, diff);
 		float posWeight = min(1.0, exp(-distSq / passUniform.pPhi));
+#endif
 
 		float weight = colorWeight * albedoWeight * normalWeight * posWeight;
 		sum += color1 * weight * kernel;

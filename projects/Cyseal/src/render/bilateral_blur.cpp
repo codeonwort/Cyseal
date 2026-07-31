@@ -125,7 +125,6 @@ void BilateralBlur::resetPerFrameResources(const FrameInfo& frameInfo)
 	requiredVolatiles += 1; // sceneUniform
 	requiredVolatiles += 1; // blurUniform
 	requiredVolatiles += 3; // inDepthTexture, inGBuffer0Texture, inGBuffer1Texture
-	requiredVolatiles += 1; // inHistoryTexture
 	requiredVolatiles += 2; // inColorTexture, outColorTexture
 	requiredVolatiles += 2; // inVarianceTexture, outVarianceTexture
 	varianceGuidedFilterPassDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles * maxBlursPerFrame);
@@ -484,7 +483,6 @@ void BilateralBlur::varianceGuidedFilterPhase(RenderCommandList* commandList, co
 		SPT.texture("inGBuffer0Texture", passInput.inGBuffer0SRV);
 		SPT.texture("inGBuffer1Texture", passInput.inGBuffer1SRV);
 		SPT.texture("inDepthTexture", passInput.inSceneDepthSRV);
-		SPT.texture("inHistoryTexture", passInput.inMomentSRV);
 		SPT.rwTexture("inColorTexture", blurInputUAV);
 		SPT.rwTexture("inVarianceTexture", inVarianceUAV);
 		SPT.rwTexture("outColorTexture", blurOutputUAV);
