@@ -75,9 +75,9 @@ uint packUint16x2(uint x, uint y)
 }
 
 [numthreads(8, 8, 1)]
-void mainCS(uint3 groupThreadID : SV_GroupThreadID, uint groupIndex : SV_GroupIndex)
+void mainCS(uint3 groupThreadID : SV_GroupThreadID, uint3 groupID : SV_GroupID)
 {
-	uint tileCoordPacked = inTileCoordBuffer.Load(groupIndex);
+	uint tileCoordPacked = inTileCoordBuffer.Load(groupID.x);
 	uint2 tileCoord = unpackUint16x2(tileCoordPacked);
 	uint2 texel = tileCoord + groupThreadID.xy;
 	
@@ -135,11 +135,16 @@ void mainCS(uint3 groupThreadID : SV_GroupThreadID, uint groupIndex : SV_GroupIn
 		float3 diff;
 		float distSq;
 
+		// Color variance is too high. Use albedo weights instead.
+#if 0
 		diff = color0 - color1;
 		distSq = dot(diff, diff);
 		float colorWeight = min(1.0, exp(-distSq / passUniform.cPhi));
+#else
+		float colorWeight = 1;
+#endif
 
-#if 1
+#if 0
 		float albedoWeight = 1;
 #else
 		diff = albedo0 - albedo1;

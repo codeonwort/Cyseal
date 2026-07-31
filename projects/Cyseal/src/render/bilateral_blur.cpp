@@ -105,6 +105,7 @@ void BilateralBlur::resetPerFrameResources(const FrameInfo& frameInfo)
 	uint32 requiredVolatiles = 0;
 	requiredVolatiles += 1; // pushConstants
 	requiredVolatiles += 1; // momentTexture
+	requiredVolatiles += 2; // rwTileCoordBuffer, rwTileCounterBuffer
 	requiredVolatiles += 1; // rwVarianceTexture
 	initPassDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles * maxBlursPerFrame);
 
