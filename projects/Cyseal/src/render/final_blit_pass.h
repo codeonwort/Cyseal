@@ -5,6 +5,7 @@
 #include "rhi/pipeline_state.h"
 #include "rhi/gpu_resource_binding.h"
 #include "rhi/gpu_resource.h"
+#include "rhi/texture_kind.h"
 #include "util/volatile_descriptor.h"
 
 class RenderCommandList;
@@ -13,8 +14,9 @@ class ShaderResourceView;
 struct FinalBlitPassInput
 {
 	ConstantBufferView* sceneUniformCBV;
-	Texture*            renderTarget; // If null we're rendering to backbuffer.
+	TextureKind*        renderTarget; // Swapchain image or regular 2D texture
 	RenderTargetView*   renderTargetRTV;
+	bool                bRenderTargetIsSwapChain; // #todo-rhi: Add a flag to TextureKind and remove this param?
 	Texture*            sourceTexture;
 	ShaderResourceView* sourceSRV;
 };
@@ -35,7 +37,7 @@ public:
 	void renderFinalBlit(RenderCommandList* commandList, const FrameInfo& frameInfo, const FinalBlitPassInput& passInput);
 
 private:
-	GraphicsPipelineState* getPipelineState(Texture* renderTarget) const;
+	GraphicsPipelineState* getPipelineState(TextureKind* renderTarget, bool bIsSwapChain) const;
 
 private:
 	RenderDevice*                            device = nullptr;

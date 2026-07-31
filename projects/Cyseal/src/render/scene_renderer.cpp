@@ -1082,11 +1082,12 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			SCOPED_DRAW_EVENT(commandList, FinalBlit);
 
 			FinalBlitPassInput passInput{
-				.sceneUniformCBV = sceneUniformCBV,
-				.renderTarget    = renderOptions.finalRenderTarget,
-				.renderTargetRTV = finalBlitRTV,
-				.sourceTexture   = presentInfo.colorTexture,
-				.sourceSRV       = presentInfo.colorSRV,
+				.sceneUniformCBV          = sceneUniformCBV,
+				.renderTarget             = finalBlitTarget,
+				.renderTargetRTV          = finalBlitRTV,
+				.bRenderTargetIsSwapChain = bRenderToBackbuffer,
+				.sourceTexture            = presentInfo.colorTexture,
+				.sourceSRV                = presentInfo.colorSRV,
 			};
 			finalBlitPass->renderFinalBlit(commandList, frameInfo, passInput);
 		}

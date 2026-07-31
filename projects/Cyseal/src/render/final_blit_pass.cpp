@@ -14,6 +14,7 @@ void FinalBlitPass::initialize(RenderDevice* inDevice, uint32 inMaxBlitOperation
 	const uint32 maxFramesInFlight = device->maxFramesInFlight();
 	if (device->getCreateParams().swapChainParams.bHeadless == false)
 	{
+		// #todo-rhi: Assumes single display and backbuffer format is not changed at runtime :(
 		rtvFormats.push_back(device->getSwapChain()->getBackbufferFormat());
 		rtvIndexForSwapChain = 0;
 	}
@@ -100,13 +101,9 @@ void FinalBlitPass::renderFinalBlit(RenderCommandList* commandList, const FrameI
 	currentBlitOperations += 1;
 
 	std::vector<TextureBarrierAuto> textureBarriers = {
-		TextureBarrierAuto::toShaderResource(passInput.sourceTexture, EBarrierSync::PIXEL_SHADING)
+		TextureBarrierAuto::toShaderResource(passInput.sourceTexture, EBarrierSync::PIXEL_SHADING),
+		TextureBarrierAuto::toRenderTarget(passInput.renderTarget),
 	};
-	// Can be null for present
-	if (passInput.renderTarget != nullptr)
-	{
-		textureBarriers.emplace_back(TextureBarrierAuto::toRenderTarget(passInput.renderTarget));
-	}
 	commandList->barrierAuto(0, nullptr, (uint32)textureBarriers.size(), textureBarriers.data(), 0, nullptr);
 
 	// When modified, check resetPerFrameResources() if SPT size is correct.
@@ -118,7 +115,7 @@ void FinalBlitPass::renderFinalBlit(RenderCommandList* commandList, const FrameI
 	//commandList->rsSetViewport(passInput.viewport);
 	//commandList->rsSetScissorRect(passInput.scissorRect);
 
-	GraphicsPipelineState* pipelineState = getPipelineState(passInput.renderTarget);
+	GraphicsPipelineState* pipelineState = getPipelineState(passInput.renderTarget, passInput.bRenderTargetIsSwapChain);
 	DescriptorHeap* volatileHeap = passDescriptor.getDescriptorHeap(frameInfo);
 
 	commandList->omSetRenderTarget(passInput.renderTargetRTV, nullptr);
@@ -132,16 +129,16 @@ void FinalBlitPass::renderFinalBlit(RenderCommandList* commandList, const FrameI
 	commandList->endRenderPass();
 }
 
-GraphicsPipelineState* FinalBlitPass::getPipelineState(Texture* renderTarget) const
+GraphicsPipelineState* FinalBlitPass::getPipelineState(TextureKind* renderTarget, bool bIsSwapChain) const
 {
-	if (renderTarget == nullptr)
+	if (bIsSwapChain)
 	{
 		CHECK(rtvIndexForSwapChain >= 0);
 		return pipelineStates.at(rtvIndexForSwapChain);
 	}
 	for (size_t i = 0; i < rtvFormats.size(); ++i)
 	{
-		if (rtvFormats[i] == renderTarget->getCreateParams().format)
+		if (rtvFormats[i] == renderTarget->internal_getShapeDesc().format)
 		{
 			return pipelineStates.at(i);
 		}
