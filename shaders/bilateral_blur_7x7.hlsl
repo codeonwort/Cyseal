@@ -2,9 +2,6 @@
 
 // A special variant of 7x7 Gaussian blur for pixels with low history count.
 
-// #wip: Replace weight formula with the ones presented in the SVGF paper.
-#define SVGF_WEIGHTS 0
-
 // ------------------------------------------------------------------------
 // Resource bindings
 
@@ -26,12 +23,10 @@ ConstantBuffer<PassUniform>    passUniform;
 StructuredBuffer<uint>         inTileCoordBuffer;
 Texture2D<GBUFFER0_DATATYPE>   inGBuffer0Texture;
 Texture2D<GBUFFER1_DATATYPE>   inGBuffer1Texture;
-Texture2D<float4>              inHistoryTexture; // #wip: history is packed with moments :(
 Texture2D<float>               inDepthTexture;
+Texture2D<float4>              inHistoryTexture; // #wip: history is packed with moments :(
 RWTexture2D<float4>            inColorTexture;
-RWTexture2D<float>             inVarianceTexture;
 RWTexture2D<float4>            outColorTexture;
-RWTexture2D<float>             outVarianceTexture;
 
 // ------------------------------------------------------------------------
 // Compute shader
@@ -61,10 +56,10 @@ float loadHistory(uint2 texel)
 	return inHistoryTexture.Load(int3(texel, 0)).z;
 }
 
-float3 getWorldPosition(uint2 tid)
+float3 getWorldPosition(uint2 texel)
 {
-	float sceneDepth = loadDeviceZ(tid);
-	float2 uv = getScreenUV(tid.xy);
+	float sceneDepth = loadDeviceZ(texel);
+	float2 uv = getScreenUV(texel);
 	float4 positionCS = getPositionCS(uv, sceneDepth);
 	return clipSpaceToWorldSpace(positionCS, sceneUniform.viewProjInvMatrix);
 }
@@ -80,11 +75,11 @@ uint packUint16x2(uint x, uint y)
 }
 
 [numthreads(8, 8, 1)]
-void mainCS(uint3 tid : SV_DispatchThreadID, uint3 gtid : SV_GroupThreadID)
+void mainCS(uint3 groupThreadID : SV_GroupThreadID, uint groupIndex : SV_GroupIndex)
 {
-	uint tileCoordPacked = inTileCoordBuffer.Load(tid.x);
+	uint tileCoordPacked = inTileCoordBuffer.Load(groupIndex);
 	uint2 tileCoord = unpackUint16x2(tileCoordPacked);
-	uint2 texel = tileCoord + gtid.xy;
+	uint2 texel = tileCoord + groupThreadID.xy;
 	
 	if (texel.x >= passUniform.textureWidth || texel.y >= passUniform.textureHeight)
 	{
@@ -96,24 +91,15 @@ void mainCS(uint3 tid : SV_DispatchThreadID, uint3 gtid : SV_GroupThreadID)
 	GBufferData gbufferData = decodeGBuffers(gbuffer0Data, gbuffer1Data);
 
 	float3 color0   = inColorTexture[texel].xyz;
-	float  var0     = inVarianceTexture[texel].x;
 	float  history0 = loadHistory(texel);
 	float3 albedo0  = gbufferData.albedo;
 	float3 normal0  = gbufferData.normalWS;
-	float  deviceZ0 = loadDeviceZ(tid.xy);
-	float3 pos0     = getWorldPosition(tid.xy);
+	float  deviceZ0 = loadDeviceZ(texel);
+	float3 pos0     = getWorldPosition(texel);
 	
-	if (deviceZ0 == DEVICE_Z_FAR)
+	if (deviceZ0 == DEVICE_Z_FAR || history0 > 4)
 	{
-		outColorTexture[tid.xy] = float4(color0, 1.0);
-		outVarianceTexture[tid.xy] = 0;
-		return;
-	}
-	
-	if (history0 > 4)
-	{
-		outColorTexture[tid.xy] = float4(color0, 1.0);
-		outVarianceTexture[tid.xy] = var0;
+		outColorTexture[texel] = float4(color0, 1.0);
 		return;
 	}
 	
@@ -127,7 +113,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID, uint3 gtid : SV_GroupThreadID)
 		float kernel = params.x;
 		float2 offset = params.yz;
 
-		int2 neighborTexel = clampTexel(int2(float2(tid.xy) + offset));
+		int2 neighborTexel = clampTexel(int2(float2(texel) + offset));
 
 		GBUFFER0_DATATYPE neighborGBuffer0Data = inGBuffer0Texture.Load(int3(neighborTexel, 0));
 		GBUFFER1_DATATYPE neighborGBuffer1Data = inGBuffer1Texture.Load(int3(neighborTexel, 0));
@@ -149,16 +135,11 @@ void mainCS(uint3 tid : SV_DispatchThreadID, uint3 gtid : SV_GroupThreadID)
 		float3 diff;
 		float distSq;
 
-#if SVGF_WEIGHTS
-		float luminanceDiff = length(color0 - color1);
-		float colorWeight = exp(-1 * luminanceDiff / (passUniform.cPhi * sqrt(var0) + svgf_eps));
-#else
 		diff = color0 - color1;
 		distSq = dot(diff, diff);
 		float colorWeight = min(1.0, exp(-distSq / passUniform.cPhi));
-#endif
 
-#if 1 || SVGF_WEIGHTS
+#if 1
 		float albedoWeight = 1;
 #else
 		diff = albedo0 - albedo1;
@@ -166,35 +147,20 @@ void mainCS(uint3 tid : SV_DispatchThreadID, uint3 gtid : SV_GroupThreadID)
 		float albedoWeight = min(1.0, exp(-distSq / passUniform.cPhi));
 #endif
 
-#if SVGF_WEIGHTS
-		// Produces NaN if too small... ensure some lower bound.
-		float normalWeight = max(pow(saturate(dot(normal0, normal1)), passUniform.nPhi), svgf_eps);
-#else
 		diff = normal0 - normal1;
 		distSq = max(0.0, dot(diff, diff));
 		float normalWeight = min(1.0, exp(-distSq / passUniform.nPhi));
-#endif
 
-#if SVGF_WEIGHTS
-		// #wip: Is this right? What is 'the local depth model using screen-space partial derivatives of clip-space depth'?
-		float gradZ = max(0.0, abs(deviceZ1 - deviceZ0) / deviceZ0);
-		float posWeight = exp(-1 * abs(deviceZ0 - deviceZ1) / (passUniform.pPhi * length(gradZ * offset) + svgf_eps));
-#else
 		diff = pos0 - pos1;
 		distSq = dot(diff, diff);
 		float posWeight = min(1.0, exp(-distSq / passUniform.pPhi));
-#endif
 
 		float weight = colorWeight * albedoWeight * normalWeight * posWeight;
 		sum += color1 * weight * kernel;
 		weightSum += weight * kernel;
-		
-		nextVariance += kernel * kernel * weight * weight * var0;
 	}
 	
-	float3 finalColor = sum / weightSum;
-	nextVariance /= (weightSum * weightSum);
+	float3 finalColor = sum / (weightSum + 1e-3);
 	
-	outColorTexture[tid.xy] = float4(finalColor, 1.0);
-	outVarianceTexture[tid.xy] = nextVariance;
+	outColorTexture[texel] = float4(finalColor, 1.0);
 }

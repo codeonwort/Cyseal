@@ -41,6 +41,7 @@ ConstantBuffer<BlurUniform>    blurUniform;
 Texture2D<GBUFFER0_DATATYPE>   inGBuffer0Texture;
 Texture2D<GBUFFER1_DATATYPE>   inGBuffer1Texture;
 Texture2D<float>               inDepthTexture;
+Texture2D<float4>              inHistoryTexture;
 RWTexture2D<float4>            inColorTexture;
 RWTexture2D<float>             inVarianceTexture;
 RWTexture2D<float4>            outColorTexture;
@@ -67,6 +68,11 @@ int2 clampTexel(int2 texel)
 float loadDeviceZ(uint2 tid)
 {
 	return inDepthTexture.Load(int3(tid.xy, 0)).r;
+}
+
+float loadHistory(uint2 texel)
+{
+	return inHistoryTexture.Load(int3(texel, 0)).z;
 }
 
 float3 getWorldPosition(uint2 tid)
@@ -137,6 +143,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 
 	float2 uv0      = (float2(tid.xy) + float2(0.5, 0.5)) / resolution;
 	float3 color0   = inColorTexture[tid.xy].xyz;
+	float  history0 = loadHistory(tid.xy);
 	float  var0     = loadVariance3x3(int2(tid.xy));
 	float3 albedo0  = gbufferData.albedo;
 	float3 normal0  = gbufferData.normalWS;
@@ -147,6 +154,13 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	{
 		outColorTexture[tid.xy] = float4(color0, 1.0);
 		outVarianceTexture[tid.xy] = 0;
+		return;
+	}
+	
+	if (history0 <= 4)
+	{
+		outColorTexture[tid.xy] = float4(color0, 1.0);
+		outVarianceTexture[tid.xy] = var0;
 		return;
 	}
 	

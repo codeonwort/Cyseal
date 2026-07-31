@@ -71,6 +71,13 @@ void BilateralBlur::initialize(RenderDevice* inDevice)
 		));
 
 		delete shader;
+
+		CommandSignatureDesc commandSignatureDesc{
+			.argumentDescs = { IndirectArgumentDesc{ .type = EIndirectArgumentType::DISPATCH, }, },
+			.nodeMask = 0,
+		};
+		simpleBlurCommandSignature = UniquePtr<CommandSignature>(device->createCommandSignature(commandSignatureDesc, (ComputePipelineState*)nullptr));
+		simpleBlurCommandGenerator = UniquePtr<IndirectCommandGenerator>(device->createIndirectCommandGenerator(commandSignatureDesc, 1));
 	}
 
 	// VarianceGuidedFilter pipeline
@@ -109,9 +116,7 @@ void BilateralBlur::resetPerFrameResources(const FrameInfo& frameInfo)
 	requiredVolatiles += 1; // inHistoryTexture
 	requiredVolatiles += 1; // inDepthTexture
 	requiredVolatiles += 1; // inColorTexture
-	requiredVolatiles += 1; // inVarianceTexture
 	requiredVolatiles += 1; // outColorTexture
-	requiredVolatiles += 1; // outVarianceTexture
 	simpleBlurPassDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles * maxBlursPerFrame);
 
 	requiredVolatiles = 0;
@@ -119,6 +124,7 @@ void BilateralBlur::resetPerFrameResources(const FrameInfo& frameInfo)
 	requiredVolatiles += 1; // sceneUniform
 	requiredVolatiles += 1; // blurUniform
 	requiredVolatiles += 3; // inDepthTexture, inGBuffer0Texture, inGBuffer1Texture
+	requiredVolatiles += 1; // inHistoryTexture
 	requiredVolatiles += 2; // inColorTexture, outColorTexture
 	requiredVolatiles += 2; // inVarianceTexture, outVarianceTexture
 	varianceGuidedFilterPassDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles * maxBlursPerFrame);
@@ -160,22 +166,25 @@ void BilateralBlur::resizeTexture(RenderCommandList* commandList, uint32 width, 
 		));
 	};
 
-	if (textureNullOrWrongSize(colorScratch, width, height))
-	{
-		commandList->enqueueDeferredDealloc(colorScratch.release(), true);
-		commandList->enqueueDeferredDealloc(colorScratchUAV.release(), true);
-
-		const TextureCreateParams colorDesc = TextureCreateParams::texture2D(
-			PF_scratch, ETextureAccessFlags::UAV, width, height, 1, 1, 0);
-
-		colorScratch = UniquePtr<Texture>(device->createTexture(colorDesc));
-		colorScratch->setDebugName(L"RT_SVGF_ColorScratch");
-
-		colorScratchUAV = createSingleMipUAV(colorScratch.get(), 0);
-	}
-
 	for (uint32 i = 0; i < 2; ++i)
 	{
+		if (textureNullOrWrongSize(colorScratchTextures[i], width, height))
+		{
+			commandList->enqueueDeferredDealloc(colorScratchTextures[i].release(), true);
+			commandList->enqueueDeferredDealloc(colorScratchUAVs[i].release(), true);
+
+			const TextureCreateParams colorDesc = TextureCreateParams::texture2D(
+				PF_scratch, ETextureAccessFlags::UAV, width, height, 1, 1, 0);
+
+			wchar_t debugName[128];
+			std::swprintf(debugName, _countof(debugName), L"RT_SVGF_ColorScratch_%u", i);
+
+			colorScratchTextures[i] = UniquePtr<Texture>(device->createTexture(colorDesc));
+			colorScratchTextures[i]->setDebugName(debugName);
+
+			colorScratchUAVs[i] = createSingleMipUAV(colorScratchTextures[i].get(), 0);
+		}
+
 		if (textureNullOrWrongSize(varianceTextures[i], width, height))
 		{
 			commandList->enqueueDeferredDealloc(varianceTextures[i].release(), true);
@@ -205,11 +214,23 @@ void BilateralBlur::resizeTexture(RenderCommandList* commandList, uint32 width, 
 			BufferCreateParams{
 				.sizeInBytes = lowHistoryTileBufferSize,
 				.alignment   = 0,
-				.accessFlags = EBufferAccessFlags::UAV,
+				.accessFlags = EBufferAccessFlags::SRV | EBufferAccessFlags::UAV,
 			}
 		));
 		lowHistoryTileBuffer->setDebugName(L"Buffer_SVGF_LowHistoryTileCoord");
 
+		lowHistoryTileSRV = UniquePtr<ShaderResourceView>(device->createSRV(lowHistoryTileBuffer.get(),
+			ShaderResourceViewDesc{
+				.format        = EPixelFormat::UNKNOWN,
+				.viewDimension = ESRVDimension::Buffer,
+				.buffer        = BufferSRVDesc{
+					.firstElement         = 0,
+					.numElements          = lowHistoryTileCount,
+					.structureByteStride  = sizeof(uint32),
+					.flags                = EBufferSRVFlags::None,
+				},
+			}
+		));
 		lowHistoryTileUAV = UniquePtr<UnorderedAccessView>(device->createUAV(lowHistoryTileBuffer.get(),
 			UnorderedAccessViewDesc{
 				.format        = EPixelFormat::UNKNOWN,
@@ -260,14 +281,11 @@ void BilateralBlur::initPhase(RenderCommandList* commandList, const FrameInfo& f
 {
 	SCOPED_DRAW_EVENT(commandList, BilateralBlurInit);
 
-	const uint32 currFrame = frameInfo.frameID % 2;
-	const uint32 prevFrame = (frameInfo.frameID + 1) % 2;
-
 	uint32 zeroValues[4] = { 0, 1, 1, 0 };
 	lowHistoryTileArgsBuffer->singleWriteToGPU(commandList, zeroValues, sizeof(zeroValues), 0);
 
-	auto varianceTexture = varianceTextures[currFrame].get();
-	auto varianceUAV = varianceUAVs[currFrame].get();
+	auto varianceTexture = varianceTextures[0].get(); // index 0 continues to SVGF phase.
+	auto varianceUAV = varianceUAVs[0].get();
 
 	BufferBarrierAuto bufferBarriers[] = {
 		{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, lowHistoryTileBuffer.get() },
@@ -300,8 +318,90 @@ void BilateralBlur::initPhase(RenderCommandList* commandList, const FrameInfo& f
 
 void BilateralBlur::simpleBlurPhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const BilateralBlurInput& passInput)
 {
-	// #wip: simpleBlurPhase()
-	// 7x7 bilateral filter for pixels with history < 4
+	SCOPED_DRAW_EVENT(commandList, BilateralBlurForLowHistory);
+
+	auto& passDescriptor = simpleBlurPassDescriptor;
+	auto& tracker        = simpleBlurDescriptorTracker;
+	auto pipelineState   = simpleBlurPipelineState.get();
+	auto uniformCBV      = passDescriptor.getUniformCBV(frameInfo);
+	auto volatileHeap    = passDescriptor.getDescriptorHeap(frameInfo);
+
+	// Update uniforms.
+	SimpleBlurPassUniform uboData;
+	{
+		int32 k = 0;
+		// https://demofox.org/gauss.html (sigma = 1.0, support = 0.9)
+		float kernel1D[7] = { 0.0060f, 0.0606f, 0.2418f, 0.3831f, 0.2418f, 0.0606f, 0.0060f };
+		for (int32 y = -3; y <= 3; ++y)
+		{
+			for (int32 x = -3; x <= 3; ++x)
+			{
+				uboData.kernelAndOffset[k * 4 + 0] = kernel1D[std::abs(x)] * kernel1D[std::abs(y)];
+				uboData.kernelAndOffset[k * 4 + 1] = (float)x;
+				uboData.kernelAndOffset[k * 4 + 2] = (float)y;
+				uboData.kernelAndOffset[k * 4 + 3] = 0.0f;
+				++k;
+			}
+		}
+		uboData.cPhi = 1.0f; //passInput.cPhi;
+		uboData.nPhi = 1.0f; //passInput.nPhi;
+		uboData.pPhi = 1.0f; //passInput.pPhi;
+		uboData.textureWidth = passInput.imageWidth;
+		uboData.textureHeight = passInput.imageHeight;
+	}
+	uniformCBV->writeToGPU(commandList, &uboData, sizeof(uboData));
+
+	Texture*             blurInputTexture   = passInput.inColorTexture;
+	UnorderedAccessView* blurInputUAV       = passInput.inColorUAV;
+	// Watch out for the index; it relates to SVGF phase.
+	Texture*             blurOutputTexture  = colorScratchTextures[0].get();
+	UnorderedAccessView* blurOutputUAV      = colorScratchUAVs[0].get();
+
+	// We will only modify low history pixels via indirect dispatch,
+	// so first copy the entire texture, otherwise SVGF phase will not receive correct input.
+	{
+		TextureBarrierAuto barriersBefore[] = {
+			TextureBarrierAuto::toCopySource(blurInputTexture),
+			TextureBarrierAuto::toCopyDest(blurOutputTexture),
+		};
+		commandList->barrierAuto(0, nullptr, _countof(barriersBefore), barriersBefore, 0, nullptr);
+
+		commandList->copyTexture2D(blurInputTexture, blurOutputTexture);
+	}
+
+	BufferBarrierAuto bufferBarriers[] = {
+		{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, lowHistoryTileBuffer.get() },
+	};
+	TextureBarrierAuto textureBarriers[] = {
+		// Skip gbuffer0, gbuffer1, and sceneDepth. They are assumed to be already in ShaderResource state.
+		TextureBarrierAuto::toShaderResource(passInput.inMomentTexture, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(blurInputTexture, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(blurOutputTexture, EBarrierSync::COMPUTE_SHADING),
+	};
+	commandList->barrierAuto(_countof(bufferBarriers), bufferBarriers, _countof(textureBarriers), textureBarriers, 0, nullptr);
+
+	// When modified, check resetPerFrameResources() if SPT size is correct.
+	ShaderParameterTable SPT{};
+	SPT.constantBuffer("sceneUniform", passInput.sceneUniformCBV);
+	SPT.constantBuffer("passUniform", uniformCBV);
+	SPT.structuredBuffer("inTileCoordBuffer", lowHistoryTileSRV.get());
+	SPT.texture("inGBuffer0Texture", passInput.inGBuffer0SRV);
+	SPT.texture("inGBuffer1Texture", passInput.inGBuffer1SRV);
+	SPT.texture("inDepthTexture", passInput.inSceneDepthSRV);
+	SPT.texture("inHistoryTexture", passInput.inMomentSRV);
+	SPT.rwTexture("inColorTexture", blurInputUAV);
+	SPT.rwTexture("outColorTexture", blurOutputUAV);
+
+	commandList->setComputePipelineState(pipelineState);
+	commandList->bindComputeShaderParameters(pipelineState, &SPT, volatileHeap, &tracker);
+
+	commandList->executeIndirect(simpleBlurCommandSignature.get(), 1, lowHistoryTileArgsBuffer.get(), 0);
+
+	GlobalBarrier globalBarrier = {
+		EBarrierSync::COMPUTE_SHADING, EBarrierSync::COMPUTE_SHADING,
+		EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::UNORDERED_ACCESS,
+	};
+	commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
 }
 
 void BilateralBlur::varianceGuidedFilterPhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const BilateralBlurInput& passInput)
@@ -309,7 +409,13 @@ void BilateralBlur::varianceGuidedFilterPhase(RenderCommandList* commandList, co
 	SCOPED_DRAW_EVENT(commandList, BilateralBlurIteration);
 
 	CHECK(passInput.blurCount > 0);
-	const bool bInOutColorsAreSame = passInput.inColorTexture == passInput.outColorTexture;
+	CHECK(passInput.inColorTexture != passInput.outColorTexture);
+
+	auto& passDescriptor = varianceGuidedFilterPassDescriptor;
+	auto& tracker        = varianceGuidedFilterDescriptorTracker;
+	auto pipelineState   = varianceGuidedFilterPipelineState.get();
+	auto uniformCBV      = passDescriptor.getUniformCBV(frameInfo);
+	auto volatileHeap    = passDescriptor.getDescriptorHeap(frameInfo);
 
 	// Update uniforms.
 	{
@@ -335,56 +441,38 @@ void BilateralBlur::varianceGuidedFilterPhase(RenderCommandList* commandList, co
 		uboData.bSkipBlur = (uint32)false;
 		uboData.lastPhase = (uint32)(passInput.blurCount - 1);
 
-		auto uniformCBV = varianceGuidedFilterPassDescriptor.getUniformCBV(frameInfo);
 		uniformCBV->writeToGPU(commandList, &uboData, sizeof(SVGFPassUniform));
 	}
 
-	commandList->setComputePipelineState(varianceGuidedFilterPipelineState.get());
+	commandList->setComputePipelineState(pipelineState);
 
-	// Bind shader parameters.
-	DescriptorHeap* volatileHeap   = varianceGuidedFilterPassDescriptor.getDescriptorHeap(frameInfo);
-	ConstantBufferView* uniformCBV = varianceGuidedFilterPassDescriptor.getUniformCBV(frameInfo);
+	// Bind shader parameters and dispatch.
+	
+	Texture*             blurInputTexture   = colorScratchTextures[0].get();
+	UnorderedAccessView* blurInputUAV       = colorScratchUAVs[0].get();
+	Texture*             blurOutputTexture  = colorScratchTextures[1].get();
+	UnorderedAccessView* blurOutputUAV      = colorScratchUAVs[1].get();
+	Texture*             inVarianceTexture  = varianceTextures[0].get();
+	UnorderedAccessView* inVarianceUAV      = varianceUAVs[0].get();
+	Texture*             outVarianceTexture = varianceTextures[1].get();
+	UnorderedAccessView* outVarianceUAV     = varianceUAVs[1].get();
 
-	Texture*             blurInputTexture   = passInput.inColorTexture;
-	UnorderedAccessView* blurInputUAV       = passInput.inColorUAV;
-	Texture*             blurOutputTexture  = colorScratch.get();
-	UnorderedAccessView* blurOutputUAV      = colorScratchUAV.get();
-
-	const uint32         currFrame          = frameInfo.frameID % 2;
-	const uint32         prevFrame          = (frameInfo.frameID + 1) % 2;
-	Texture*             inVarianceTexture  = varianceTextures[currFrame].get();
-	UnorderedAccessView* inVarianceUAV      = varianceUAVs[currFrame].get();
-	Texture*             outVarianceTexture = varianceTextures[prevFrame].get();
-	UnorderedAccessView* outVarianceUAV     = varianceUAVs[prevFrame].get();
-
-	// Resources to transition to UnorderedAccess layout before dispatching shaders.
-	std::vector<Texture*> uavBarrierTargets = {
-		passInput.inColorTexture, colorScratch.get(),
-		inVarianceTexture, outVarianceTexture,
+	// They are always UAVs in blur iterations, so transition once and just issue a global barrier at each iteration.
+	TextureBarrierAuto textureBarriers[] = {
+		TextureBarrierAuto::toUnorderedAccess(blurInputTexture, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(blurOutputTexture, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(inVarianceTexture, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(outVarianceTexture, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(passInput.outColorTexture, EBarrierSync::COMPUTE_SHADING),
 	};
-	if (!bInOutColorsAreSame) uavBarrierTargets.push_back(passInput.outColorTexture);
+	commandList->barrierAuto(0, nullptr, _countof(textureBarriers), textureBarriers, 0, nullptr);
 
-	std::vector<TextureBarrierAuto> uavBarriers;
-	for (size_t i = 0; i < uavBarrierTargets.size(); ++i)
-	{
-		uavBarriers.push_back(TextureBarrierAuto::toUnorderedAccess(uavBarrierTargets[i], EBarrierSync::COMPUTE_SHADING));
-	}
-	commandList->barrierAuto(0, nullptr, (uint32)uavBarriers.size(), uavBarriers.data(), 0, nullptr);
-
-	bool bShouldCopyScratchToOutColor = false;
 	for (int32 phase = 0; phase < passInput.blurCount; ++phase)
 	{
 		if (phase == passInput.blurCount - 1)
 		{
-			if (passInput.blurCount == 1 && bInOutColorsAreSame)
-			{
-				bShouldCopyScratchToOutColor = true;
-			}
-			else
-			{
-				blurOutputTexture = passInput.outColorTexture;
-				blurOutputUAV = passInput.outColorUAV;
-			}
+			blurOutputTexture = passInput.outColorTexture;
+			blurOutputUAV = passInput.outColorUAV;
 		}
 
 		// When modified, check resetPerFrameResources() if SPT size is correct.
@@ -395,12 +483,13 @@ void BilateralBlur::varianceGuidedFilterPhase(RenderCommandList* commandList, co
 		SPT.texture("inGBuffer0Texture", passInput.inGBuffer0SRV);
 		SPT.texture("inGBuffer1Texture", passInput.inGBuffer1SRV);
 		SPT.texture("inDepthTexture", passInput.inSceneDepthSRV);
+		SPT.texture("inHistoryTexture", passInput.inMomentSRV);
 		SPT.rwTexture("inColorTexture", blurInputUAV);
 		SPT.rwTexture("inVarianceTexture", inVarianceUAV);
 		SPT.rwTexture("outColorTexture", blurOutputUAV);
 		SPT.rwTexture("outVarianceTexture", outVarianceUAV);
 
-		commandList->bindComputeShaderParameters(varianceGuidedFilterPipelineState.get(), &SPT, volatileHeap, &varianceGuidedFilterDescriptorTracker);
+		commandList->bindComputeShaderParameters(pipelineState, &SPT, volatileHeap, &tracker);
 
 		uint32 groupX = (passInput.imageWidth + 7) / 8, groupY = (passInput.imageHeight + 7) / 8;
 		commandList->dispatchCompute(groupX, groupY, 1);
@@ -412,7 +501,7 @@ void BilateralBlur::varianceGuidedFilterPhase(RenderCommandList* commandList, co
 		};
 		commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
 
-		if (bInOutColorsAreSame == false && phase + 1 == passInput.feedbackPhase)
+		if (phase + 1 == passInput.feedbackPhase)
 		{
 			TextureBarrierAuto barriersBefore[] = {
 				TextureBarrierAuto::toCopySource(blurOutputTexture),
@@ -429,23 +518,9 @@ void BilateralBlur::varianceGuidedFilterPhase(RenderCommandList* commandList, co
 			commandList->barrierAuto(0, nullptr, _countof(barriersAfter), barriersAfter, 0, nullptr);
 		}
 
-		auto tempTex = blurInputTexture; auto tempUAV = blurInputUAV;
-		blurInputTexture = blurOutputTexture; blurInputUAV = blurOutputUAV;
-		blurOutputTexture = tempTex; blurOutputUAV = tempUAV;
-
-		tempTex = inVarianceTexture; tempUAV = inVarianceUAV;
-		inVarianceTexture = outVarianceTexture; inVarianceUAV = outVarianceUAV;
-		outVarianceTexture = tempTex; outVarianceUAV = tempUAV;
-	}
-
-	if (bShouldCopyScratchToOutColor)
-	{
-		TextureBarrierAuto barriersBefore[] = {
-			TextureBarrierAuto::toCopySource(colorScratch.get()),
-			TextureBarrierAuto::toCopyDest(passInput.outColorTexture),
-		};
-		commandList->barrierAuto(0, nullptr, _countof(barriersBefore), barriersBefore, 0, nullptr);
-
-		commandList->copyTexture2D(colorScratch.get(), passInput.outColorTexture);
+		auto tempTex = blurInputTexture; blurInputTexture = blurOutputTexture; blurOutputTexture = tempTex;
+		auto tempUAV = blurInputUAV; blurInputUAV = blurOutputUAV; blurOutputUAV = tempUAV;
+		tempTex = inVarianceTexture; inVarianceTexture = outVarianceTexture; outVarianceTexture = tempTex;
+		tempUAV = inVarianceUAV; inVarianceUAV = outVarianceUAV; outVarianceUAV = tempUAV;
 	}
 }

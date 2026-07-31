@@ -2,6 +2,7 @@
 
 #include "scene_render_pass.h"
 #include "rhi/rhi_forward.h"
+#include "rhi/pipeline_state.h"
 #include "rhi/descriptor_heap.h"
 #include "util/volatile_descriptor.h"
 
@@ -18,12 +19,13 @@ struct BilateralBlurInput
 	UnorderedAccessView* inColorUAV;
 	Texture*             inMomentTexture; // x, y: first, second raw moment
 	ShaderResourceView*  inMomentSRV;
+	// #wip: These are assumed to be in ShaderResource state but is the assumption ok?
 	ShaderResourceView*  inSceneDepthSRV;
 	ShaderResourceView*  inGBuffer0SRV;
 	ShaderResourceView*  inGBuffer1SRV;
-	Texture*             outColorTexture; // Could be same as inColorUAV
+	Texture*             outColorTexture;
 	UnorderedAccessView* outColorUAV;
-	uint32               feedbackPhase; // If (n > 0), the result is copied back to inColorTexture after blur is applied n-th. Ignored if in/out textures are same.
+	uint32               feedbackPhase; // If (n > 0), the result is copied back to inColorTexture after blur is applied n times.
 };
 
 // Performs variance-guided edge-avoiding a-trous wavelet transform.
@@ -45,31 +47,35 @@ private:
 	void varianceGuidedFilterPhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const BilateralBlurInput& passInput);
 
 private:
-	RenderDevice*                   device = nullptr;
+	RenderDevice*                          device = nullptr;
 
-	uint32                          maxBlursPerFrame = 0;
-	uint32                          currentNumBlurs = 0;
+	uint32                                 maxBlursPerFrame = 0;
+	uint32                                 currentNumBlurs = 0;
 
-	UniquePtr<ComputePipelineState> initPipelineState;
-	VolatileDescriptorHelper        initPassDescriptor;
-	DescriptorIndexTracker          initDescriptorTracker;
+	UniquePtr<ComputePipelineState>        initPipelineState;
+	VolatileDescriptorHelper               initPassDescriptor;
+	DescriptorIndexTracker                 initDescriptorTracker;
 
-	UniquePtr<ComputePipelineState> simpleBlurPipelineState;
-	VolatileDescriptorHelper        simpleBlurPassDescriptor;
-	DescriptorIndexTracker          simpleBlurDescriptorTracker;
+	UniquePtr<ComputePipelineState>        simpleBlurPipelineState;
+	VolatileDescriptorHelper               simpleBlurPassDescriptor;
+	DescriptorIndexTracker                 simpleBlurDescriptorTracker;
 
-	UniquePtr<ComputePipelineState> varianceGuidedFilterPipelineState;
-	VolatileDescriptorHelper        varianceGuidedFilterPassDescriptor;
-	DescriptorIndexTracker          varianceGuidedFilterDescriptorTracker;
+	// For indirect dispatch
+	UniquePtr<CommandSignature>            simpleBlurCommandSignature;
+	UniquePtr<IndirectCommandGenerator>    simpleBlurCommandGenerator;
 
-	UniquePtr<Texture>              colorScratch;
-	UniquePtr<UnorderedAccessView>  colorScratchUAV;
+	UniquePtr<ComputePipelineState>        varianceGuidedFilterPipelineState;
+	VolatileDescriptorHelper               varianceGuidedFilterPassDescriptor;
+	DescriptorIndexTracker                 varianceGuidedFilterDescriptorTracker;
 
-	UniquePtr<Texture>              varianceTextures[2];
-	UniquePtr<UnorderedAccessView>  varianceUAVs[2];
+	UniquePtr<Texture>                     colorScratchTextures[2];
+	UniquePtr<UnorderedAccessView>         colorScratchUAVs[2];
+	UniquePtr<Texture>                     varianceTextures[2];
+	UniquePtr<UnorderedAccessView>         varianceUAVs[2];
 
-	UniquePtr<Buffer>               lowHistoryTileBuffer; // 8x8 tiles with any pixel history < 4 frames after disocclusion.
-	UniquePtr<UnorderedAccessView>  lowHistoryTileUAV;
-	UniquePtr<Buffer>               lowHistoryTileArgsBuffer;
-	UniquePtr<UnorderedAccessView>  lowHistoryTileArgsUAV;
+	UniquePtr<Buffer>                      lowHistoryTileBuffer; // 8x8 tiles with any pixel history < 4 frames after disocclusion.
+	UniquePtr<ShaderResourceView>          lowHistoryTileSRV;
+	UniquePtr<UnorderedAccessView>         lowHistoryTileUAV;
+	UniquePtr<Buffer>                      lowHistoryTileArgsBuffer;
+	UniquePtr<UnorderedAccessView>         lowHistoryTileArgsUAV;
 };
