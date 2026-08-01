@@ -45,7 +45,7 @@
 
 #define SCENE_UNIFORM_MEMORY_POOL_SIZE (64 * 1024) // 64 KiB
 #define MAX_CULL_OPERATIONS            (2 * kMaxBasePassPermutation) // depth prepass + base pass
-#define MAX_FINAL_BLIT_OPERATIONS      2 // Actual count: 2 if frame generation is enabled, 1 otherwise.
+#define MAX_BLIT_OPERATIONS            64 // Set large enough for all passes. (for present, actual count: 2 if frame generation is enabled, 1 otherwise)
 #define AVG_FRAME_TIME_WINDOW_SIZE     16
 
 static uint32 fullMipCount(uint32 width, uint32 height)
@@ -146,7 +146,7 @@ void SceneRenderer::initialize(RenderDevice* renderDevice)
 		storeHistoryPass->initialize(renderDevice);
 		opticalFlowPass->initialize(renderDevice);
 		frameGenPass->initialize(renderDevice, PF_finalSceneColor);
-		finalBlitPass->initialize(renderDevice, MAX_FINAL_BLIT_OPERATIONS);
+		finalBlitPass->initialize(renderDevice, MAX_BLIT_OPERATIONS);
 	}
 }
 
@@ -243,7 +243,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 	// If disabled, RT_indirectDiffuse will be cleared as black
 	// so that tone mapping pass reads indirectDiffuse as zero.
 	const bool bRenderIndirectDiffuse = bSupportsRaytracing
-		&& renderOptions.indirectDiffuse != EIndirectDiffuseMode::Disabled
+		&& renderOptions.indirectDiffuse.mode != EIndirectDiffuseMode::Disabled
 		&& bRenderPathTracing == false;
 
 	// If disabled, RT_indirectSpecular will be cleared as black
@@ -256,7 +256,9 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 
 	const bool bRenderFrameGeneration = renderOptions.bGenerateFrame && !bRenderPathTracing && bRenderToBackbuffer;
 
-	clearResourcePass->prepareForFrame(frameInfo);
+	clearResourcePass->resetPerFrameResources(frameInfo);
+	bilateralBlur->resetPerFrameResources(frameInfo);
+	finalBlitPass->resetPerFrameResources(frameInfo);
 
 	rebuildFrameResources(commandList, scene);
 
@@ -623,6 +625,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 				.sceneUniformBuffer    = sceneUniformCBV,
 				.sceneColorTexture     = RT_pathTracing.get(),
 				.sceneColorUAV         = pathTracingUAV.get(),
+				.sceneColorRTV         = pathTracingRTV.get(),
 				.sceneDepthSRV         = sceneDepthSRV.get(),
 				.prevSceneDepthSRV     = prevSceneDepthSRV.get(),
 				.velocityMapSRV        = velocityMapSRV.get(),
@@ -683,6 +686,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 	}
 
 	// Indirect Diffuse Reflection
+	IndirectDiffuseOutput indirectDiffuseOutput{};
 	if (!bRenderIndirectDiffuse)
 	{
 		SCOPED_DRAW_EVENT(commandList, ClearIndirectDiffuse);
@@ -705,14 +709,19 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 
 		IndirectDiffuseInput passInput{
 			.scene                  = scene,
-			.mode                   = renderOptions.indirectDiffuse,
-			.randomSeed             = renderOptions.indirectDiffuseRandomSeed,
+			.mode                   = renderOptions.indirectDiffuse.mode,
+			.debugMode              = renderOptions.indirectDiffuse.debugMode,
+			.randomSeed             = renderOptions.indirectDiffuse.randomSeed,
 			.unscaledRenderWidth    = unscaledRenderWidth,
 			.unscaledRenderHeight   = unscaledRenderHeight,
 			.sceneWidth             = sceneWidth,
 			.sceneHeight            = sceneHeight,
 			.gpuScene               = gpuScene,
 			.bilateralBlur          = bilateralBlur,
+			.cPhi                   = renderOptions.indirectDiffuse.cPhi,
+			.nPhi                   = renderOptions.indirectDiffuse.nPhi,
+			.pPhi                   = renderOptions.indirectDiffuse.pPhi,
+			.blurCount              = renderOptions.indirectDiffuse.blurCount,
 			.sceneUniformBuffer     = sceneUniformCBV,
 			.raytracingScene        = accelStructure.get(),
 			.skyboxSRV              = skyboxSRV.get(),
@@ -724,7 +733,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			.indirectDiffuseTexture = RT_indirectDiffuse.get(),
 			.indirectDiffuseUAV     = indirectDiffuseUAV.get(),
 		};
-		indirectDiffusePass->renderIndirectDiffuse(commandList, frameInfo, passInput);
+		indirectDiffuseOutput = indirectDiffusePass->renderIndirectDiffuse(commandList, frameInfo, passInput);
 	}
 
 	// Indirect Specular Reflection
@@ -965,6 +974,10 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			TextureBarrierAuto::toShaderResource(RT_visGbuffers[0].get(), EBarrierSync::PIXEL_SHADING),
 			TextureBarrierAuto::toShaderResource(RT_visGbuffers[1].get(), EBarrierSync::PIXEL_SHADING),
 		};
+		if (bRenderIndirectDiffuse)
+		{
+			textureBarriers.push_back(TextureBarrierAuto::toShaderResource(indirectDiffuseOutput.momentTexture, EBarrierSync::PIXEL_SHADING));
+		}
 		if (bRenderFrameGeneration)
 		{
 			textureBarriers.push_back(TextureBarrierAuto::toShaderResource(frameGenPassOutput.opticalFlowMotionVectorFieldTextures[0], EBarrierSync::PIXEL_SHADING));
@@ -974,27 +987,29 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 		commandList->barrierAuto(0, nullptr, (uint32)textureBarriers.size(), textureBarriers.data(), 0, nullptr);
 
 		BufferVisualizationInput sources{
-			.renderTarget           = RT_finalSceneColor.get(),
-			.mode                   = renderOptions.bufferVisualization,
-			.textureWidth           = sceneWidth,
-			.textureHeight          = sceneHeight,
-			.sceneUniformCBV        = sceneUniformCBV,
-			.gbuffer0SRV            = gbufferSRVs[0].get(),
-			.gbuffer1SRV            = gbufferSRVs[1].get(),
-			.sceneColorSRV          = sceneColorSRV.get(),
-			.shadowMaskSRV          = shadowMaskSRV.get(),
-			.indirectDiffuseSRV     = bRenderIndirectDiffuse ? indirectDiffuseSRV.get() : grey2DSRV.get(),
-			.indirectSpecularSRV    = bRenderIndirectSpecular ? indirectSpecularSRV.get() : grey2DSRV.get(),
-			.velocityMapSRV         = velocityMapSRV.get(),
-			.visibilityBufferSRV    = visibilityBufferSRV.get(),
-			.barycentricCoordSRV    = barycentricCoordSRV.get(),
-			.visGbuffer0SRV         = visGbufferSRVs[0].get(),
-			.visGbuffer1SRV         = visGbufferSRVs[1].get(),
-			.opticalFlowVectorXSRV  = bRenderFrameGeneration ? frameGenPassOutput.opticalFlowMotionVectorFieldSRVs[0] : grey2DSRV.get(),
-			.opticalFlowVectorYSRV  = bRenderFrameGeneration ? frameGenPassOutput.opticalFlowMotionVectorFieldSRVs[1] : grey2DSRV.get(),
-			.opticalFlowVectorSizeX = bRenderFrameGeneration ? opticalFlowPassOutput.opticalFlowVectorSizeX : 1,
-			.opticalFlowVectorSizeY = bRenderFrameGeneration ? opticalFlowPassOutput.opticalFlowVectorSizeY : 1,
-			.interpolatedFrameSRV   = bRenderFrameGeneration ? frameGenPassOutput.interpolatedFrameSRV : grey2DSRV.get(),
+			.renderTarget             = RT_finalSceneColor.get(),
+			.mode                     = renderOptions.bufferVisualization,
+			.scaledRenderWidth        = sceneWidth,
+			.scaledRenderHeight       = sceneHeight,
+			.sceneUniformCBV          = sceneUniformCBV,
+			.gbuffer0SRV              = gbufferSRVs[0].get(),
+			.gbuffer1SRV              = gbufferSRVs[1].get(),
+			.sceneColorSRV            = sceneColorSRV.get(),
+			.shadowMaskSRV            = shadowMaskSRV.get(),
+			.indirectDiffuseDebugMode = renderOptions.indirectDiffuse.debugMode,
+			.indirectDiffuseSRV       = bRenderIndirectDiffuse ? indirectDiffuseSRV.get() : grey2DSRV.get(),
+			.indirectDiffuseMomentSRV = bRenderIndirectDiffuse ? indirectDiffuseOutput.momentSRV : grey2DSRV.get(),
+			.indirectSpecularSRV      = bRenderIndirectSpecular ? indirectSpecularSRV.get() : grey2DSRV.get(),
+			.velocityMapSRV           = velocityMapSRV.get(),
+			.visibilityBufferSRV      = visibilityBufferSRV.get(),
+			.barycentricCoordSRV      = barycentricCoordSRV.get(),
+			.visGbuffer0SRV           = visGbufferSRVs[0].get(),
+			.visGbuffer1SRV           = visGbufferSRVs[1].get(),
+			.opticalFlowVectorXSRV    = bRenderFrameGeneration ? frameGenPassOutput.opticalFlowMotionVectorFieldSRVs[0] : grey2DSRV.get(),
+			.opticalFlowVectorYSRV    = bRenderFrameGeneration ? frameGenPassOutput.opticalFlowMotionVectorFieldSRVs[1] : grey2DSRV.get(),
+			.opticalFlowVectorSizeX   = bRenderFrameGeneration ? opticalFlowPassOutput.opticalFlowVectorSizeX : 1,
+			.opticalFlowVectorSizeY   = bRenderFrameGeneration ? opticalFlowPassOutput.opticalFlowVectorSizeY : 1,
+			.interpolatedFrameSRV     = bRenderFrameGeneration ? frameGenPassOutput.interpolatedFrameSRV : grey2DSRV.get(),
 		};
 
 		bufferVisualization->renderVisualization(commandList, frameInfo, sources);
@@ -1029,8 +1044,6 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 		.colorSRV     = finalSceneColorSRV.get(),
 	};
 
-	finalBlitPass->resetBlitResources();
-
 	HighFrequencyCounter interpFrameCounter;
 	float interpTimeMS = 0.0f;
 
@@ -1062,31 +1075,18 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			};
 			commandList->rsSetViewport(finalBlitViewport);
 			commandList->rsSetScissorRect(finalBlitScissorRect);
-
-			TextureBarrierAuto barrier{
-				EBarrierSync::RENDER_TARGET, EBarrierAccess::RENDER_TARGET, EBarrierLayout::RenderTarget,
-				finalBlitTarget, BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None,
-			};
-			commandList->barrierAuto(0, nullptr, 1, &barrier, 0, nullptr);
-
-			commandList->omSetRenderTarget(finalBlitRTV, nullptr);
 		}
 
 		{
 			SCOPED_DRAW_EVENT(commandList, FinalBlit);
 
-			TextureBarrierAuto textureBarriers[] = {
-				{
-					EBarrierSync::PIXEL_SHADING, EBarrierAccess::SHADER_RESOURCE, EBarrierLayout::ShaderResource,
-					presentInfo.colorTexture, BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None
-				},
-			};
-			commandList->barrierAuto(0, nullptr, _countof(textureBarriers), textureBarriers, 0, nullptr);
-
 			FinalBlitPassInput passInput{
-				.sceneUniformCBV    = sceneUniformCBV,
-				.renderTarget       = renderOptions.finalRenderTarget,
-				.finalSceneColorSRV = presentInfo.colorSRV,
+				.sceneUniformCBV          = sceneUniformCBV,
+				.renderTarget             = finalBlitTarget,
+				.renderTargetRTV          = finalBlitRTV,
+				.bRenderTargetIsSwapChain = bRenderToBackbuffer,
+				.sourceTexture            = presentInfo.colorTexture,
+				.sourceSRV                = presentInfo.colorSRV,
 			};
 			finalBlitPass->renderFinalBlit(commandList, frameInfo, passInput);
 		}
@@ -1616,7 +1616,7 @@ void SceneRenderer::recreateSceneTextures(uint32 sceneWidth, uint32 sceneHeight)
 	RT_pathTracing = UniquePtr<Texture>(device->createTexture(
 		TextureCreateParams::texture2D(
 			EPixelFormat::R32G32B32A32_FLOAT,
-			ETextureAccessFlags::SRV | ETextureAccessFlags::UAV,
+			ETextureAccessFlags::SRV | ETextureAccessFlags::UAV | ETextureAccessFlags::RTV,
 			sceneWidth, sceneHeight, 1, 1, 0)));
 	RT_pathTracing->setDebugName(L"RT_PathTracing");
 
@@ -1637,6 +1637,16 @@ void SceneRenderer::recreateSceneTextures(uint32 sceneWidth, uint32 sceneHeight)
 			.format         = RT_pathTracing->getCreateParams().format,
 			.viewDimension  = EUAVDimension::Texture2D,
 			.texture2D      = Texture2DUAVDesc{ .mipSlice = 0, .planeSlice = 0 },
+		}
+	));
+	pathTracingRTV = UniquePtr<RenderTargetView>(device->createRTV(RT_pathTracing.get(),
+		RenderTargetViewDesc{
+			.format            = RT_pathTracing->getCreateParams().format,
+			.viewDimension     = ERTVDimension::Texture2D,
+			.texture2D         = Texture2DRTVDesc{
+				.mipSlice      = 0,
+				.planeSlice    = 0,
+			},
 		}
 	));
 

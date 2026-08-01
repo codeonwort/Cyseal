@@ -64,6 +64,15 @@ enum class EIndirectDiffuseMode : uint32
 	Count
 };
 
+enum class EIndirectDiffuseDebugMode : uint32
+{
+	Radiance         = 0,
+	HistoryCount     = 1,
+	Variance         = 2,
+
+	Count
+};
+
 enum class EIndirectSpecularMode : uint32
 {
 	Disabled         = 0,
@@ -171,6 +180,18 @@ inline const char** getIndirectDiffuseModeNames()
 	return strings;
 }
 
+inline const char** getIndirectDiffuseDebugModeNames()
+{
+	static const char* strings[] =
+	{
+		"Radiance",
+		"HistoryCount",
+		"Variance",
+	};
+	static_assert(_countof(strings) == (int)EIndirectDiffuseDebugMode::Count);
+	return strings;
+}
+
 inline const char** getIndirectSpecularModeNames()
 {
 	static const char* strings[] =
@@ -239,10 +260,22 @@ struct RendererOptions
 	// Debug visualization
 	EBufferVisualizationMode   bufferVisualization = EBufferVisualizationMode::None;
 
-	// Ray tracing
+	// Ray traced shadows
 	ERayTracedShadowsMode      rayTracedShadows = ERayTracedShadowsMode::Disabled;
-	EIndirectDiffuseMode       indirectDiffuse = EIndirectDiffuseMode::Disabled;
-	uint32                     indirectDiffuseRandomSeed = 0;
+
+	// Ray traced indirect diffuse
+	struct IndirectDiffuse
+	{
+		EIndirectDiffuseMode      mode       = EIndirectDiffuseMode::Disabled;
+		EIndirectDiffuseDebugMode debugMode  = EIndirectDiffuseDebugMode::Radiance;
+		uint32                    randomSeed = 0;
+		float                     cPhi       = 4.0f;
+		float                     nPhi       = 128.0f;
+		float                     pPhi       = 1.0f;
+		int32                     blurCount  = 5;
+	} indirectDiffuse;
+
+	// Ray traced indirect specular
 	EIndirectSpecularMode      indirectSpecular = EIndirectSpecularMode::Disabled;
 	EIndirectSpecularDebugMode indirectSpecularDebugMode = EIndirectSpecularDebugMode::None;
 	uint32                     indirectSpecularRandomSeed = 0;
@@ -266,7 +299,7 @@ public:
 	inline bool anyRayTracingEnabled() const
 	{
 		bool bShadows = rayTracedShadows != ERayTracedShadowsMode::Disabled;
-		bool bIndirectDiffuse = indirectDiffuse != EIndirectDiffuseMode::Disabled;
+		bool bIndirectDiffuse = indirectDiffuse.mode != EIndirectDiffuseMode::Disabled;
 		bool bIndirectSpecular = indirectSpecular != EIndirectSpecularMode::Disabled;
 		bool bPathTracing = pathTracing != EPathTracingMode::Disabled;
 		return bShadows || bIndirectDiffuse || bIndirectSpecular || bPathTracing;

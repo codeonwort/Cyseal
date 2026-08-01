@@ -14,6 +14,7 @@ void FinalBlitPass::initialize(RenderDevice* inDevice, uint32 inMaxBlitOperation
 	const uint32 maxFramesInFlight = device->maxFramesInFlight();
 	if (device->getCreateParams().swapChainParams.bHeadless == false)
 	{
+		// #todo-rhi: Assumes single display and backbuffer format is not changed at runtime :(
 		rtvFormats.push_back(device->getSwapChain()->getBackbufferFormat());
 		rtvIndexForSwapChain = 0;
 	}
@@ -82,10 +83,16 @@ void FinalBlitPass::initialize(RenderDevice* inDevice, uint32 inMaxBlitOperation
 	}
 }
 
-void FinalBlitPass::resetBlitResources()
+void FinalBlitPass::resetPerFrameResources(const FrameInfo& frameInfo)
 {
-	descriptorIndexTracker.lastIndex = 0;
+	descriptorIndexTracker.reset();
 	currentBlitOperations = 0;
+
+	// #todo-rhi: Now it's distant from actual SPT setup, more error prone.
+	uint32 requiredVolatiles = 0;
+	requiredVolatiles += 1; // sceneUniform
+	requiredVolatiles += 1; // sourceTexture
+	passDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles * maxBlitOperationsPerFrame);
 }
 
 void FinalBlitPass::renderFinalBlit(RenderCommandList* commandList, const FrameInfo& frameInfo, const FinalBlitPassInput& passInput)
@@ -93,18 +100,25 @@ void FinalBlitPass::renderFinalBlit(RenderCommandList* commandList, const FrameI
 	CHECK(currentBlitOperations < maxBlitOperationsPerFrame);
 	currentBlitOperations += 1;
 
-	GraphicsPipelineState* pipelineState = getPipelineState(passInput.renderTarget);
+	std::vector<TextureBarrierAuto> textureBarriers = {
+		TextureBarrierAuto::toShaderResource(passInput.sourceTexture, EBarrierSync::PIXEL_SHADING),
+		TextureBarrierAuto::toRenderTarget(passInput.renderTarget),
+	};
+	commandList->barrierAuto(0, nullptr, (uint32)textureBarriers.size(), textureBarriers.data(), 0, nullptr);
 
+	// When modified, check resetPerFrameResources() if SPT size is correct.
 	ShaderParameterTable SPT{};
 	SPT.constantBuffer("sceneUniform", passInput.sceneUniformCBV);
-	SPT.texture("sourceTexture", passInput.finalSceneColorSRV);
-
-	uint32 requiredVolatiles = SPT.totalDescriptors() * maxBlitOperationsPerFrame;
-	DescriptorHeap* volatileHeap = passDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles);
+	SPT.texture("sourceTexture", passInput.sourceSRV);
 
 	// Assumes set by caller.
 	//commandList->rsSetViewport(passInput.viewport);
 	//commandList->rsSetScissorRect(passInput.scissorRect);
+
+	GraphicsPipelineState* pipelineState = getPipelineState(passInput.renderTarget, passInput.bRenderTargetIsSwapChain);
+	DescriptorHeap* volatileHeap = passDescriptor.getDescriptorHeap(frameInfo);
+
+	commandList->omSetRenderTarget(passInput.renderTargetRTV, nullptr);
 
 	commandList->setGraphicsPipelineState(pipelineState);
 	commandList->bindGraphicsShaderParameters(pipelineState, &SPT, volatileHeap, &descriptorIndexTracker);
@@ -115,16 +129,16 @@ void FinalBlitPass::renderFinalBlit(RenderCommandList* commandList, const FrameI
 	commandList->endRenderPass();
 }
 
-GraphicsPipelineState* FinalBlitPass::getPipelineState(Texture* renderTarget) const
+GraphicsPipelineState* FinalBlitPass::getPipelineState(TextureKind* renderTarget, bool bIsSwapChain) const
 {
-	if (renderTarget == nullptr)
+	if (bIsSwapChain)
 	{
 		CHECK(rtvIndexForSwapChain >= 0);
 		return pipelineStates.at(rtvIndexForSwapChain);
 	}
 	for (size_t i = 0; i < rtvFormats.size(); ++i)
 	{
-		if (rtvFormats[i] == renderTarget->getCreateParams().format)
+		if (rtvFormats[i] == renderTarget->internal_getShapeDesc().format)
 		{
 			return pipelineStates.at(i);
 		}

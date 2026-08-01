@@ -125,6 +125,11 @@ float2 getScreenUV(uint2 texel)
 float2 getRandoms(uint2 texel, uint bounce)
 {
 	uint first = texel.x + passUniform.renderTargetWidth * texel.y;
+	
+	// Correlation is too obvious when render resolution is multiple of RANDOM_SEQUENCE_WIDTH and/or RANDOM_SEQUENCE_HEIGHT.
+	// Try to randomize it.
+	first = first + (first & 0x3F) * (texel.x * 13 + texel.y + 19);
+	
 	uint seq0 = (first + bounce) % RANDOM_SEQUENCE_LENGTH;
 	uint seq1 = (first + bounce) % RANDOM_SEQUENCE_LENGTH;
 	float rand0 = passUniform.randFloats0[seq0 / 4][seq0 % 4];
@@ -132,7 +137,7 @@ float2 getRandoms(uint2 texel, uint bounce)
 	return float2(rand0, rand1);
 }
 
-// Return a random direction given u0, u1 in [0, 1)
+// Return a random direction given u0, u1 in [0, 1). +z is up.
 float3 cosineWeightedHemisphereSample(float u0, float u1)
 {
 	float theta = acos(sqrt(u0));
@@ -200,6 +205,11 @@ float3 traceSun(float3 rayOrigin)
 	return 0;
 }
 
+float3 traceLightSources(float3 positionWS)
+{
+	// Only sun for now
+	return traceSun(positionWS);
+}
 
 // ---------------------------------------------------------
 // Shader stages
@@ -213,10 +223,9 @@ float3 traceIncomingRadiance(uint2 texel, float3 rayOrigin, float3 rayDir)
 	currentRay.Direction = rayDir;
 	currentRay.TMin = RAYGEN_T_MIN;
 	currentRay.TMax = RAYGEN_T_MAX;
-
-	float3 reflectanceHistory[MAX_PATH_LEN + 1];
-	float3 radianceHistory[MAX_PATH_LEN + 1];
-	float pdfHistory[MAX_PATH_LEN + 1];
+	
+	float3 Li = 0;
+	float3 modulation = 1; // Accumulation of (brdf * cosine_term), better name?
 	uint pathLen = 0;
 
 	while (pathLen < MAX_PATH_LEN)
@@ -238,59 +247,36 @@ float3 traceIncomingRadiance(uint2 texel, float3 rayOrigin, float3 rayDir)
 		// Hit the sky. Sample the skybox.
 		if (currentRayPayload.objectID == OBJECT_ID_NONE)
 		{
-			radianceHistory[pathLen] = sampleSky(currentRay.Direction);
-			reflectanceHistory[pathLen] = 1;
-			pdfHistory[pathLen] = 1;
+			Li += modulation * sampleSky(currentRay.Direction);
 			pathLen += 1;
 			break;
 		}
 
-		// #todo: Sometimes surfaceNormal is NaN
-		float3 surfaceNormal = currentRayPayload.surfaceNormal;
-		float3 surfaceTangent, surfaceBitangent;
-		computeTangentFrame(surfaceNormal, surfaceTangent, surfaceBitangent);
-		float3x3 localToWorld = float3x3(surfaceTangent, surfaceBitangent, surfaceNormal);
-
+		TangentFrame frame = computeTangentFrame(currentRayPayload.surfaceNormal);
 		float3 surfacePosition = currentRayPayload.hitTime * currentRay.Direction + currentRay.Origin;
-
-		float2 randoms = getRandoms(texel, pathLen + 1);
-
-		float3 scatteredReflectance = currentRayPayload.albedo;
-		float3 scatteredDir = sampleRandomDirectionCosineWeighted(texel, pathLen + 1);
-		scatteredDir = rotateVector(scatteredDir, localToWorld);
-		float scatteredPdf = 1;
+		
+		float3 Wi = sampleRandomDirectionCosineWeighted(texel, pathLen + 1);
+		Wi = frame.localToWorldDirection(Wi);
 		
 		// #todo: Sometimes surfaceNormal is NaN
-		if (any(isnan(surfaceNormal)) || any(isnan(scatteredDir)))
-		{
-			scatteredPdf = 0.0;
-		}
-
-		if (scatteredPdf <= 0.0)
+		if (any(isnan(frame.N)) || any(isnan(Wi)))
 		{
 			break;
 		}
 
-		float3 E = 0;
-		E += traceSun(surfacePosition);
+		float3 diffuseReflectance = currentRayPayload.albedo;
+		float pdf = 1;
+		float3 radiance = currentRayPayload.emission + traceLightSources(surfacePosition);
+		
+		modulation *= diffuseReflectance / pdf; // cosine-weighted sampling, so no cosine term
+		Li += modulation * radiance;
 
-		radianceHistory[pathLen] = currentRayPayload.emission + E;
-		reflectanceHistory[pathLen] = scatteredReflectance;
-		pdfHistory[pathLen] = scatteredPdf;
-
-		currentRay.Origin = surfacePosition + SURFACE_NORMAL_OFFSET * surfaceNormal;
-		currentRay.Direction = scatteredDir;
+		// Construct next ray.
+		currentRay.Origin = surfacePosition + SURFACE_NORMAL_OFFSET * frame.N;
+		currentRay.Direction = Wi;
 		//currentRay.TMin = RAYGEN_T_MIN;
 		//currentRay.TMax = RAYGEN_T_MAX;
-
 		pathLen += 1;
-	}
-
-	float3 Li = 0;
-	for (uint i = 0; i < pathLen; ++i)
-	{
-		uint j = pathLen - i - 1;
-		Li = reflectanceHistory[j] * (Li + radianceHistory[j]) / pdfHistory[j];
 	}
 
 	return Li;
@@ -307,38 +293,30 @@ void MainRaygen()
 	float3 viewDirection = normalize(positionWS - sceneUniform.cameraPosition.xyz);
 	float linearDepth = getLinearDepth(screenUV, sceneDepth, sceneUniform.projInvMatrix);
 
-	float3 Wo = 0;
+	float3 Li = 0;
 	if (sceneDepth != DEVICE_Z_FAR)
 	{
 		GBUFFER0_DATATYPE gbuffer0Data = gbuffer0.Load(int3(texel, 0));
 		GBUFFER1_DATATYPE gbuffer1Data = gbuffer1.Load(int3(texel, 0));
 		GBufferData gbufferData = decodeGBuffers(gbuffer0Data, gbuffer1Data);
 
-		float3 albedo = gbufferData.albedo;
-		float3 normalWS = gbufferData.normalWS;
-		float roughness = gbufferData.roughness;
+		TangentFrame frame = computeTangentFrame(gbufferData.normalWS);
+		
+		float3 relaxedPositionWS = frame.N * GBUFFER_NORMAL_OFFSET + positionWS;
 
-		float3 surfaceTangent, surfaceBitangent;
-		computeTangentFrame(normalWS, surfaceTangent, surfaceBitangent);
-
-		float3 scatteredReflectance = albedo;
-		float3 scatteredDir = sampleRandomDirectionCosineWeighted(texel, 0);
-		scatteredDir = (surfaceTangent * scatteredDir.x) + (surfaceBitangent * scatteredDir.y) + (normalWS * scatteredDir.z);
-		float scatteredPdf = 1;
-	
-		float3 relaxedPositionWS = normalWS * GBUFFER_NORMAL_OFFSET + positionWS;
-		float3 Li = traceIncomingRadiance(texel, relaxedPositionWS, scatteredDir);
-		Wo = (scatteredReflectance / scatteredPdf) * Li;
+		float3 Wi = sampleRandomDirectionCosineWeighted(texel, 0);
+		Wi = frame.localToWorldDirection(Wi);
+		
+		Li = traceIncomingRadiance(texel, relaxedPositionWS, Wi);
 
 		// #todo: It happens :(
-		if (any(isnan(normalWS)) || any(isnan(scatteredDir)))
+		if (any(isnan(frame.N)) || any(isnan(Wi)))
 		{
-			scatteredPdf = 0.0;
-			Wo = 0;
+			Li = 0;
 		}
 	}
 	
-	raytracingTexture[texel] = float4(Wo, 1);
+	raytracingTexture[texel] = float4(Li, 1);
 }
 
 [shader("closesthit")]

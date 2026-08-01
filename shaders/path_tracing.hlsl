@@ -51,16 +51,17 @@ struct ClosestHitPushConstants
 // ---------------------------------------------------------
 // Global root signature
 
-ConstantBuffer<SceneUniform> sceneUniform            : register(b0, space0);
-ConstantBuffer<PassUniform> passUniform              : register(b1, space0);
-RaytracingAccelerationStructure    rtScene           : register(t0, space0);
-ByteAddressBuffer                  gIndexBuffer      : register(t1, space0);
-ByteAddressBuffer                  gVertexBuffer     : register(t2, space0);
-StructuredBuffer<GPUSceneItem>     gpuSceneBuffer    : register(t3, space0);
-StructuredBuffer<Material>         materials         : register(t4, space0);
-TextureCube                        skybox            : register(t5, space0);
-Texture2D                          sceneDepthTexture : register(t6, space0);
-RWTexture2D<float4>                raytracingTexture : register(u0, space0);
+ConstantBuffer<SceneUniform>     sceneUniform         : register(b0, space0);
+ConstantBuffer<PassUniform>      passUniform          : register(b1, space0);
+RaytracingAccelerationStructure  rtScene              : register(t0, space0);
+ByteAddressBuffer                gIndexBuffer         : register(t1, space0);
+ByteAddressBuffer                gVertexBuffer        : register(t2, space0);
+StructuredBuffer<GPUSceneItem>   gpuSceneBuffer       : register(t3, space0);
+StructuredBuffer<Material>       materials            : register(t4, space0);
+TextureCube                      skybox               : register(t5, space0);
+Texture2D                        sceneDepthTexture    : register(t6, space0);
+RWTexture2D<float4>              rwRaytracingTexture0 : register(u0, space0);
+RWTexture2D<float4>              rwRaytracingTexture1 : register(u1, space0);
 
 // Material binding
 #define TEMP_MAX_SRVS 1024
@@ -112,6 +113,27 @@ RayPayload createRayPayload()
 	payload.indexOfRefraction = IOR_AIR;
 	payload.transmittance     = float3(0, 0, 0);
 	return payload;
+}
+
+struct TracingResult
+{
+	float3 directLighting;
+	float3 indirectLighting;
+};
+
+TracingResult createTracingResult()
+{
+	TracingResult ret;
+	ret.directLighting   = 0;
+	ret.indirectLighting = 0;
+	return ret;
+}
+
+void updateTracingResult(inout TracingResult ret, float3 lighting, uint pathLen)
+{
+	// Primary ray is also raytracing, so pathLen = 1 is direct lighting also.
+	if (pathLen <= 1) ret.directLighting += lighting;
+	else ret.indirectLighting += lighting;
 }
 
 void generateCameraRay(uint2 texel, out float3 origin, out float3 direction)
@@ -214,8 +236,10 @@ float3 traceLightSources(float3 rayOrigin, float3 surfaceNormal)
 // ---------------------------------------------------------
 // Shader stages
 
-float3 traceIncomingRadiance(uint2 targetTexel, float3 cameraRayOrigin, float3 cameraRayDir)
+TracingResult traceIncomingRadiance(uint2 targetTexel, float3 cameraRayOrigin, float3 cameraRayDir)
 {
+	TracingResult tracingResult = createTracingResult();
+	
 	RayPayload currentRayPayload = createRayPayload();
 	float prevIoR = IOR_AIR; // #todo-refraction: Assume primary ray is always in air.
 
@@ -225,7 +249,6 @@ float3 traceIncomingRadiance(uint2 targetTexel, float3 cameraRayOrigin, float3 c
 	currentRay.TMin = RAYGEN_T_MIN;
 	currentRay.TMax = RAYGEN_T_MAX;
 
-	float3 Li = 0;
 	float3 modulation = 1; // Accumulation of (brdf * cosine_term), better name?
 	uint pathLen = 0;
 
@@ -250,15 +273,14 @@ float3 traceIncomingRadiance(uint2 targetTexel, float3 cameraRayOrigin, float3 c
 		// Hit the sky. Sample the skybox.
 		if (currentRayPayload.objectID == OBJECT_ID_NONE)
 		{
-			Li += modulation * sampleSky(currentRay.Direction);
+			float3 L_sky = modulation * sampleSky(currentRay.Direction);
+			updateTracingResult(tracingResult, L_sky, pathLen);
 			pathLen += 1;
 			break;
 		}
 
 		// #todo-pathtracing: Sometimes surfaceNormal is NaN
 		float3 surfaceNormal = currentRayPayload.surfaceNormal;
-		float3 surfaceTangent, surfaceBitangent;
-		computeTangentFrame(surfaceNormal, surfaceTangent, surfaceBitangent);
 
 		float3 surfacePosition = currentRayPayload.hitTime * currentRay.Direction + currentRay.Origin;
 
@@ -294,7 +316,9 @@ float3 traceIncomingRadiance(uint2 targetTexel, float3 cameraRayOrigin, float3 c
 		// Diffuse term only
 		float2 randoms = getRandoms(targetTexel, pathLen);
 		float3 scatteredDir = cosineWeightedHemisphereSample(randoms.x, randoms.y);
-		scatteredDir = (surfaceTangent * scatteredDir.x) + (surfaceBitangent * scatteredDir.y) + (surfaceNormal * scatteredDir.z);
+		
+		TangentFrame frame = computeTangentFrame(surfaceNormal);
+		scatteredDir = frame.localToWorldDirection(scatteredDir);
 
 		brdfOutput.diffuseReflectance = currentRayPayload.albedo;
 		brdfOutput.specularReflectance = 0.0;
@@ -325,7 +349,8 @@ float3 traceIncomingRadiance(uint2 targetTexel, float3 cameraRayOrigin, float3 c
 			3. Li += modulation * E;
 		*/
 		modulation *= (brdfOutput.diffuseReflectance + brdfOutput.specularReflectance) / brdfOutput.pdf; // cosine-weighted sampling, so no cosine term
-		Li += modulation * (currentRayPayload.emission + E);
+		float3 Li = modulation * (currentRayPayload.emission + E);
+		updateTracingResult(tracingResult, Li, pathLen);
 
 		// Construct next ray.
 		currentRay.Origin = surfacePosition + nextRayOffset;
@@ -336,7 +361,7 @@ float3 traceIncomingRadiance(uint2 targetTexel, float3 cameraRayOrigin, float3 c
 		prevIoR = currentRayPayload.indexOfRefraction;
 	}
 
-	return Li;
+	return tracingResult;
 }
 
 float traceAmbientOcclusion(uint2 targetTexel, float3 cameraRayOrigin, float3 cameraRayDir)
@@ -377,8 +402,7 @@ float traceAmbientOcclusion(uint2 targetTexel, float3 cameraRayOrigin, float3 ca
 	while (pathLen < MAX_PATH_LEN)
 	{
 		float3 surfaceNormal = currentRayPayload.surfaceNormal;
-		float3 surfaceTangent, surfaceBitangent;
-		computeTangentFrame(surfaceNormal, surfaceTangent, surfaceBitangent);
+		TangentFrame frame = computeTangentFrame(surfaceNormal);
 
 		float3 surfacePosition = currentRayPayload.hitTime * currentRayDesc.Direction + currentRayDesc.Origin;
 		surfacePosition += SURFACE_NORMAL_OFFSET * surfaceNormal; // Slightly push toward N
@@ -387,7 +411,7 @@ float traceAmbientOcclusion(uint2 targetTexel, float3 cameraRayOrigin, float3 ca
 		float theta = randoms.x * 2.0 * PI;
 		float phi = randoms.y * PI;
 		float3 aoRayDir = float3(cos(phi) * cos(theta), sin(phi) * cos(theta), sin(theta));
-		aoRayDir = (surfaceTangent * aoRayDir.x) + (surfaceBitangent * aoRayDir.y) + (surfaceNormal * aoRayDir.z);
+		aoRayDir = frame.localToWorldDirection(aoRayDir);
 
 		RayPayload aoRayPayload = createRayPayload();
 		RayDesc aoRay;
@@ -443,11 +467,14 @@ void MainRaygen()
 #if TRACE_MODE == TRACE_AMBIENT_OCCLUSION
 	float ambientOcclusion = traceAmbientOcclusion(texel, cameraRayOrigin, cameraRayDir);
 	float3 Li = ambientOcclusion.xxx;
+	
+	rwRaytracingTexture0[texel] = float4(Li, 1.0);
 #elif (TRACE_MODE == TRACE_DIFFUSE_GI || TRACE_MODE == TRACE_FULL_GI)
-	float3 Li = traceIncomingRadiance(texel, cameraRayOrigin, cameraRayDir);
+	TracingResult tracingResult = traceIncomingRadiance(texel, cameraRayOrigin, cameraRayDir);
+	
+	rwRaytracingTexture0[texel] = float4(tracingResult.directLighting, 1.0);
+	rwRaytracingTexture1[texel] = float4(tracingResult.indirectLighting, 1.0);
 #endif
-
-	raytracingTexture[texel] = float4(Li, 1.0);
 }
 
 [shader("closesthit")]

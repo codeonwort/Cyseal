@@ -26,15 +26,15 @@
 #define RANDOM_SEQUENCE_LENGTH                (64 * 64)
 
 #define PF_raytracing                         EPixelFormat::R16G16B16A16_FLOAT
-// #todo-pathtracing: rgba32f due to CopyTextureRegion. Need to blit instead of copy if wanna make it rgba16f.
-#define PF_colorHistory                       EPixelFormat::R32G32B32A32_FLOAT
+#define PF_colorHistory                       EPixelFormat::R16G16B16A16_FLOAT
 #define PF_momentHistory                      EPixelFormat::R16G16B16A16_FLOAT
+#define PF_finalColor                         EPixelFormat::R16G16B16A16_FLOAT
 
 static const uint32 MAX_FRAMES_IN_FLIGHT = 2;
 
-static const int32 BLUR_COUNT = 3;
-static float const cPhi       = 1.0f;
-static float const nPhi       = 1.0f;
+static const int32 BLUR_COUNT = 5;
+static float const cPhi       = 4.0f;
+static float const nPhi       = 128.0f;
 static float const pPhi       = 1.0f;
 
 DEFINE_LOG_CATEGORY_STATIC(LogPathTracing);
@@ -134,6 +134,7 @@ void PathTracingPass::initialize(RenderDevice* inDevice)
 
 	initializeRaytracingPipeline();
 	initializeTemporalPipeline();
+	initializeFinalMergePipeline();
 }
 
 bool PathTracingPass::isAvailable() const
@@ -143,24 +144,17 @@ bool PathTracingPass::isAvailable() const
 
 void PathTracingPass::renderPathTracing(RenderCommandList* commandList, const FrameInfo& frameInfo, const PathTracingInput& passInput)
 {
-	auto sceneWidth         = passInput.sceneWidth;
-	auto sceneHeight        = passInput.sceneHeight;
-	auto gpuScene           = passInput.gpuScene;
-
 	if (isAvailable() == false)
 	{
 		return;
 	}
-	if (gpuScene->getGPUSceneItemMaxCount() == 0)
+	if (passInput.gpuScene->getGPUSceneItemMaxCount() == 0)
 	{
 		// #todo-zero-size: Release resources if any.
 		return;
 	}
 
-	// -------------------------------------------------------------------
-	// Phase: Setup
-
-	resizeTextures(commandList, sceneWidth, sceneHeight);
+	resizeTextures(commandList, passInput.sceneWidth, passInput.sceneHeight);
 
 	if (passInput.randomSeed > 0)
 	{
@@ -170,18 +164,7 @@ void PathTracingPass::renderPathTracing(RenderCommandList* commandList, const Fr
 	const uint32 currFrame = frameInfo.frameID % 2;
 	const uint32 prevFrame = (frameInfo.frameID + 1) % 2;
 
-	auto currentColorTexture  = colorHistory.getTexture(currFrame);
-	auto prevColorTexture     = colorHistory.getTexture(prevFrame);
-	auto currentMomentTexture = momentHistory.getTexture(currFrame);
-	auto prevMomentTexture    = momentHistory.getTexture(prevFrame);
-	auto currentColorUAV      = colorHistory.getUAV(currFrame);
-	auto prevColorUAV         = colorHistory.getUAV(prevFrame);
-	auto prevColorSRV         = colorHistory.getSRV(prevFrame);
-	auto currentMomentUAV     = momentHistory.getUAV(currFrame);
-	auto prevMomentSRV        = momentHistory.getSRV(prevFrame);
-
-	// -------------------------------------------------------------------
-	// Phase: Raytracing
+	FinalMergeParams finalMergeParams{}; // Determined by passInput.mode
 
 	if (passInput.kernel == EPathTracingKernel::MegaKernel)
 	{
@@ -192,125 +175,27 @@ void PathTracingPass::renderPathTracing(RenderCommandList* commandList, const Fr
 		// #todo-pathtracing: Implement wavefront kernel.
 	}
 
-	// -------------------------------------------------------------------
-	// Phase: Temporal Reconstruction
-
-	// Update uniforms.
-	{
-		TemporalPassUniform uboData;
-
-		uboData.screenSize[0] = historyWidth;
-		uboData.screenSize[1] = historyHeight;
-		uboData.invScreenSize[0] = 1.0f / (float)historyWidth;
-		uboData.invScreenSize[1] = 1.0f / (float)historyHeight;
-		uboData.bInvalidateHistory = passInput.bCameraHasMoved && passInput.mode == EPathTracingMode::Offline;
-		uboData.bLimitHistory = passInput.mode == EPathTracingMode::Realtime;
-
-		auto uniformCBV = temporalPassDescriptor.getUniformCBV(currFrame);
-		uniformCBV->writeToGPU(commandList, &uboData, sizeof(TemporalPassUniform));
-	}
-
-	// Bind global shader parameters.
-	{
-		ConstantBufferView* uniformCBV = temporalPassDescriptor.getUniformCBV(currFrame);
-
-		ShaderParameterTable SPT{};
-		SPT.constantBuffer("sceneUniform", passInput.sceneUniformBuffer);
-		SPT.constantBuffer("passUniform", uniformCBV);
-		SPT.texture("sceneDepthTexture", passInput.sceneDepthSRV);
-		SPT.texture("raytracingTexture", raytracingSRV.get());
-		SPT.texture("prevSceneDepthTexture", passInput.prevSceneDepthSRV);
-		SPT.texture("prevColorTexture", prevColorSRV);
-		SPT.texture("prevMomentTexture", prevMomentSRV);
-		SPT.texture("velocityMapTexture", passInput.velocityMapSRV);
-		SPT.rwTexture("currentColorTexture", currentColorUAV);
-		SPT.rwTexture("currentMomentTexture", currentMomentUAV);
-
-		uint32 requiredVolatiles = SPT.totalDescriptors();
-		DescriptorHeap* volatileHeap = temporalPassDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);
-
-		commandList->setComputePipelineState(temporalPipeline.get());
-		commandList->bindComputeShaderParameters(temporalPipeline.get(), &SPT, volatileHeap);
-	}
-
-	// Dispatch compute and issue memory barriers.
-	{
-		SCOPED_DRAW_EVENT(commandList, TemporalReprojection);
-
-		uint32 dispatchX = (historyWidth + 7) / 8;
-		uint32 dispatchY = (historyHeight + 7) / 8;
-		commandList->dispatchCompute(dispatchX, dispatchY, 1);
-
-		TextureBarrierAuto textureBarriers[] = {
-			{
-				EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, EBarrierLayout::UnorderedAccess,
-				raytracingTexture.get(), BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None
-			},
-			{
-				EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, EBarrierLayout::UnorderedAccess,
-				prevMomentTexture, BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None
-			},
-		};
-		commandList->barrierAuto(0, nullptr, _countof(textureBarriers), textureBarriers, 0, nullptr);
-	}
-
-	// -------------------------------------------------------------------
-	// Phase: Spatial Reconstruction
+	executeTemporalReconstruction(commandList, frameInfo, passInput);
 
 	if (passInput.mode == EPathTracingMode::Offline || passInput.mode == EPathTracingMode::RealtimeDenoising)
 	{
-		SCOPED_DRAW_EVENT(commandList, CopyCurrentColorToSceneColor);
-
-		TextureBarrierAuto barriersBefore[] = {
-			{
-				EBarrierSync::COPY, EBarrierAccess::COPY_SOURCE, EBarrierLayout::CopySource,
-				currentColorTexture, BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None
-			},
-			{
-				EBarrierSync::COPY, EBarrierAccess::COPY_DEST, EBarrierLayout::CopyDest,
-				passInput.sceneColorTexture, BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None
-			},
-		};
-		commandList->barrierAuto(0, nullptr, _countof(barriersBefore), barriersBefore, 0, nullptr);
-
-		commandList->copyTexture2D(currentColorTexture, passInput.sceneColorTexture);
+		// Skip spatial filter and use the result of temporal reconstruction.
+		finalMergeParams.inputTexture0 = directColorHistory.getTexture(currFrame);
+		finalMergeParams.inputUAV0     = directColorHistory.getUAV(currFrame);
+		finalMergeParams.inputTexture1 = giColorHistory.getTexture(currFrame);
+		finalMergeParams.inputUAV1     = giColorHistory.getUAV(currFrame);
 	}
 	else
 	{
-		SCOPED_DRAW_EVENT(commandList, CopyCurrentColorToPrevColor);
+		executeVarianceGuidedFilter(commandList, frameInfo, passInput);
 
-		TextureBarrierAuto barriersBefore[] = {
-			{
-				EBarrierSync::COPY, EBarrierAccess::COPY_SOURCE, EBarrierLayout::CopySource,
-				currentColorTexture, BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None
-			},
-			{
-				EBarrierSync::COPY, EBarrierAccess::COPY_DEST, EBarrierLayout::CopyDest,
-				prevColorTexture, BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None
-			},
-		};
-		commandList->barrierAuto(0, nullptr, _countof(barriersBefore), barriersBefore, 0, nullptr);
-
-		commandList->copyTexture2D(currentColorTexture, prevColorTexture);
-
-		BilateralBlurInput blurPassInput{
-			.imageWidth      = sceneWidth,
-			.imageHeight     = sceneHeight,
-			.blurCount       = BLUR_COUNT,
-			.cPhi            = cPhi,
-			.nPhi            = nPhi,
-			.pPhi            = pPhi,
-			.sceneUniformCBV = passInput.sceneUniformBuffer,
-			.inColorTexture  = prevColorTexture,
-			.inColorUAV      = prevColorUAV,
-			.inSceneDepthSRV = passInput.sceneDepthSRV,
-			.inGBuffer0SRV   = passInput.gbuffer0SRV,
-			.inGBuffer1SRV   = passInput.gbuffer1SRV,
-			.outColorTexture = passInput.sceneColorTexture,
-			.outColorUAV     = passInput.sceneColorUAV,
-		};
-		passInput.bilateralBlur->renderBilateralBlur(commandList, frameInfo, blurPassInput);
+		finalMergeParams.inputTexture0 = finalTextures[0].get();
+		finalMergeParams.inputUAV0     = finalUAVs[0].get();
+		finalMergeParams.inputTexture1 = finalTextures[1].get();
+		finalMergeParams.inputUAV1     = finalUAVs[1].get();
 	}
+	
+	executeFinalMerge(commandList, frameInfo, passInput, finalMergeParams);
 }
 
 void PathTracingPass::initializeRaytracingPipeline()
@@ -320,8 +205,11 @@ void PathTracingPass::initializeRaytracingPipeline()
 	totalHitGroupShaderRecord.resize(MAX_FRAMES_IN_FLIGHT, 0);
 	hitGroupShaderTable.initialize(MAX_FRAMES_IN_FLIGHT);
 
-	colorHistory.initialize(PF_colorHistory, ETextureAccessFlags::UAV | ETextureAccessFlags::SRV, L"RT_PathTracingColorHistory");
-	momentHistory.initialize(PF_momentHistory, ETextureAccessFlags::UAV | ETextureAccessFlags::SRV, L"RT_PathTracingMomentHistory");
+	directColorHistory.initialize(PF_colorHistory, ETextureAccessFlags::UAV | ETextureAccessFlags::SRV, L"RT_PathTracing_DirectColorHistory");
+	directMomentHistory.initialize(PF_momentHistory, ETextureAccessFlags::UAV | ETextureAccessFlags::SRV, L"RT_PathTracing_DirectMomentHistory");
+
+	giColorHistory.initialize(PF_colorHistory, ETextureAccessFlags::UAV | ETextureAccessFlags::SRV, L"RT_PathTracing_GiColorHistory");
+	giMomentHistory.initialize(PF_momentHistory, ETextureAccessFlags::UAV | ETextureAccessFlags::SRV, L"RT_PathTracing_GiMomentHistory");
 
 	// Raytracing pipeline
 	{
@@ -431,8 +319,25 @@ void PathTracingPass::initializeTemporalPipeline()
 	delete shader;
 }
 
+void PathTracingPass::initializeFinalMergePipeline()
+{
+	finalMergePassDescriptor.initialize(L"PathTracing_FinalMergePass", MAX_FRAMES_IN_FLIGHT, 0);
+
+	ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "PathTracingFinalMergeCS");
+	shader->declarePushConstants({ {"pushConstants", 2} });
+	shader->loadFromFile(L"path_tracing_final_merge.hlsl", "mainCS");
+
+	finalMergePipeline = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
+		ComputePipelineDesc{ .cs = shader, .nodeMask = 0 }
+	));
+
+	delete shader;
+}
+
 void PathTracingPass::executeMegaKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PathTracingInput& passInput)
 {
+	SCOPED_DRAW_EVENT(commandList, PathTracingMegaKernel);
+
 	auto scene              = passInput.scene;
 	auto sceneWidth         = passInput.sceneWidth;
 	auto sceneHeight        = passInput.sceneHeight;
@@ -440,8 +345,6 @@ void PathTracingPass::executeMegaKernel(RenderCommandList* commandList, const Fr
 
 	const uint32 currFrame  = frameInfo.frameID % 2;
 	const uint32 prevFrame  = (frameInfo.frameID + 1) % 2;
-	auto prevColorTexture   = colorHistory.getTexture(prevFrame);
-	auto prevMomentTexture  = momentHistory.getTexture(prevFrame);
 
 	// Update uniforms.
 	{
@@ -469,6 +372,12 @@ void PathTracingPass::executeMegaKernel(RenderCommandList* commandList, const Fr
 
 	commandList->setRaytracingPipelineState(RTPSO.get());
 
+	TextureBarrierAuto textureBarriers[] = {
+		TextureBarrierAuto::toUnorderedAccess(raytracingTextures[0].get(), EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(raytracingTextures[1].get(), EBarrierSync::COMPUTE_SHADING),
+	};
+	commandList->barrierAuto(0, nullptr, _countof(textureBarriers), textureBarriers, 0, nullptr);
+
 	// Bind global shader parameters.
 	{
 		ConstantBufferView* uniformCBV = rayPassDescriptor.getUniformCBV(currFrame);
@@ -483,7 +392,8 @@ void PathTracingPass::executeMegaKernel(RenderCommandList* commandList, const Fr
 		SPT.structuredBuffer("materials", gpuSceneDesc.constantsBufferSRV);
 		SPT.texture("skybox", passInput.skyboxSRV);
 		SPT.texture("sceneDepthTexture", passInput.sceneDepthSRV);
-		SPT.rwTexture("raytracingTexture", raytracingUAV.get());
+		SPT.rwTexture("rwRaytracingTexture0", raytracingUAVs[0].get());
+		SPT.rwTexture("rwRaytracingTexture1", raytracingUAVs[1].get());
 		// Bindless
 		SPT.texture("albedoTextures", gpuSceneDesc.srvHeap, 0, gpuSceneDesc.srvCount);
 
@@ -502,18 +412,187 @@ void PathTracingPass::executeMegaKernel(RenderCommandList* commandList, const Fr
 		.depth             = 1,
 	};
 	commandList->dispatchRays(dispatchDesc);
+}
 
-	{
-		SCOPED_DRAW_EVENT(commandList, BarriersAfterRaytracing);
+void PathTracingPass::executeTemporalReconstruction(RenderCommandList* commandList, const FrameInfo& frameInfo, const PathTracingInput& passInput)
+{
+	SCOPED_DRAW_EVENT(commandList, PathTracingTemporal);
 
-		TextureBarrierAuto textureBarriers[] = {
-			{
-				EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, EBarrierLayout::ShaderResource,
-				raytracingTexture.get(), BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None
-			}
-		};
-		commandList->barrierAuto(0, nullptr, _countof(textureBarriers), textureBarriers, 0, nullptr);
-	}
+	const uint32 currFrame = frameInfo.frameID % 2;
+	const uint32 prevFrame = (frameInfo.frameID + 1) % 2;
+
+	auto currentDirectColorTexture  = directColorHistory.getTexture(currFrame);
+	auto currentDirectColorUAV      = directColorHistory.getUAV(currFrame);
+	auto prevDirectColorTexture     = directColorHistory.getTexture(prevFrame);
+	auto prevDirectColorSRV         = directColorHistory.getSRV(prevFrame);
+
+	auto currentGiColorTexture      = giColorHistory.getTexture(currFrame);
+	auto currentGiColorUAV          = giColorHistory.getUAV(currFrame);
+	auto prevGiColorTexture         = giColorHistory.getTexture(prevFrame);
+	auto prevGiColorSRV             = giColorHistory.getSRV(prevFrame);
+
+	auto currentDirectMomentTexture = directMomentHistory.getTexture(currFrame);
+	auto currentDirectMomentUAV     = directMomentHistory.getUAV(currFrame);
+	auto prevDirectMomentTexture    = directMomentHistory.getTexture(prevFrame);
+	auto prevDirectMomentSRV        = directMomentHistory.getSRV(prevFrame);
+
+	auto currentGiMomentTexture     = giMomentHistory.getTexture(currFrame);
+	auto currentGiMomentUAV         = giMomentHistory.getUAV(currFrame);
+	auto prevGiMomentTexture        = giMomentHistory.getTexture(prevFrame);
+	auto prevGiMomentSRV            = giMomentHistory.getSRV(prevFrame);
+
+	TemporalPassUniform uboData{
+		.screenSize         = { historyWidth, historyHeight },
+		.invScreenSize      = { 1.0f / (float)historyWidth, 1.0f / (float)historyHeight },
+		.bInvalidateHistory = passInput.bCameraHasMoved && passInput.mode == EPathTracingMode::Offline,
+		.bLimitHistory      = passInput.mode == EPathTracingMode::Realtime,
+	};
+	auto uniformCBV = temporalPassDescriptor.getUniformCBV(currFrame);
+	uniformCBV->writeToGPU(commandList, &uboData, sizeof(TemporalPassUniform));
+
+	TextureBarrierAuto textureBarriers[] = {
+		TextureBarrierAuto::toShaderResource(raytracingTextures[0].get(), EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toShaderResource(raytracingTextures[1].get(), EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toShaderResource(prevDirectColorTexture, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toShaderResource(prevGiColorTexture, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toShaderResource(prevDirectMomentTexture, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toShaderResource(prevGiMomentTexture, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(currentDirectColorTexture, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(currentGiColorTexture, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(currentDirectMomentTexture, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(currentGiMomentTexture, EBarrierSync::COMPUTE_SHADING),
+	};
+	commandList->barrierAuto(0, nullptr, _countof(textureBarriers), textureBarriers, 0, nullptr);
+
+	ShaderParameterTable SPT{};
+	SPT.constantBuffer("sceneUniform", passInput.sceneUniformBuffer);
+	SPT.constantBuffer("passUniform", uniformCBV);
+	SPT.texture("sceneDepthTexture", passInput.sceneDepthSRV);
+	SPT.texture("raytracingTexture0", raytracingSRVs[0].get());
+	SPT.texture("raytracingTexture1", raytracingSRVs[1].get());
+	SPT.texture("prevSceneDepthTexture", passInput.prevSceneDepthSRV);
+	SPT.texture("prevDirectColorTexture", prevDirectColorSRV);
+	SPT.texture("prevDirectMomentTexture", prevDirectMomentSRV);
+	SPT.texture("prevGiColorTexture", prevGiColorSRV);
+	SPT.texture("prevGiMomentTexture", prevGiMomentSRV);
+	SPT.texture("velocityMapTexture", passInput.velocityMapSRV);
+	SPT.rwTexture("currentDirectColorTexture", currentDirectColorUAV);
+	SPT.rwTexture("currentDirectMomentTexture", currentDirectMomentUAV);
+	SPT.rwTexture("currentGiColorTexture", currentGiColorUAV);
+	SPT.rwTexture("currentGiMomentTexture", currentGiMomentUAV);
+
+	uint32 requiredVolatiles = SPT.totalDescriptors();
+	DescriptorHeap* volatileHeap = temporalPassDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);
+
+	commandList->setComputePipelineState(temporalPipeline.get());
+	commandList->bindComputeShaderParameters(temporalPipeline.get(), &SPT, volatileHeap);
+
+	uint32 dispatchX = (historyWidth + 7) / 8;
+	uint32 dispatchY = (historyHeight + 7) / 8;
+	commandList->dispatchCompute(dispatchX, dispatchY, 1);
+}
+
+void PathTracingPass::executeVarianceGuidedFilter(RenderCommandList* commandList, const FrameInfo& frameInfo, const PathTracingInput& passInput)
+{
+	SCOPED_DRAW_EVENT(commandList, PathTracingDenoising);
+
+	const uint32 currFrame = frameInfo.frameID % 2;
+	const uint32 prevFrame = (frameInfo.frameID + 1) % 2;
+
+	auto currentDirectColorTexture  = directColorHistory.getTexture(currFrame);
+	auto currentDirectColorUAV      = directColorHistory.getUAV(currFrame);
+
+	auto currentGiColorTexture      = giColorHistory.getTexture(currFrame);
+	auto currentGiColorUAV          = giColorHistory.getUAV(currFrame);
+
+	auto currentDirectMomentTexture = directMomentHistory.getTexture(currFrame);
+	auto currentDirectMomentSRV     = directMomentHistory.getSRV(currFrame);
+
+	auto currentGiMomentTexture     = giMomentHistory.getTexture(currFrame);
+	auto currentGiMomentSRV         = giMomentHistory.getSRV(currFrame);
+
+	TextureBarrierAuto textureBarriers[] = {
+		TextureBarrierAuto::toUnorderedAccess(currentDirectColorTexture, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toShaderResource(currentDirectMomentTexture, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(currentGiColorTexture, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toShaderResource(currentGiMomentTexture, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(finalTextures[0].get(), EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(finalTextures[1].get(), EBarrierSync::COMPUTE_SHADING),
+	};
+	commandList->barrierAuto(0, nullptr, _countof(textureBarriers), textureBarriers, 0, nullptr);
+
+	BilateralBlurInput directBlurPassInput{
+		.imageWidth      = passInput.sceneWidth,
+		.imageHeight     = passInput.sceneHeight,
+		.blurCount       = BLUR_COUNT,
+		.cPhi            = cPhi,
+		.nPhi            = nPhi,
+		.pPhi            = pPhi,
+		.sceneUniformCBV = passInput.sceneUniformBuffer,
+		.inColorTexture  = currentDirectColorTexture,
+		.inColorUAV      = currentDirectColorUAV,
+		.inMomentTexture = currentDirectMomentTexture,
+		.inMomentSRV     = currentDirectMomentSRV,
+		.inSceneDepthSRV = passInput.sceneDepthSRV,
+		.inGBuffer0SRV   = passInput.gbuffer0SRV,
+		.inGBuffer1SRV   = passInput.gbuffer1SRV,
+		.outColorTexture = finalTextures[0].get(),
+		.outColorUAV     = finalUAVs[0].get(),
+		.feedbackPhase   = 1, // Copy the result of first iteration back to color history.
+	};
+	passInput.bilateralBlur->renderBilateralBlur(commandList, frameInfo, directBlurPassInput);
+
+	BilateralBlurInput giBlurPassInput{
+		.imageWidth      = passInput.sceneWidth,
+		.imageHeight     = passInput.sceneHeight,
+		.blurCount       = BLUR_COUNT,
+		.cPhi            = cPhi,
+		.nPhi            = nPhi,
+		.pPhi            = pPhi,
+		.sceneUniformCBV = passInput.sceneUniformBuffer,
+		.inColorTexture  = currentGiColorTexture,
+		.inColorUAV      = currentGiColorUAV,
+		.inMomentTexture = currentGiMomentTexture,
+		.inMomentSRV     = currentGiMomentSRV,
+		.inSceneDepthSRV = passInput.sceneDepthSRV,
+		.inGBuffer0SRV   = passInput.gbuffer0SRV,
+		.inGBuffer1SRV   = passInput.gbuffer1SRV,
+		.outColorTexture = finalTextures[1].get(),
+		.outColorUAV     = finalUAVs[1].get(),
+		.feedbackPhase   = 1, // Copy the result of first iteration back to color history.
+	};
+	passInput.bilateralBlur->renderBilateralBlur(commandList, frameInfo, giBlurPassInput);
+}
+
+void PathTracingPass::executeFinalMerge(RenderCommandList* commandList, const FrameInfo& frameInfo, const PathTracingInput& passInput, const FinalMergeParams& mergeParams)
+{
+	SCOPED_DRAW_EVENT(commandList, PathTracingFinalMerge);
+
+	const uint32 currFrame = frameInfo.frameID % 2;
+	const uint32 prevFrame = (frameInfo.frameID + 1) % 2;
+
+	TextureBarrierAuto textureBarriers[] = {
+		TextureBarrierAuto::toUnorderedAccess(mergeParams.inputTexture0, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(mergeParams.inputTexture1, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(passInput.sceneColorTexture, EBarrierSync::COMPUTE_SHADING),
+	};
+	commandList->barrierAuto(0, nullptr, _countof(textureBarriers), textureBarriers, 0, nullptr);
+
+	ShaderParameterTable SPT{};
+	SPT.pushConstants("pushConstants", { passInput.sceneWidth, passInput.sceneHeight });
+	SPT.rwTexture("inputTexture0", mergeParams.inputUAV0);
+	SPT.rwTexture("inputTexture1", mergeParams.inputUAV1);
+	SPT.rwTexture("outputTexture", passInput.sceneColorUAV);
+
+	ComputePipelineState* pipelineState = finalMergePipeline.get();
+	DescriptorHeap* volatileHeap = finalMergePassDescriptor.resizeDescriptorHeap(currFrame, SPT.totalDescriptors());
+
+	commandList->setComputePipelineState(pipelineState);
+	commandList->bindComputeShaderParameters(pipelineState, &SPT, volatileHeap);
+
+	uint32 dispatchX = (historyWidth + 7) / 8;
+	uint32 dispatchY = (historyHeight + 7) / 8;
+	commandList->dispatchCompute(dispatchX, dispatchY, 1);
 }
 
 void PathTracingPass::resizeTextures(RenderCommandList* commandList, uint32 newWidth, uint32 newHeight)
@@ -525,35 +604,65 @@ void PathTracingPass::resizeTextures(RenderCommandList* commandList, uint32 newW
 	historyWidth = newWidth;
 	historyHeight = newHeight;
 
-	colorHistory.resizeTextures(commandList, historyWidth, historyHeight);
-	momentHistory.resizeTextures(commandList, historyWidth, historyHeight);
+	directColorHistory.resizeTextures(commandList, historyWidth, historyHeight);
+	directMomentHistory.resizeTextures(commandList, historyWidth, historyHeight);
 
-	commandList->enqueueDeferredDealloc(raytracingTexture.release(), true);
+	giColorHistory.resizeTextures(commandList, historyWidth, historyHeight);
+	giMomentHistory.resizeTextures(commandList, historyWidth, historyHeight);
 
-	TextureCreateParams rayTexDesc = TextureCreateParams::texture2D(
+	const TextureCreateParams rayTexDesc = TextureCreateParams::texture2D(
 		PF_raytracing, ETextureAccessFlags::SRV | ETextureAccessFlags::UAV, historyWidth, historyHeight);
-	raytracingTexture = UniquePtr<Texture>(device->createTexture(rayTexDesc));
-	raytracingTexture->setDebugName(L"RT_PathTracingRaysTexture");
 
-	raytracingSRV = UniquePtr<ShaderResourceView>(device->createSRV(raytracingTexture.get(),
-		ShaderResourceViewDesc{
-			.format              = rayTexDesc.format,
-			.viewDimension       = ESRVDimension::Texture2D,
-			.texture2D           = Texture2DSRVDesc{
-				.mostDetailedMip = 0,
-				.mipLevels       = rayTexDesc.mipLevels,
-				.planeSlice      = 0,
-				.minLODClamp     = 0.0f,
-			},
-		}
-	));
-	raytracingUAV = UniquePtr<UnorderedAccessView>(device->createUAV(raytracingTexture.get(),
-		UnorderedAccessViewDesc{
-			.format         = rayTexDesc.format,
-			.viewDimension  = EUAVDimension::Texture2D,
-			.texture2D      = Texture2DUAVDesc{ .mipSlice = 0, .planeSlice = 0 },
-		}
-	));
+	for (uint32 i = 0; i < 2; ++i)
+	{
+		commandList->enqueueDeferredDealloc(raytracingTextures[i].release(), true);
+
+		std::wstring debugName = L"RT_PathTracing_RaytracingTexture" + std::to_wstring(i);
+
+		raytracingTextures[i] = UniquePtr<Texture>(device->createTexture(rayTexDesc));
+		raytracingTextures[i]->setDebugName(debugName.data());
+
+		raytracingSRVs[i] = UniquePtr<ShaderResourceView>(device->createSRV(raytracingTextures[i].get(),
+			ShaderResourceViewDesc{
+				.format              = rayTexDesc.format,
+				.viewDimension       = ESRVDimension::Texture2D,
+				.texture2D           = Texture2DSRVDesc{
+					.mostDetailedMip = 0,
+					.mipLevels       = rayTexDesc.mipLevels,
+					.planeSlice      = 0,
+					.minLODClamp     = 0.0f,
+				},
+			}
+		));
+		raytracingUAVs[i] = UniquePtr<UnorderedAccessView>(device->createUAV(raytracingTextures[i].get(),
+			UnorderedAccessViewDesc{
+				.format         = rayTexDesc.format,
+				.viewDimension  = EUAVDimension::Texture2D,
+				.texture2D      = Texture2DUAVDesc{ .mipSlice = 0, .planeSlice = 0 },
+			}
+		));
+	}
+
+	const TextureCreateParams finalTexDesc = TextureCreateParams::texture2D(
+		PF_finalColor, ETextureAccessFlags::UAV, historyWidth, historyHeight);
+
+	for (uint32 i = 0; i < 2; ++i)
+	{
+		commandList->enqueueDeferredDealloc(finalTextures[i].release(), true);
+
+		std::wstring debugName = L"RT_PathTracing_FinalTexture" + std::to_wstring(i);
+
+		finalTextures[i] = UniquePtr<Texture>(device->createTexture(finalTexDesc));
+		finalTextures[i]->setDebugName(debugName.data());
+
+		finalUAVs[i] = UniquePtr<UnorderedAccessView>(device->createUAV(finalTextures[i].get(),
+			UnorderedAccessViewDesc{
+				.format         = finalTexDesc.format,
+				.viewDimension  = EUAVDimension::Texture2D,
+				.texture2D      = Texture2DUAVDesc{ .mipSlice = 0, .planeSlice = 0 },
+			}
+		));
+	}
 }
 
 void PathTracingPass::resizeHitGroupShaderTable(uint32 resourceIndex, const SceneProxy* scene)

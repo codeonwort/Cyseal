@@ -351,6 +351,14 @@ void TestApplication::onTick(float deltaSeconds)
 					ImGui::TableNextRow();
 					ImGui::TableNextColumn(); ImGui::Text("Mode");
 					ImGui::TableNextColumn(); ImGui::Combo("##Debug Visualization Mode", &appState.selectedBufferVisualizationMode, getBufferVisualizationModeNames(), (int32)EBufferVisualizationMode::Count);
+
+					if (appState.selectedBufferVisualizationMode == (int32)EBufferVisualizationMode::IndirectDiffuse)
+					{
+						ImGui::TableNextColumn(); ImGui::Text("Debug Mode");
+						ImGui::TableNextColumn(); ImGui::Combo("##Indirect Diffuse Reflection Debug Mode", &appState.selectedIndirectDiffuseDebugMode, getIndirectDiffuseDebugModeNames(), (int32)EIndirectDiffuseDebugMode::Count);
+						appState.rendererOptions.indirectDiffuse.debugMode = (EIndirectDiffuseDebugMode)appState.selectedIndirectDiffuseDebugMode;
+					}
+
 					ImGui::EndTable();
 				}
 				appState.rendererOptions.bufferVisualization = (EBufferVisualizationMode)appState.selectedBufferVisualizationMode;
@@ -358,18 +366,33 @@ void TestApplication::onTick(float deltaSeconds)
 
 			if (ImGui::CollapsingHeader("Ray Tracing", sectionDefaultFlags))
 			{
-				if (ImGui::BeginTable("##Ray Tracing", 2))
+				ImGui::SeparatorText("Ray Traced Shadows");
+				if (ImGui::BeginTable("##Ray Traced Shadows", 2))
 				{
 					ImGui::TableNextRow();
-					ImGui::TableNextColumn(); ImGui::Text("Ray Traced Shadows");
-					ImGui::TableNextColumn(); ImGui::Combo("##Ray Traced Shadows", &appState.selectedRayTracedShadowsMode, getRayTracedShadowsModeNames(), (int32)ERayTracedShadowsMode::Count);
-					ImGui::TableNextRow();
-					ImGui::TableNextColumn(); ImGui::Text("Indirect Diffuse Reflection");
-					ImGui::TableNextColumn(); ImGui::Combo("##Indirect Diffuse Reflection", &appState.selectedIndirectDiffuseMode, getIndirectDiffuseModeNames(), (int32)EIndirectDiffuseMode::Count);
+					ImGui::TableNextColumn(); ImGui::Text("Mode");
+					ImGui::TableNextColumn(); ImGui::Combo("##Ray Traced Shadows Mode", &appState.selectedRayTracedShadowsMode, getRayTracedShadowsModeNames(), (int32)ERayTracedShadowsMode::Count);
 					ImGui::EndTable();
 				}
 				appState.rendererOptions.rayTracedShadows = (ERayTracedShadowsMode)appState.selectedRayTracedShadowsMode;
-				appState.rendererOptions.indirectDiffuse = (EIndirectDiffuseMode)appState.selectedIndirectDiffuseMode;
+
+				ImGui::SeparatorText("Indirect Diffuse Reflection");
+				if (ImGui::BeginTable("##Indirect Diffuse Reflection", 2))
+				{
+					ImGui::TableNextRow();
+					ImGui::TableNextColumn(); ImGui::Text("Mode");
+					ImGui::TableNextColumn(); ImGui::Combo("##Indirect Diffuse Reflection Mode", &appState.selectedIndirectDiffuseMode, getIndirectDiffuseModeNames(), (int32)EIndirectDiffuseMode::Count);
+					ImGui::TableNextColumn(); ImGui::Text("Denoiser cPhi"); // color weight
+					ImGui::TableNextColumn(); ImGui::SliderFloat("##Indirect Diffuse cPhi", &appState.rendererOptions.indirectDiffuse.cPhi, 0.0f, 16.0f, "%.2f");
+					ImGui::TableNextColumn(); ImGui::Text("Denoiser nPhi"); // normal weight
+					ImGui::TableNextColumn(); ImGui::SliderFloat("##Indirect Diffuse nPhi", &appState.rendererOptions.indirectDiffuse.nPhi, 0.0f, 256.0f, "%.2f");
+					ImGui::TableNextColumn(); ImGui::Text("Denoiser pPhi"); // position weight
+					ImGui::TableNextColumn(); ImGui::SliderFloat("##Indirect Diffuse pPhi", &appState.rendererOptions.indirectDiffuse.pPhi, 0.0f, 16.0f, "%.2f");
+					ImGui::TableNextColumn(); ImGui::Text("Blur count");
+					ImGui::TableNextColumn(); ImGui::SliderInt("##Indirect Diffuse blurCount", &appState.rendererOptions.indirectDiffuse.blurCount, 2, 8);
+					ImGui::EndTable();
+				}
+				appState.rendererOptions.indirectDiffuse.mode = (EIndirectDiffuseMode)appState.selectedIndirectDiffuseMode;
 
 				ImGui::SeparatorText("Indirect Specular Reflection");
 				if (ImGui::BeginTable("##Indirect Specular Reflection", 2))

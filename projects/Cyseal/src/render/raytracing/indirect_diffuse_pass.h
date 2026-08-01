@@ -16,15 +16,22 @@ struct IndirectDiffuseInput
 {
 	const SceneProxy*          scene;
 	EIndirectDiffuseMode       mode;
+	EIndirectDiffuseDebugMode  debugMode;
 	uint32                     randomSeed; // Ignored if zero.
 
-	uint32                     unscaledRenderWidth;
-	uint32                     unscaledRenderHeight;
-	uint32                     sceneWidth;
-	uint32                     sceneHeight;
+	uint32                     unscaledRenderWidth;  // display resolution x
+	uint32                     unscaledRenderHeight; // display resolution y
+	uint32                     sceneWidth;           // render resolution x
+	uint32                     sceneHeight;          // render resolution y
 
 	class GPUScene*            gpuScene;
 	class BilateralBlur*       bilateralBlur;
+
+	// Bilateral blur coefficients
+	float                      cPhi;
+	float                      nPhi;
+	float                      pPhi;
+	int32                      blurCount;
 
 	ConstantBufferView*        sceneUniformBuffer;
 	AccelerationStructure*     raytracingScene;
@@ -39,14 +46,26 @@ struct IndirectDiffuseInput
 	UnorderedAccessView*       indirectDiffuseUAV;
 };
 
+struct IndirectDiffuseOutput
+{
+	Texture*            momentTexture   = nullptr;
+	ShaderResourceView* momentSRV       = nullptr;
+};
+
 class IndirectDiffusePass final : public SceneRenderPass
 {
+	struct PassFrameInfo
+	{
+		uint32 currFrame;
+		uint32 prevFrame;
+	};
+
 public:
 	void initialize(RenderDevice* inDevice);
 
 	bool isAvailable() const;
 
-	void renderIndirectDiffuse(RenderCommandList* commandList, const FrameInfo& frameInfo, const IndirectDiffuseInput& passInput);
+	IndirectDiffuseOutput renderIndirectDiffuse(RenderCommandList* commandList, const FrameInfo& frameInfo, const IndirectDiffuseInput& passInput);
 
 private:
 	void initializeRaytracingPipeline();
@@ -54,6 +73,11 @@ private:
 
 	void resizeTextures(RenderCommandList* commandList, uint32 newUnscaledWidth, uint32 newUnscaledHeight);
 	void resizeHitGroupShaderTable(uint32 resourceIndex, uint32 maxRecords);
+
+	void prepareRaytracingResources(RenderCommandList* commandList, const PassFrameInfo& passFrameInfo, const IndirectDiffuseInput& passInput);
+	void raytracingPhase(RenderCommandList* commandList, const PassFrameInfo& passFrameInfo, const IndirectDiffuseInput& passInput);
+	void reprojectPhase(RenderCommandList* commandList, const PassFrameInfo& passFrameInfo, const IndirectDiffuseInput& passInput);
+	void denoisePhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassFrameInfo& passFrameInfo, const IndirectDiffuseInput& passInput);
 
 private:
 	RenderDevice*                            device = nullptr;
