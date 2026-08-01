@@ -19,7 +19,6 @@ struct BilateralBlurInput
 	UnorderedAccessView* inColorUAV;
 	Texture*             inMomentTexture; // x, y: first, second raw moment
 	ShaderResourceView*  inMomentSRV;
-	// #wip: These are assumed to be in ShaderResource state but is the assumption ok?
 	ShaderResourceView*  inSceneDepthSRV;
 	ShaderResourceView*  inGBuffer0SRV;
 	ShaderResourceView*  inGBuffer1SRV;
