@@ -992,6 +992,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			.scaledRenderWidth         = sceneWidth,
 			.scaledRenderHeight        = sceneHeight,
 			.sceneUniformCBV           = sceneUniformCBV,
+			.gbufferDebugMode          = renderOptions.gbufferDebugMode,
 			.gbuffer0SRV               = gbufferSRVs[0].get(),
 			.gbuffer1SRV               = gbufferSRVs[1].get(),
 			.sceneColorSRV             = sceneColorSRV.get(),

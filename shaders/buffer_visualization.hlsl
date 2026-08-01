@@ -1,21 +1,24 @@
 #include "common.hlsl"
 
 // Should match with EBufferVisualizationMode
-#define MODE_NONE                0
-#define MODE_MATERIAL_ID         1
-#define MODE_ALBEDO              2
-#define MODE_ROUGHNESS           3
-#define MODE_METAL_MASK          4
-#define MODE_NORMAL              5
-#define MODE_DIRECT_LIGHTING     6
-#define MODE_RAY_TRACED_SHADOWS  7
-#define MODE_INDIRECT_DIFFUSE    8
-#define MODE_INDIRECT_SPECULAR   9
-#define MODE_VELOCITY_MAP        10
-#define MODE_VISIBILITY_BUFFER   11
-#define MODE_OPTICAL_FLOW_VECTOR 12
-#define MODE_INTERPOLATED_FRAME  13
-#define MODE_FRAMEGEN_DEBUG_VIEW 14
+#define MODE_NONE                             0
+#define MODE_GBUFFER                          1
+#define MODE_DIRECT_LIGHTING                  2
+#define MODE_RAY_TRACED_SHADOWS               3
+#define MODE_INDIRECT_DIFFUSE                 4
+#define MODE_INDIRECT_SPECULAR                5
+#define MODE_VELOCITY_MAP                     6
+#define MODE_VISIBILITY_BUFFER                7
+#define MODE_OPTICAL_FLOW_VECTOR              8
+#define MODE_INTERPOLATED_FRAME               9
+#define MODE_FRAMEGEN_DEBUG_VIEW              10
+
+// Should match with EGBufferDebugMode
+#define GBUFFER_MODE_MATERIAL_ID              0
+#define GBUFFER_MODE_ALBEDO                   1
+#define GBUFFER_MODE_ROUGHNESS                2
+#define GBUFFER_MODE_METAL_MASK               3
+#define GBUFFER_MODE_NORMAL                   4
 
 // Should match with EVisibilityBufferDebugMode
 #define VISIBILITY_BUFFER_MODE_PRIMITIVE_ID   0
@@ -26,9 +29,9 @@
 #define VISIBILITY_BUFFER_MODE_METAL_MASK     5
 
 // Should match with EIndirectDiffuseDebugMode
-#define INDIRECT_DIFFUSE_MODE_RADIANCE      0
-#define INDIRECT_DIFFUSE_MODE_HISTORY_COUNT 1
-#define INDIRECT_DIFFUSE_MODE_VARIANCE      2
+#define INDIRECT_DIFFUSE_MODE_RADIANCE        0
+#define INDIRECT_DIFFUSE_MODE_HISTORY_COUNT   1
+#define INDIRECT_DIFFUSE_MODE_VARIANCE        2
 
 // ------------------------------------------------------------------------
 // Resource bindings
@@ -38,6 +41,7 @@ struct PassUniform
 	uint modeEnum; // EBufferVisualizationMode
 	uint width;
 	uint height;
+	uint gbufferDebugMode; // EGBufferDebugMode
 	uint visibilityBufferDebugMode; // EVisibilityBufferDebugMode
 	uint indirectDiffuseDebugMode; // EIndirectDiffuseDebugMode
 	uint opticalFlowVectorPackedSize; // low 16-bit: width, high 16-bit: height
@@ -64,6 +68,7 @@ Texture2D                     interpolatedFrame;
 
 SamplerState                  textureSampler;
 
+uint getGBufferDebugMode() { return passUniform.gbufferDebugMode; }
 uint getVisibilityBufferDebugMode() { return passUniform.visibilityBufferDebugMode; }
 uint getIndirectDiffuseDebugMode() { return passUniform.indirectDiffuseDebugMode; }
 
@@ -217,7 +222,7 @@ namespace opticalFlow
 		vfElement.bValid = (vfElement.uHighPriorityFactor > 0.0f);
 		vfElement.bSecondary = vfElement.bValid && !vfElement.bPrimary;
 
-	// Reverse priority factor for secondary vectors
+		// Reverse priority factor for secondary vectors
 		if (vfElement.bSecondary)
 		{
 			vfElement.uHighPriorityFactor = 1.0f - vfElement.uHighPriorityFactor;
@@ -324,25 +329,29 @@ float4 mainPS(Interpolants interpolants) : SV_TARGET
 	GBUFFER1_DATATYPE encodedVisGBuffer1 = visGBuffer1.Load(int3(interpolants.posH.xy, 0));
 	GBufferData visGBufferData = decodeGBuffers(encodedVisGBuffer0, encodedVisGBuffer1);
 
-	if (modeEnum == MODE_MATERIAL_ID)
+	if (modeEnum == MODE_GBUFFER)
 	{
-		color.rgb = materialIdToRandomColor(gbufferData.materialID);
-	}
-	else if (modeEnum == MODE_ALBEDO)
-	{
-		color.rgb = gbufferData.albedo;
-	}
-	else if (modeEnum == MODE_ROUGHNESS)
-	{
-		color.rgb = gbufferData.roughness.xxx;
-	}
-	else if (modeEnum == MODE_METAL_MASK)
-	{
-		color.rgb = gbufferData.metalMask.xxx;
-	}
-	else if (modeEnum == MODE_NORMAL)
-	{
-		color.rgb = 0.5 * (1.0 + gbufferData.normalWS);
+		uint debugMode = getGBufferDebugMode();
+		if (debugMode == GBUFFER_MODE_MATERIAL_ID)
+		{
+			color.rgb = materialIdToRandomColor(gbufferData.materialID);
+		}
+		else if (debugMode == GBUFFER_MODE_ALBEDO)
+		{
+			color.rgb = gbufferData.albedo;
+		}
+		else if (debugMode == GBUFFER_MODE_ROUGHNESS)
+		{
+			color.rgb = gbufferData.roughness.xxx;
+		}
+		else if (debugMode == GBUFFER_MODE_METAL_MASK)
+		{
+			color.rgb = gbufferData.metalMask.xxx;
+		}
+		else if (debugMode == GBUFFER_MODE_NORMAL)
+		{
+			color.rgb = 0.5 * (1.0 + gbufferData.normalWS);
+		}
 	}
 	else if (modeEnum == MODE_DIRECT_LIGHTING)
 	{

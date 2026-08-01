@@ -15,20 +15,16 @@ enum class ERendererType
 enum class EBufferVisualizationMode : uint32
 {
 	None                          = 0,
-	MaterialId                    = 1,
-	Albedo                        = 2,
-	Roughness                     = 3,
-	MetalMask                     = 4,
-	Normal                        = 5,
-	DirectLighting                = 6,
-	RayTracedShadows              = 7,
-	IndirectDiffuse               = 8,
-	IndirectSpecular              = 9,
-	VelocityMap                   = 10,
-	VisibilityBuffer              = 11,
-	OpticalFlowVector             = 12,
-	InterpolatedFrame             = 13,
-	FrameGenerationDebugView      = 14,
+	GBuffer                       = 1,
+	DirectLighting                = 2,
+	RayTracedShadows              = 3,
+	IndirectDiffuse               = 4,
+	IndirectSpecular              = 5,
+	VelocityMap                   = 6,
+	VisibilityBuffer              = 7,
+	OpticalFlowVector             = 8,
+	InterpolatedFrame             = 9,
+	FrameGenerationDebugView      = 10,
 
 	Count,
 };
@@ -42,6 +38,17 @@ enum class EIndirectDrawMode : uint32
 	Count,
 };
 
+enum class EGBufferDebugMode : uint32
+{
+	MaterialId    = 0,
+	Albedo        = 1,
+	Roughness     = 2,
+	MetalMask     = 3,
+	Normal        = 4,
+
+	Count
+};
+
 enum class EVisibilityBufferDebugMode : uint32
 {
 	PrimitiveID   = 0,
@@ -51,7 +58,7 @@ enum class EVisibilityBufferDebugMode : uint32
 	Roughness     = 4,
 	MetalMask     = 5,
 
-	Count,
+	Count
 };
 
 enum class ERayTracedShadowsMode : uint32
@@ -128,11 +135,7 @@ inline const char** getBufferVisualizationModeNames()
 	static const char* strings[] =
 	{
 		"None",
-		"MaterialId",
-		"Albedo",
-		"Roughness",
-		"MetalMask",
-		"NormalWS",
+		"GBuffer",
 		"DirectLighting",
 		"RayTracedShadows",
 		"IndirectDiffuse",
@@ -156,6 +159,20 @@ inline const char** getIndirectDrawModeNames()
 		"PopulateOnGPU",
 	};
 	static_assert(_countof(strings) == (int)EIndirectDrawMode::Count);
+	return strings;
+}
+
+inline const char** getGBufferDebugModeNames()
+{
+	static const char* strings[] =
+	{
+		"MaterialId",
+		"Albedo",
+		"Roughness",
+		"MetalMask",
+		"NormalWS",
+	};
+	static_assert(_countof(strings) == (int)EGBufferDebugMode::Count);
 	return strings;
 }
 
@@ -270,6 +287,9 @@ struct RendererOptions
 	bool                       bEnableDepthPrepass = true;
 	bool                       bEnableVisibilityBuffer = true;
 	EVisibilityBufferDebugMode visibilityBufferDebugMode = (EVisibilityBufferDebugMode)0;
+
+	// GBuffer
+	EGBufferDebugMode          gbufferDebugMode = (EGBufferDebugMode)0;
 
 	// Frame generation
 	bool                       bGenerateFrame = true;

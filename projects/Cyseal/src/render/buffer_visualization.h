@@ -18,6 +18,7 @@ struct BufferVisualizationInput
 	uint32                     scaledRenderWidth         = 0;
 	uint32                     scaledRenderHeight        = 0;
 	ConstantBufferView*        sceneUniformCBV           = nullptr;
+	EGBufferDebugMode          gbufferDebugMode          = (EGBufferDebugMode)0;
 	ShaderResourceView*        gbuffer0SRV               = nullptr;
 	ShaderResourceView*        gbuffer1SRV               = nullptr;
 	ShaderResourceView*        sceneColorSRV             = nullptr;

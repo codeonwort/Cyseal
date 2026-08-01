@@ -352,7 +352,13 @@ void TestApplication::onTick(float deltaSeconds)
 					ImGui::TableNextColumn(); ImGui::Text("Mode");
 					ImGui::TableNextColumn(); ImGui::Combo("##Debug Visualization Mode", &appState.selectedBufferVisualizationMode, getBufferVisualizationModeNames(), (int32)EBufferVisualizationMode::Count);
 
-					if (appState.selectedBufferVisualizationMode == (int32)EBufferVisualizationMode::VisibilityBuffer)
+					if (appState.selectedBufferVisualizationMode == (int32)EBufferVisualizationMode::GBuffer)
+					{
+						ImGui::TableNextColumn(); ImGui::Text("Debug Mode");
+						ImGui::TableNextColumn(); ImGui::Combo("##GBuffer Debug Mode", &appState.selectedGBufferDebugMode, getGBufferDebugModeNames(), (int32)EGBufferDebugMode::Count);
+						appState.rendererOptions.gbufferDebugMode = (EGBufferDebugMode)appState.selectedGBufferDebugMode;
+					}
+					else if (appState.selectedBufferVisualizationMode == (int32)EBufferVisualizationMode::VisibilityBuffer)
 					{
 						ImGui::TableNextColumn(); ImGui::Text("Debug Mode");
 						ImGui::TableNextColumn(); ImGui::Combo("##Visibility Buffer Debug Mode", &appState.selectedVisibilityBufferDebugMode, getVisibilityBufferDebugModeNames(), (int32)EVisibilityBufferDebugMode::Count);
