@@ -78,4 +78,7 @@ private:
 	UniquePtr<UnorderedAccessView>         lowHistoryTileUAV;
 	UniquePtr<Buffer>                      lowHistoryTileArgsBuffer;
 	UniquePtr<UnorderedAccessView>         lowHistoryTileArgsUAV;
+
+	float                                  gaussianKernel5x5[4 * 25]; // (weight, offsetX, offsetY, unused)
+	float                                  gaussianKernel7x7[4 * 49];
 };

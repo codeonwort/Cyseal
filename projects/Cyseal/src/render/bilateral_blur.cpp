@@ -92,6 +92,38 @@ void BilateralBlur::initialize(RenderDevice* inDevice)
 
 		delete shader;
 	}
+
+	{
+		int32 k = 0;
+		float kernel1D[3] = { 1.0f, 2.0f / 3.0f, 1.0f / 6.0f };
+		for (int32 y = -2; y <= 2; ++y)
+		{
+			for (int32 x = -2; x <= 2; ++x)
+			{
+				gaussianKernel5x5[k * 4 + 0] = kernel1D[std::abs(x)] * kernel1D[std::abs(y)];
+				gaussianKernel5x5[k * 4 + 1] = (float)x;
+				gaussianKernel5x5[k * 4 + 2] = (float)y;
+				gaussianKernel5x5[k * 4 + 3] = 0.0f;
+				++k;
+			}
+		}
+	}
+	{
+		int32 k = 0;
+		// https://demofox.org/gauss.html (sigma = 1.0, support = 0.9)
+		float kernel1D[7] = { 0.0060f, 0.0606f, 0.2418f, 0.3831f, 0.2418f, 0.0606f, 0.0060f };
+		for (int32 y = -3; y <= 3; ++y)
+		{
+			for (int32 x = -3; x <= 3; ++x)
+			{
+				gaussianKernel7x7[k * 4 + 0] = kernel1D[std::abs(x)] * kernel1D[std::abs(y)];
+				gaussianKernel7x7[k * 4 + 1] = (float)x;
+				gaussianKernel7x7[k * 4 + 2] = (float)y;
+				gaussianKernel7x7[k * 4 + 3] = 0.0f;
+				++k;
+			}
+		}
+	}
 }
 
 void BilateralBlur::resetPerFrameResources(const FrameInfo& frameInfo)
@@ -329,20 +361,7 @@ void BilateralBlur::simpleBlurPhase(RenderCommandList* commandList, const FrameI
 	// Update uniforms.
 	SimpleBlurPassUniform uboData;
 	{
-		int32 k = 0;
-		// https://demofox.org/gauss.html (sigma = 1.0, support = 0.9)
-		float kernel1D[7] = { 0.0060f, 0.0606f, 0.2418f, 0.3831f, 0.2418f, 0.0606f, 0.0060f };
-		for (int32 y = -3; y <= 3; ++y)
-		{
-			for (int32 x = -3; x <= 3; ++x)
-			{
-				uboData.kernelAndOffset[k * 4 + 0] = kernel1D[std::abs(x)] * kernel1D[std::abs(y)];
-				uboData.kernelAndOffset[k * 4 + 1] = (float)x;
-				uboData.kernelAndOffset[k * 4 + 2] = (float)y;
-				uboData.kernelAndOffset[k * 4 + 3] = 0.0f;
-				++k;
-			}
-		}
+		std::memcpy(uboData.kernelAndOffset, gaussianKernel7x7, sizeof(gaussianKernel7x7));
 		uboData.cPhi = 1.0f; //passInput.cPhi;
 		uboData.nPhi = 1.0f; //passInput.nPhi;
 		uboData.pPhi = 1.0f; //passInput.pPhi;
@@ -420,19 +439,7 @@ void BilateralBlur::varianceGuidedFilterPhase(RenderCommandList* commandList, co
 	// Update uniforms.
 	{
 		SVGFPassUniform uboData;
-		int32 k = 0;
-		float kernel1D[3] = { 1.0f, 2.0f / 3.0f, 1.0f / 6.0f };
-		for (int32 y = -2; y <= 2; ++y)
-		{
-			for (int32 x = -2; x <= 2; ++x)
-			{
-				uboData.kernelAndOffset[k * 4 + 0] = kernel1D[std::abs(x)] * kernel1D[std::abs(y)];
-				uboData.kernelAndOffset[k * 4 + 1] = (float)x;
-				uboData.kernelAndOffset[k * 4 + 2] = (float)y;
-				uboData.kernelAndOffset[k * 4 + 3] = 0.0f;
-				++k;
-			}
-		}
+		std::memcpy(uboData.kernelAndOffset, gaussianKernel5x5, sizeof(gaussianKernel5x5));
 		uboData.cPhi = passInput.cPhi;
 		uboData.nPhi = passInput.nPhi;
 		uboData.pPhi = passInput.pPhi;
