@@ -2,7 +2,6 @@
 #include "render/static_mesh.h"
 #include "render/gpu_scene.h"
 #include "render/bilateral_blur.h"
-#include "render/final_blit_pass.h"
 
 #include "rhi/render_device.h"
 #include "rhi/render_command.h"

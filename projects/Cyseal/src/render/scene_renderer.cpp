@@ -611,7 +611,6 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 		if (bRenderPathTracing && !keepDenoisingResult)
 		{
 			PathTracingInput passInput{
-				.blitPass              = finalBlitPass,
 				.scene                 = scene,
 				.camera                = camera,
 				.mode                  = renderOptions.pathTracing,

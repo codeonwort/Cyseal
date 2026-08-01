@@ -5,10 +5,10 @@
 // - (Christoph Schied et al., 2017) Spatiotemporal Variance-Guided Filtering: Real-Time Reconstruction for Path-Traced Global Illumination
 // - [AMD FidelityFX-Denoiser] for temporal reprojection: https://github.com/GPUOpen-Effects/FidelityFX-Denoiser/blob/master/ffx-shadows-dnsr/ffx_denoiser_shadows_tileclassification.h
 
-// #wip: Replace weight formula with the ones presented in the SVGF paper.
+// #todo-svgf: Replace weight formula with the ones presented in the SVGF paper.
 #define SVGF_WEIGHTS 1
 
-// #wip: Overflows :(
+// #todo-svgf: albedo modulation overflows :(
 #define ALBEDO_MODULATION 0
 
 // ------------------------------------------------------------------------
@@ -219,7 +219,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 #endif
 
 #if SVGF_WEIGHTS
-		// #wip: Is this right? What is 'the local depth model using screen-space partial derivatives of clip-space depth'?
+		// #todo-svgf: Is this right? What is 'the local depth model using screen-space partial derivatives of clip-space depth'?
 		float gradZ = max(0.0, abs(deviceZ1 - deviceZ0) / deviceZ0);
 		float posWeight = exp(-1 * abs(deviceZ0 - deviceZ1) / (blurUniform.pPhi * length(gradZ * offset) + svgf_eps));
 #else

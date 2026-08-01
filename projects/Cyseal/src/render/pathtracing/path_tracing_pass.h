@@ -16,7 +16,6 @@ class Camera;
 
 struct PathTracingInput
 {
-	class FinalBlitPass*       blitPass;
 	const SceneProxy*          scene;
 	const Camera*              camera;
 	EPathTracingMode           mode;
