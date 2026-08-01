@@ -10,7 +10,8 @@ struct PassUniform
 	uint32 mode; // EBufferVisualizationMode
 	uint32 scaledRenderWidth;
 	uint32 scaledRenderHeight;
-	uint32 indirectDiffuseDebugMode;
+	uint32 visibilityBufferDebugMode; // EVisibilityBufferDebugMode
+	uint32 indirectDiffuseDebugMode; // EIndirectDiffuseDebugMode
 	uint32 opticalFlowVectorPackedSize;
 };
 
@@ -90,6 +91,7 @@ void BufferVisualization::renderVisualization(RenderCommandList* commandList, co
 		.mode                        = (uint32)passInput.mode,
 		.scaledRenderWidth           = passInput.scaledRenderWidth,
 		.scaledRenderHeight          = passInput.scaledRenderHeight,
+		.visibilityBufferDebugMode   = (uint32)passInput.visibilityBufferDebugMode,
 		.indirectDiffuseDebugMode    = (uint32)passInput.indirectDiffuseDebugMode,
 		.opticalFlowVectorPackedSize = Cymath::packUint16x2(passInput.opticalFlowVectorSizeX, passInput.opticalFlowVectorSizeY),
 	};

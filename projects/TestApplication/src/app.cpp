@@ -352,7 +352,13 @@ void TestApplication::onTick(float deltaSeconds)
 					ImGui::TableNextColumn(); ImGui::Text("Mode");
 					ImGui::TableNextColumn(); ImGui::Combo("##Debug Visualization Mode", &appState.selectedBufferVisualizationMode, getBufferVisualizationModeNames(), (int32)EBufferVisualizationMode::Count);
 
-					if (appState.selectedBufferVisualizationMode == (int32)EBufferVisualizationMode::IndirectDiffuse)
+					if (appState.selectedBufferVisualizationMode == (int32)EBufferVisualizationMode::VisibilityBuffer)
+					{
+						ImGui::TableNextColumn(); ImGui::Text("Debug Mode");
+						ImGui::TableNextColumn(); ImGui::Combo("##Visibility Buffer Debug Mode", &appState.selectedVisibilityBufferDebugMode, getVisibilityBufferDebugModeNames(), (int32)EVisibilityBufferDebugMode::Count);
+						appState.rendererOptions.visibilityBufferDebugMode = (EVisibilityBufferDebugMode)appState.selectedVisibilityBufferDebugMode;
+					}
+					else if (appState.selectedBufferVisualizationMode == (int32)EBufferVisualizationMode::IndirectDiffuse)
 					{
 						ImGui::TableNextColumn(); ImGui::Text("Debug Mode");
 						ImGui::TableNextColumn(); ImGui::Combo("##Indirect Diffuse Reflection Debug Mode", &appState.selectedIndirectDiffuseDebugMode, getIndirectDiffuseDebugModeNames(), (int32)EIndirectDiffuseDebugMode::Count);

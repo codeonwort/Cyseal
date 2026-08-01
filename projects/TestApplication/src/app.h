@@ -15,6 +15,7 @@ struct AppState
 	float maxFrameRate                      = 120.0f;
 	int32 selectedIndirectDrawMode          = (int32)EIndirectDrawMode::PopulateOnGPU;
 	int32 selectedBufferVisualizationMode   = (int32)EBufferVisualizationMode::None;
+	int32 selectedVisibilityBufferDebugMode = (int32)EVisibilityBufferDebugMode::PrimitiveID;
 	int32 selectedRayTracedShadowsMode      = (int32)ERayTracedShadowsMode::Disabled;
 	int32 selectedIndirectDiffuseMode       = (int32)EIndirectDiffuseMode::Disabled;
 	int32 selectedIndirectDiffuseDebugMode  = (int32)EIndirectDiffuseDebugMode::Radiance;

@@ -13,14 +13,17 @@
 #define MODE_INDIRECT_SPECULAR   9
 #define MODE_VELOCITY_MAP        10
 #define MODE_VISIBILITY_BUFFER   11
-#define MODE_BARYCENTRIC_COORD   12
-#define MODE_VIS_MATERIAL_ID     13
-#define MODE_VIS_ALBEDO          14
-#define MODE_VIS_ROUGHNESS       15
-#define MODE_VIS_METAL_MASK      16
-#define MODE_OPTICAL_FLOW_VECTOR 17
-#define MODE_INTERPOLATED_FRAME  18
-#define MODE_FRAMEGEN_DEBUG_VIEW 19
+#define MODE_OPTICAL_FLOW_VECTOR 12
+#define MODE_INTERPOLATED_FRAME  13
+#define MODE_FRAMEGEN_DEBUG_VIEW 14
+
+// Should match with EVisibilityBufferDebugMode
+#define VISIBILITY_BUFFER_MODE_PRIMITIVE_ID   0
+#define VISIBILITY_BUFFER_MODE_BARYCENTRIC_UV 1
+#define VISIBILITY_BUFFER_MODE_MATERIAL_ID    2
+#define VISIBILITY_BUFFER_MODE_ALBEDO         3
+#define VISIBILITY_BUFFER_MODE_ROUGHNESS      4
+#define VISIBILITY_BUFFER_MODE_METAL_MASK     5
 
 // Should match with EIndirectDiffuseDebugMode
 #define INDIRECT_DIFFUSE_MODE_RADIANCE      0
@@ -35,6 +38,7 @@ struct PassUniform
 	uint modeEnum; // EBufferVisualizationMode
 	uint width;
 	uint height;
+	uint visibilityBufferDebugMode; // EVisibilityBufferDebugMode
 	uint indirectDiffuseDebugMode; // EIndirectDiffuseDebugMode
 	uint opticalFlowVectorPackedSize; // low 16-bit: width, high 16-bit: height
 };
@@ -60,6 +64,7 @@ Texture2D                     interpolatedFrame;
 
 SamplerState                  textureSampler;
 
+uint getVisibilityBufferDebugMode() { return passUniform.visibilityBufferDebugMode; }
 uint getIndirectDiffuseDebugMode() { return passUniform.indirectDiffuseDebugMode; }
 
 uint2 unpackOpticalFlowVectorTextureSize()
@@ -376,34 +381,38 @@ float4 mainPS(Interpolants interpolants) : SV_TARGET
 	}
 	else if (modeEnum == MODE_VISIBILITY_BUFFER)
 	{
-		int2 coord = int2(fullscreenUV * float2(passUniform.width, passUniform.height));
-		uint visPacked = visibilityBuffer.Load(int3(coord, 0)).r;
-		VisibilityBufferData vdata = decodeVisibilityBuffer(visPacked);
-		// My no brainer hash function
-		uint R = (((vdata.primitiveID << 2) + 71) ^ 306) & 0xff;
-		uint G = (((vdata.primitiveID << 3) * 31) + 141) & 0xff;
-		uint B = ((0xff - R) ^ (0xff - G)) & 0xff;
-		color.rgb = float3(R, G, B) / 255.0;
-	}
-	else if (modeEnum == MODE_BARYCENTRIC_COORD)
-	{
-		color.rgb = bInvalidBary ? PINK : float3(bary, 0);
-	}
-	else if (modeEnum == MODE_VIS_MATERIAL_ID)
-	{
-		color.rgb = bInvalidBary ? PINK : materialIdToRandomColor(visGBufferData.materialID);
-	}
-	else if (modeEnum == MODE_VIS_ALBEDO)
-	{
-		color.rgb = bInvalidBary ? PINK : visGBufferData.albedo;
-	}
-	else if (modeEnum == MODE_VIS_ROUGHNESS)
-	{
-		color.rgb = bInvalidBary ? PINK : visGBufferData.roughness.rrr;
-	}
-	else if (modeEnum == MODE_VIS_METAL_MASK)
-	{
-		color.rgb = bInvalidBary ? PINK : visGBufferData.metalMask.rrr;
+		uint debugMode = getVisibilityBufferDebugMode();
+		if (debugMode == VISIBILITY_BUFFER_MODE_PRIMITIVE_ID)
+		{
+			int2 coord = int2(fullscreenUV * float2(passUniform.width, passUniform.height));
+			uint visPacked = visibilityBuffer.Load(int3(coord, 0)).r;
+			VisibilityBufferData vdata = decodeVisibilityBuffer(visPacked);
+			// My no brainer hash function
+			uint R = (((vdata.primitiveID << 2) + 71) ^ 306) & 0xff;
+			uint G = (((vdata.primitiveID << 3) * 31) + 141) & 0xff;
+			uint B = ((0xff - R) ^ (0xff - G)) & 0xff;
+			color.rgb = float3(R, G, B) / 255.0;
+		}
+		else if (debugMode == VISIBILITY_BUFFER_MODE_BARYCENTRIC_UV)
+		{
+			color.rgb = bInvalidBary ? PINK : float3(bary, 0);
+		}
+		else if (debugMode == VISIBILITY_BUFFER_MODE_MATERIAL_ID)
+		{
+			color.rgb = bInvalidBary ? PINK : materialIdToRandomColor(visGBufferData.materialID);
+		}
+		else if (debugMode == VISIBILITY_BUFFER_MODE_ALBEDO)
+		{
+			color.rgb = bInvalidBary ? PINK : visGBufferData.albedo;
+		}
+		else if (debugMode == VISIBILITY_BUFFER_MODE_ROUGHNESS)
+		{
+			color.rgb = bInvalidBary ? PINK : visGBufferData.roughness.rrr;
+		}
+		else if (debugMode == VISIBILITY_BUFFER_MODE_METAL_MASK)
+		{
+			color.rgb = bInvalidBary ? PINK : visGBufferData.metalMask.rrr;
+		}
 	}
 	else if (modeEnum == MODE_OPTICAL_FLOW_VECTOR)
 	{

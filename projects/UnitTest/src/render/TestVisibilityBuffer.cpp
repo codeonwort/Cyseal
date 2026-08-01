@@ -54,13 +54,13 @@ struct ActualImage_VisibilityBuffer
 	uint32 height;
 };
 
-static EBufferVisualizationMode VISUALIZATION_ENUMS[] = {
-	EBufferVisualizationMode::VisibilityBufferPrimitiveID,
-	EBufferVisualizationMode::VisibilityBufferBarycentricUV,
-	EBufferVisualizationMode::VisibilityBufferMaterialId,
-	EBufferVisualizationMode::VisibilityBufferAlbedo,
-	EBufferVisualizationMode::VisibilityBufferRoughness,
-	EBufferVisualizationMode::VisibilityBufferMetalMask,
+static EVisibilityBufferDebugMode VISUALIZATION_ENUMS[] = {
+	EVisibilityBufferDebugMode::PrimitiveID,
+	EVisibilityBufferDebugMode::BarycentricUV,
+	EVisibilityBufferDebugMode::MaterialId,
+	EVisibilityBufferDebugMode::Albedo,
+	EVisibilityBufferDebugMode::Roughness,
+	EVisibilityBufferDebugMode::MetalMask,
 };
 static const uint32 NUM_VISUALIZATIONS = _countof(VISUALIZATION_ENUMS);
 
@@ -102,8 +102,8 @@ protected:
 		std::vector<std::string> modeNames(NUM_VISUALIZATIONS);
 		for (uint32 i = 0; i < NUM_VISUALIZATIONS; ++i)
 		{
-			EBufferVisualizationMode mode = VISUALIZATION_ENUMS[i];
-			modeNames[i] = getBufferVisualizationModeNames()[(uint32)mode];
+			EVisibilityBufferDebugMode mode = VISUALIZATION_ENUMS[i];
+			modeNames[i] = getVisibilityBufferDebugModeNames()[(uint32)mode];
 		}
 
 		configIxVisMode = configPermutation.addIntConfig(NUM_VISUALIZATIONS, modeNames);
@@ -149,7 +149,8 @@ protected:
 		if (bNeedReadback)
 		{
 			uint32 ix = configHandle.getIntValue(configIxVisMode).first;
-			rendererOptions.bufferVisualization = VISUALIZATION_ENUMS[ix];
+			rendererOptions.bufferVisualization = EBufferVisualizationMode::VisibilityBuffer;
+			rendererOptions.visibilityBufferDebugMode = VISUALIZATION_ENUMS[ix];
 		}
 
 		cysealEngine->beginImguiNewFrame();

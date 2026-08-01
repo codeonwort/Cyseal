@@ -25,15 +25,10 @@ enum class EBufferVisualizationMode : uint32
 	IndirectDiffuse               = 8,
 	IndirectSpecular              = 9,
 	VelocityMap                   = 10,
-	VisibilityBufferPrimitiveID   = 11,
-	VisibilityBufferBarycentricUV = 12,
-	VisibilityBufferMaterialId    = 13,
-	VisibilityBufferAlbedo        = 14,
-	VisibilityBufferRoughness     = 15,
-	VisibilityBufferMetalMask     = 16,
-	OpticalFlowVector             = 17,
-	InterpolatedFrame             = 18,
-	FrameGenerationDebugView      = 19,
+	VisibilityBuffer              = 11,
+	OpticalFlowVector             = 12,
+	InterpolatedFrame             = 13,
+	FrameGenerationDebugView      = 14,
 
 	Count,
 };
@@ -43,6 +38,18 @@ enum class EIndirectDrawMode : uint32
 	Disabled      = 0,
 	PopulateOnCPU = 1, // Populate indirect draw arguments buffer on CPU and write to GPU.
 	PopulateOnGPU = 2, // Populate indirect draw arguments buffer on GPU.
+
+	Count,
+};
+
+enum class EVisibilityBufferDebugMode : uint32
+{
+	PrimitiveID   = 0,
+	BarycentricUV = 1,
+	MaterialId    = 2,
+	Albedo        = 3,
+	Roughness     = 4,
+	MetalMask     = 5,
 
 	Count,
 };
@@ -131,12 +138,7 @@ inline const char** getBufferVisualizationModeNames()
 		"IndirectDiffuse",
 		"IndirectSpecular",
 		"VelocityMap",
-		"VisibilityBufferPrimitiveId",
-		"VisibilityBufferBarycentricUV",
-		"VisibilityBufferMaterialId",
-		"VisibilityBufferAlbedo",
-		"VisibilityBufferRoughness",
-		"VisibilityBufferMetalMask",
+		"VisibilityBuffer",
 		"OpticalFlowVector",
 		"InterpolatedFrame",
 		"FrameGenerationDebugView",
@@ -154,6 +156,21 @@ inline const char** getIndirectDrawModeNames()
 		"PopulateOnGPU",
 	};
 	static_assert(_countof(strings) == (int)EIndirectDrawMode::Count);
+	return strings;
+}
+
+inline const char** getVisibilityBufferDebugModeNames()
+{
+	static const char* strings[] =
+	{
+		"PrimitiveID",
+		"BarycentricUV",
+		"MaterialId",
+		"Albedo", 
+		"Roughness",
+		"MetalMask",
+	};
+	static_assert(_countof(strings) == (int)EVisibilityBufferDebugMode::Count);
 	return strings;
 }
 
@@ -252,6 +269,7 @@ struct RendererOptions
 	// Depth and visibility pass
 	bool                       bEnableDepthPrepass = true;
 	bool                       bEnableVisibilityBuffer = true;
+	EVisibilityBufferDebugMode visibilityBufferDebugMode = (EVisibilityBufferDebugMode)0;
 
 	// Frame generation
 	bool                       bGenerateFrame = true;
