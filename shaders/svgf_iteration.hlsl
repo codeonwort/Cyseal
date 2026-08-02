@@ -4,11 +4,14 @@
 // - (Holger Dammertz, 2010) Edge Avoiding A-Trous Wavelet Transform for fast Global Illumination Filtering
 // - (Christoph Schied et al., 2017) Spatiotemporal Variance-Guided Filtering: Real-Time Reconstruction for Path-Traced Global Illumination
 // - [AMD FidelityFX-Denoiser] for temporal reprojection: https://github.com/GPUOpen-Effects/FidelityFX-Denoiser/blob/master/ffx-shadows-dnsr/ffx_denoiser_shadows_tileclassification.h
+// - [NVidia Falcor] for weight formulae: https://github.com/NVIDIAGameWorks/Falcor/tree/master/Source/RenderPasses/SVGFPass
 
-// #todo-svgf: Replace weight formula with the ones presented in the SVGF paper.
-#define SVGF_WEIGHTS 1
+// NOTE: Weight formulae in Falcor are different than the ones in SVGF paper.
+// Since the definition of depth weight is unclear in the paper, let's just adopt Falcor's logic.
+#define NVIDIA_FALCOR_WEIGHTS 1
 
 // #todo-svgf: albedo modulation overflows :(
+// Currently only do modulation at last phase, but need to do it also at feedback phase.
 #define ALBEDO_MODULATION 0
 
 // ------------------------------------------------------------------------
@@ -89,7 +92,7 @@ float3 demodulateAlbedo(float3 lighting, float3 albedo)
 float3 modulateAlbedo(float3 lighting, float3 albedo)
 {
 #if ALBEDO_MODULATION
-	return lighting * (albedo + 1e-3);
+	return lighting * albedo;
 #else
 	return lighting;
 #endif
@@ -192,43 +195,32 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 		float3 diff;
 		float distSq;
 
-#if SVGF_WEIGHTS
+#if NVIDIA_FALCOR_WEIGHTS
+		float colorWeight = abs(color0 - color1) / blurUniform.cPhi;
+#else
+		// Formula in the SVGF paper.
 		float luminanceDiff = length(color0 - color1);
 		float colorWeight = exp(-1 * luminanceDiff / (blurUniform.cPhi * sqrt(var0) + svgf_eps));
-#else
-		diff = color0 - color1;
-		distSq = dot(diff, diff);
-		float colorWeight = min(1.0, exp(-distSq / blurUniform.cPhi));
 #endif
 
-#if SVGF_WEIGHTS
-		float albedoWeight = 1;
-#else
-		diff = albedo0 - albedo1;
-		distSq = max(0.0, dot(diff, diff));
-		float albedoWeight = min(1.0, exp(-distSq / blurUniform.cPhi));
-#endif
-
-#if SVGF_WEIGHTS
 		// Produces NaN if too small... ensure some lower bound.
 		float normalWeight = max(pow(saturate(dot(normal0, normal1)), blurUniform.nPhi), svgf_eps);
-#else
-		diff = normal0 - normal1;
-		distSq = max(0.0, dot(diff, diff) / (stepWidth * stepWidth));
-		float normalWeight = min(1.0, exp(-distSq / blurUniform.nPhi));
-#endif
 
-#if SVGF_WEIGHTS
-		// #todo-svgf: Is this right? What is 'the local depth model using screen-space partial derivatives of clip-space depth'?
+#if NVIDIA_FALCOR_WEIGHTS
+		float posWeight = (blurUniform.pPhi == 0.0) ? 0.0 : max(0.0, abs(deviceZ1 - deviceZ0) / blurUniform.pPhi);
+#else
+		// NOTE: gradZ is supposed to be 'the local depth model using screen-space partial derivatives of clip-space depth'
+		// in the paper, but it's exact form is not given, so this is my random formulation.
 		float gradZ = max(0.0, abs(deviceZ1 - deviceZ0) / deviceZ0);
 		float posWeight = exp(-1 * abs(deviceZ0 - deviceZ1) / (blurUniform.pPhi * length(gradZ * offset) + svgf_eps));
-#else
-		diff = pos0 - pos1;
-		distSq = dot(diff, diff);
-		float posWeight = min(1.0, exp(-distSq / blurUniform.pPhi));
 #endif
 
-		float weight = colorWeight * albedoWeight * normalWeight * posWeight;
+#if NVIDIA_FALCOR_WEIGHTS
+		float weight = exp(0.0 - colorWeight - posWeight) * normalWeight;
+#else
+		float weight = colorWeight * normalWeight * posWeight;
+#endif
+		
 		sum += color1 * weight * kernel;
 		weightSum += weight * kernel;
 		

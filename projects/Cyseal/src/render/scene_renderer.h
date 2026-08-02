@@ -204,7 +204,7 @@ private:
 	class ClearResourcePass*    clearResourcePass     = nullptr;
 	class GPUScene*             gpuScene              = nullptr;
 	class GPUCulling*           gpuCulling            = nullptr;
-	class BilateralBlur*        bilateralBlur         = nullptr;
+	class SVGFPass*             svgfPass              = nullptr;
 	class RayTracedShadowsPass* rayTracedShadowsPass  = nullptr;
 	class DepthPrepass*         depthPrepass          = nullptr;
 	class DecodeVisBufferPass*  decodeVisBufferPass   = nullptr;

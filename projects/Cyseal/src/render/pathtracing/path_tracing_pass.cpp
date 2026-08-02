@@ -1,7 +1,7 @@
 #include "path_tracing_pass.h"
 #include "render/static_mesh.h"
 #include "render/gpu_scene.h"
-#include "render/bilateral_blur.h"
+#include "render/svgf_pass.h"
 
 #include "rhi/render_device.h"
 #include "rhi/render_command.h"
@@ -521,7 +521,7 @@ void PathTracingPass::executeVarianceGuidedFilter(RenderCommandList* commandList
 	};
 	commandList->barrierAuto(0, nullptr, _countof(textureBarriers), textureBarriers, 0, nullptr);
 
-	BilateralBlurInput directBlurPassInput{
+	SVGFPassInput directBlurPassInput{
 		.imageWidth      = passInput.sceneWidth,
 		.imageHeight     = passInput.sceneHeight,
 		.blurCount       = BLUR_COUNT,
@@ -540,9 +540,9 @@ void PathTracingPass::executeVarianceGuidedFilter(RenderCommandList* commandList
 		.outColorUAV     = finalUAVs[0].get(),
 		.feedbackPhase   = 1, // Copy the result of first iteration back to color history.
 	};
-	passInput.bilateralBlur->renderBilateralBlur(commandList, frameInfo, directBlurPassInput);
+	passInput.svgfPass->renderSVGF(commandList, frameInfo, directBlurPassInput);
 
-	BilateralBlurInput giBlurPassInput{
+	SVGFPassInput giBlurPassInput{
 		.imageWidth      = passInput.sceneWidth,
 		.imageHeight     = passInput.sceneHeight,
 		.blurCount       = BLUR_COUNT,
@@ -561,7 +561,7 @@ void PathTracingPass::executeVarianceGuidedFilter(RenderCommandList* commandList
 		.outColorUAV     = finalUAVs[1].get(),
 		.feedbackPhase   = 1, // Copy the result of first iteration back to color history.
 	};
-	passInput.bilateralBlur->renderBilateralBlur(commandList, frameInfo, giBlurPassInput);
+	passInput.svgfPass->renderSVGF(commandList, frameInfo, giBlurPassInput);
 }
 
 void PathTracingPass::executeFinalMerge(RenderCommandList* commandList, const FrameInfo& frameInfo, const PathTracingInput& passInput, const FinalMergeParams& mergeParams)

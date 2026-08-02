@@ -27,7 +27,7 @@ struct PathTracingInput
 	uint32                     sceneHeight;
 
 	class GPUScene*            gpuScene;
-	class BilateralBlur*       bilateralBlur;
+	class SVGFPass*            svgfPass;
 
 	AccelerationStructure*     raytracingScene;
 	ConstantBufferView*        sceneUniformBuffer;

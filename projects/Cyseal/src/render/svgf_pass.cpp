@@ -1,13 +1,12 @@
-#include "bilateral_blur.h"
+#include "svgf_pass.h"
 #include "rhi/render_device.h"
 #include "rhi/render_command.h"
 
-// #todo-renderer: scratch texture format
 #define PF_scratch  EPixelFormat::R16G16B16A16_FLOAT
 #define PF_variance EPixelFormat::R16_FLOAT
 
-// This is not the max invocation count of renderBilateralBlur() per frame, probably less than that.
-// Each renderBilateralBlur() call requires N blur count, where N is given by BilateralBlurInput::blurCount.
+// This is not the max invocation count of renderSVGF() per frame, probably less than that.
+// Each renderSVGF() call requires N blur count, where N is given by SVGFPassInput::blurCount.
 #define MAX_BLUR_COUNT_PER_FRAME 256
 
 struct SimpleBlurPassUniform
@@ -36,22 +35,22 @@ struct SVGFPassUniform
 	uint32    lastPhase;
 };
 
-void BilateralBlur::initialize(RenderDevice* inDevice)
+void SVGFPass::initialize(RenderDevice* inDevice)
 {
 	device = inDevice;
 	maxBlursPerFrame = MAX_BLUR_COUNT_PER_FRAME;
 
 	const uint32 maxFramesInFlight = device->maxFramesInFlight();
 
-	initPassDescriptor.initialize(L"BilateralBlurInit", maxFramesInFlight, 0);
-	simpleBlurPassDescriptor.initialize(L"BilateralBlurSimple", maxFramesInFlight, sizeof(SimpleBlurPassUniform));
-	varianceGuidedFilterPassDescriptor.initialize(L"BilateralBlurStep", maxFramesInFlight, sizeof(SVGFPassUniform));
+	initPassDescriptor.initialize(L"SVGF_Init", maxFramesInFlight, 0);
+	simpleBlurPassDescriptor.initialize(L"SVGF_PreBlur7x7", maxFramesInFlight, sizeof(SimpleBlurPassUniform));
+	varianceGuidedFilterPassDescriptor.initialize(L"SVGF_BlurIteration", maxFramesInFlight, sizeof(SVGFPassUniform));
 
 	// Init pipeline
 	{
-		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "BilateralBlurInitCS");
+		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "SVGFInitCS");
 		shader->declarePushConstants({ { "pushConstants", 2 } });
-		shader->loadFromFile(L"bilateral_blur_init.hlsl", "mainCS");
+		shader->loadFromFile(L"svgf_init.hlsl", "mainCS");
 
 		initPipelineState = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
 			ComputePipelineDesc{ .cs = shader, .nodeMask = 0 }
@@ -62,9 +61,9 @@ void BilateralBlur::initialize(RenderDevice* inDevice)
 
 	// SimpleBlur pipeline
 	{
-		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "BilateralBlurSimpleCS");
+		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "SVGFSimpleBlurCS");
 		shader->declarePushConstants();
-		shader->loadFromFile(L"bilateral_blur_7x7.hlsl", "mainCS");
+		shader->loadFromFile(L"svgf_bilateral7x7.hlsl", "mainCS");
 
 		simpleBlurPipelineState = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
 			ComputePipelineDesc{ .cs = shader, .nodeMask = 0 }
@@ -82,9 +81,9 @@ void BilateralBlur::initialize(RenderDevice* inDevice)
 
 	// VarianceGuidedFilter pipeline
 	{
-		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "VarianceGuidedFilterCS");
+		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "SVGFBlurIterationCS");
 		shader->declarePushConstants({ { "pushConstants", 2} });
-		shader->loadFromFile(L"bilateral_blur.hlsl", "mainCS");
+		shader->loadFromFile(L"svgf_iteration.hlsl", "mainCS");
 
 		varianceGuidedFilterPipelineState = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
 			ComputePipelineDesc{ .cs = shader, .nodeMask = 0 }
@@ -126,7 +125,7 @@ void BilateralBlur::initialize(RenderDevice* inDevice)
 	}
 }
 
-void BilateralBlur::resetPerFrameResources(const FrameInfo& frameInfo)
+void SVGFPass::resetPerFrameResources(const FrameInfo& frameInfo)
 {
 	initDescriptorTracker.reset();
 	simpleBlurDescriptorTracker.reset();
@@ -162,9 +161,9 @@ void BilateralBlur::resetPerFrameResources(const FrameInfo& frameInfo)
 	varianceGuidedFilterPassDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles * maxBlursPerFrame);
 }
 
-void BilateralBlur::renderBilateralBlur(RenderCommandList* commandList, const FrameInfo& frameInfo, const BilateralBlurInput& passInput)
+void SVGFPass::renderSVGF(RenderCommandList* commandList, const FrameInfo& frameInfo, const SVGFPassInput& passInput)
 {
-	SCOPED_DRAW_EVENT(commandList, BilateralBlur);
+	SCOPED_DRAW_EVENT(commandList, SVGFPass);
 
 	CHECK(currentNumBlurs + (uint32)passInput.blurCount <= maxBlursPerFrame);
 	currentNumBlurs += (uint32)passInput.blurCount;
@@ -176,7 +175,7 @@ void BilateralBlur::renderBilateralBlur(RenderCommandList* commandList, const Fr
 	varianceGuidedFilterPhase(commandList, frameInfo, passInput);
 }
 
-void BilateralBlur::resizeTexture(RenderCommandList* commandList, uint32 width, uint32 height)
+void SVGFPass::resizeTexture(RenderCommandList* commandList, uint32 width, uint32 height)
 {
 	auto textureNullOrWrongSize = [](const UniquePtr<Texture>& texture, uint32 width, uint32 height) -> bool {
 		return texture == nullptr
@@ -309,9 +308,9 @@ void BilateralBlur::resizeTexture(RenderCommandList* commandList, uint32 width, 
 	}
 }
 
-void BilateralBlur::initPhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const BilateralBlurInput& passInput)
+void SVGFPass::initPhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const SVGFPassInput& passInput)
 {
-	SCOPED_DRAW_EVENT(commandList, BilateralBlurInit);
+	SCOPED_DRAW_EVENT(commandList, SVGFInit);
 
 	uint32 zeroValues[4] = { 0, 1, 1, 0 };
 	lowHistoryTileArgsBuffer->singleWriteToGPU(commandList, zeroValues, sizeof(zeroValues), 0);
@@ -348,9 +347,9 @@ void BilateralBlur::initPhase(RenderCommandList* commandList, const FrameInfo& f
 	commandList->dispatchCompute(dispatchX, dispatchY, 1);
 }
 
-void BilateralBlur::simpleBlurPhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const BilateralBlurInput& passInput)
+void SVGFPass::simpleBlurPhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const SVGFPassInput& passInput)
 {
-	SCOPED_DRAW_EVENT(commandList, BilateralBlurForLowHistory);
+	SCOPED_DRAW_EVENT(commandList, SVGFBlurForLowHistory);
 
 	auto& passDescriptor = simpleBlurPassDescriptor;
 	auto& tracker        = simpleBlurDescriptorTracker;
@@ -423,9 +422,9 @@ void BilateralBlur::simpleBlurPhase(RenderCommandList* commandList, const FrameI
 	commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
 }
 
-void BilateralBlur::varianceGuidedFilterPhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const BilateralBlurInput& passInput)
+void SVGFPass::varianceGuidedFilterPhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const SVGFPassInput& passInput)
 {
-	SCOPED_DRAW_EVENT(commandList, BilateralBlurIteration);
+	SCOPED_DRAW_EVENT(commandList, SVGFBlurIteration);
 
 	CHECK(passInput.blurCount > 0);
 	CHECK(passInput.inColorTexture != passInput.outColorTexture);

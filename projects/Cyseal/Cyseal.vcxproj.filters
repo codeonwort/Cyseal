@@ -318,7 +318,7 @@
     <ClInclude Include="src\loader\pbrt_parser.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\render\bilateral_blur.h">
+    <ClInclude Include="src\render\svgf_pass.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\render\scene_render_pass.h">
@@ -608,7 +608,7 @@
     <ClCompile Include="src\loader\pbrt_scanner.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\render\bilateral_blur.cpp">
+    <ClCompile Include="src\render\svgf_pass.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\loader\pbrt_parser.cpp">

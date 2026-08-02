@@ -21,7 +21,6 @@ struct FinalBlitPassInput
 	ShaderResourceView* sourceSRV;
 };
 
-// #todo-svgf: Rename to just 'BlitPass'.
 // - Blit a texture to another texture or swapchain buffer.
 // - Useful when source and target textures have different sizes or pixel formats.
 class FinalBlitPass final : public SceneRenderPass
