@@ -546,7 +546,7 @@ void IndirectDiffusePass::denoisePhase(RenderCommandList* commandList, const Fra
 	};
 	commandList->barrierAuto(0, nullptr, _countof(textureBarriers), textureBarriers, 0, nullptr);
 
-	BilateralBlurInput blurPassInput{
+	SVGFPassInput blurPassInput{
 		.imageWidth      = passInput.sceneWidth,
 		.imageHeight     = passInput.sceneHeight,
 		.blurCount       = passInput.blurCount,
@@ -565,5 +565,5 @@ void IndirectDiffusePass::denoisePhase(RenderCommandList* commandList, const Fra
 		.outColorUAV     = passInput.indirectDiffuseUAV,
 		.feedbackPhase   = 1, // Copy the result of first iteration back to color history.
 	};
-	passInput.bilateralBlur->renderBilateralBlur(commandList, frameInfo, blurPassInput);
+	passInput.svgfPass->renderSVGF(commandList, frameInfo, blurPassInput);
 }

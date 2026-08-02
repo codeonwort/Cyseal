@@ -25,7 +25,7 @@ struct IndirectDiffuseInput
 	uint32                     sceneHeight;          // render resolution y
 
 	class GPUScene*            gpuScene;
-	class BilateralBlur*       bilateralBlur;
+	class SVGFPass*            svgfPass;
 
 	// Bilateral blur coefficients
 	float                      cPhi;
@@ -48,8 +48,8 @@ struct IndirectDiffuseInput
 
 struct IndirectDiffuseOutput
 {
-	Texture*            momentTexture   = nullptr;
-	ShaderResourceView* momentSRV       = nullptr;
+	Texture*                   momentTexture   = nullptr;
+	ShaderResourceView*        momentSRV       = nullptr;
 };
 
 class IndirectDiffusePass final : public SceneRenderPass

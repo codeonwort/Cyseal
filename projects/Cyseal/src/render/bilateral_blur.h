@@ -6,7 +6,7 @@
 #include "rhi/descriptor_heap.h"
 #include "util/volatile_descriptor.h"
 
-struct BilateralBlurInput
+struct SVGFPassInput
 {
 	uint32               imageWidth;
 	uint32               imageHeight;
@@ -28,7 +28,7 @@ struct BilateralBlurInput
 };
 
 // Performs variance-guided edge-avoiding a-trous wavelet transform.
-class BilateralBlur : public SceneRenderPass
+class SVGFPass : public SceneRenderPass
 {
 public:
 	void initialize(RenderDevice* inDevice);
@@ -36,14 +36,14 @@ public:
 	// Invoke every frame at the start of scene rendering.
 	void resetPerFrameResources(const FrameInfo& frameInfo);
 
-	void renderBilateralBlur(RenderCommandList* commandList, const FrameInfo& frameInfo, const BilateralBlurInput& passInput);
+	void renderSVGF(RenderCommandList* commandList, const FrameInfo& frameInfo, const SVGFPassInput& passInput);
 
 private:
 	void resizeTexture(RenderCommandList* commandList, uint32 width, uint32 height);
 
-	void initPhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const BilateralBlurInput& passInput);
-	void simpleBlurPhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const BilateralBlurInput& passInput);
-	void varianceGuidedFilterPhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const BilateralBlurInput& passInput);
+	void initPhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const SVGFPassInput& passInput);
+	void simpleBlurPhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const SVGFPassInput& passInput);
+	void varianceGuidedFilterPhase(RenderCommandList* commandList, const FrameInfo& frameInfo, const SVGFPassInput& passInput);
 
 private:
 	RenderDevice*                          device = nullptr;

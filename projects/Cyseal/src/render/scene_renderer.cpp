@@ -107,7 +107,7 @@ void SceneRenderer::initialize(RenderDevice* renderDevice)
 		sceneRenderPasses.push_back(clearResourcePass = new(EMemoryTag::Renderer) ClearResourcePass);
 		sceneRenderPasses.push_back(gpuScene = new(EMemoryTag::Renderer) GPUScene);
 		sceneRenderPasses.push_back(gpuCulling = new(EMemoryTag::Renderer) GPUCulling);
-		sceneRenderPasses.push_back(bilateralBlur = new(EMemoryTag::Renderer) BilateralBlur);
+		sceneRenderPasses.push_back(svgfPass = new(EMemoryTag::Renderer) SVGFPass);
 		sceneRenderPasses.push_back(rayTracedShadowsPass = new(EMemoryTag::Renderer) RayTracedShadowsPass);
 		sceneRenderPasses.push_back(depthPrepass = new(EMemoryTag::Renderer) DepthPrepass);
 		sceneRenderPasses.push_back(decodeVisBufferPass = new(EMemoryTag::Renderer) DecodeVisBufferPass);
@@ -129,7 +129,7 @@ void SceneRenderer::initialize(RenderDevice* renderDevice)
 		clearResourcePass->initialize(renderDevice);
 		gpuScene->initialize(renderDevice);
 		gpuCulling->initialize(renderDevice, MAX_CULL_OPERATIONS);
-		bilateralBlur->initialize(renderDevice);
+		svgfPass->initialize(renderDevice);
 		rayTracedShadowsPass->initialize(renderDevice);
 		depthPrepass->initialize(renderDevice, PF_visibilityBuffer);
 		decodeVisBufferPass->initialize(renderDevice);
@@ -257,7 +257,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 	const bool bRenderFrameGeneration = renderOptions.bGenerateFrame && !bRenderPathTracing && bRenderToBackbuffer;
 
 	clearResourcePass->resetPerFrameResources(frameInfo);
-	bilateralBlur->resetPerFrameResources(frameInfo);
+	svgfPass->resetPerFrameResources(frameInfo);
 	finalBlitPass->resetPerFrameResources(frameInfo);
 
 	rebuildFrameResources(commandList, scene);
@@ -620,7 +620,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 				.sceneWidth            = sceneWidth,
 				.sceneHeight           = sceneHeight,
 				.gpuScene              = gpuScene,
-				.bilateralBlur         = bilateralBlur,
+				.svgfPass              = svgfPass,
 				.raytracingScene       = accelStructure.get(),
 				.sceneUniformBuffer    = sceneUniformCBV,
 				.sceneColorTexture     = RT_pathTracing.get(),
@@ -717,7 +717,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			.sceneWidth             = sceneWidth,
 			.sceneHeight            = sceneHeight,
 			.gpuScene               = gpuScene,
-			.bilateralBlur          = bilateralBlur,
+			.svgfPass               = svgfPass,
 			.cPhi                   = renderOptions.indirectDiffuse.cPhi,
 			.nPhi                   = renderOptions.indirectDiffuse.nPhi,
 			.pPhi                   = renderOptions.indirectDiffuse.pPhi,
