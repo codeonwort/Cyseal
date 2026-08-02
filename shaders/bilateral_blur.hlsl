@@ -11,6 +11,7 @@
 #define NVIDIA_FALCOR_WEIGHTS 1
 
 // #todo-svgf: albedo modulation overflows :(
+// Currently only do modulation at last phase, but need to do it also at feedback phase.
 #define ALBEDO_MODULATION 0
 
 // ------------------------------------------------------------------------
@@ -91,7 +92,7 @@ float3 demodulateAlbedo(float3 lighting, float3 albedo)
 float3 modulateAlbedo(float3 lighting, float3 albedo)
 {
 #if ALBEDO_MODULATION
-	return lighting * (albedo + 1e-3);
+	return lighting * albedo;
 #else
 	return lighting;
 #endif

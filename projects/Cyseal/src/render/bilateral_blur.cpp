@@ -2,7 +2,6 @@
 #include "rhi/render_device.h"
 #include "rhi/render_command.h"
 
-// #todo-renderer: scratch texture format
 #define PF_scratch  EPixelFormat::R16G16B16A16_FLOAT
 #define PF_variance EPixelFormat::R16_FLOAT
 
