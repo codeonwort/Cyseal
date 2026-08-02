@@ -14,6 +14,12 @@
 // Currently only do modulation at last phase, but need to do it also at feedback phase.
 #define ALBEDO_MODULATION 0
 
+// #todo-svgf: Enable it only in real-time path tracing.
+// My random logic to remove specular noise.
+#ifndef SUPPRESS_SPECULAR_NOISE
+	#define SUPPRESS_SPECULAR_NOISE 0
+#endif
+
 // ------------------------------------------------------------------------
 // Resource bindings
 
@@ -98,6 +104,13 @@ float3 modulateAlbedo(float3 lighting, float3 albedo)
 #endif
 }
 
+#if SUPPRESS_SPECULAR_NOISE
+float getLuminance(float3 color)
+{
+	return dot(color, float3(0.2126, 0.7152, 0.0722));
+}
+#endif
+
 // Load input variance with 3x3 Gaussian filter.
 float loadVariance3x3(int2 texel)
 {
@@ -146,6 +159,11 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	float  deviceZ0 = loadDeviceZ(tid.xy);
 	float3 pos0     = getWorldPosition(tid.xy);
 	
+#if SUPPRESS_SPECULAR_NOISE
+	float centerL = getLuminance(color0);
+	float avgL = 0.0; uint avgL_cnt = 0;
+#endif
+	
 	if (deviceZ0 == DEVICE_Z_FAR || blurUniform.bSkipBlur != 0)
 	{
 		outColorTexture[tid.xy] = float4(color0, 1.0);
@@ -190,6 +208,14 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 			continue;
 		}
 		
+#if SUPPRESS_SPECULAR_NOISE
+		if (offset.x != 0 && offset.y != 0)
+		{
+			avgL += getLuminance(color1);
+			avgL_cnt += 1;
+		}
+#endif
+		
 		const float svgf_eps = 1e-6;
 		
 		float3 diff;
@@ -226,6 +252,15 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 		
 		nextVariance += kernel * kernel * weight * weight * var0;
 	}
+	
+#if SUPPRESS_SPECULAR_NOISE
+	if (avgL_cnt > 0)
+	{
+		avgL = avgL / float(avgL_cnt);
+		float k = centerL / avgL;
+		if (k >= 8.0) sum /= k;
+	}
+#endif
 	
 	float3 finalColor = sum / weightSum;
 	nextVariance /= (weightSum * weightSum);
