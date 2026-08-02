@@ -1,4 +1,4 @@
-#include "bilateral_blur.h"
+#include "svgf_pass.h"
 #include "rhi/render_device.h"
 #include "rhi/render_command.h"
 
@@ -50,7 +50,7 @@ void SVGFPass::initialize(RenderDevice* inDevice)
 	{
 		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "SVGFInitCS");
 		shader->declarePushConstants({ { "pushConstants", 2 } });
-		shader->loadFromFile(L"bilateral_blur_init.hlsl", "mainCS");
+		shader->loadFromFile(L"svgf_init.hlsl", "mainCS");
 
 		initPipelineState = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
 			ComputePipelineDesc{ .cs = shader, .nodeMask = 0 }
@@ -63,7 +63,7 @@ void SVGFPass::initialize(RenderDevice* inDevice)
 	{
 		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "SVGFSimpleBlurCS");
 		shader->declarePushConstants();
-		shader->loadFromFile(L"bilateral_blur_7x7.hlsl", "mainCS");
+		shader->loadFromFile(L"svgf_bilateral7x7.hlsl", "mainCS");
 
 		simpleBlurPipelineState = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
 			ComputePipelineDesc{ .cs = shader, .nodeMask = 0 }
@@ -83,7 +83,7 @@ void SVGFPass::initialize(RenderDevice* inDevice)
 	{
 		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "SVGFBlurIterationCS");
 		shader->declarePushConstants({ { "pushConstants", 2} });
-		shader->loadFromFile(L"bilateral_blur.hlsl", "mainCS");
+		shader->loadFromFile(L"svgf_iteration.hlsl", "mainCS");
 
 		varianceGuidedFilterPipelineState = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
 			ComputePipelineDesc{ .cs = shader, .nodeMask = 0 }

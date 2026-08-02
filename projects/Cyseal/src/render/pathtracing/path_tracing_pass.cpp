@@ -1,7 +1,7 @@
 #include "path_tracing_pass.h"
 #include "render/static_mesh.h"
 #include "render/gpu_scene.h"
-#include "render/bilateral_blur.h"
+#include "render/svgf_pass.h"
 
 #include "rhi/render_device.h"
 #include "rhi/render_command.h"

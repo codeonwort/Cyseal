@@ -20,7 +20,7 @@
 #include "render/util/clear_resource_pass.h"
 #include "render/gpu_scene.h"
 #include "render/gpu_culling.h"
-#include "render/bilateral_blur.h"
+#include "render/svgf_pass.h"
 #include "render/depth_prepass.h"
 #include "render/decode_vis_buffer_pass.h"
 #include "render/base_pass.h"
