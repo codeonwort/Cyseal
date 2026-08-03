@@ -63,6 +63,12 @@ $zip_list = @(
 		'external/pbrt4_house'
 	),
 	@(
+		'https://benedikt-bitterli.me/resources/pbrt-v4/veach-mis.zip',
+		'external',
+		'pbrt4_veach_mis.zip',
+		'external/pbrt4_veach_mis'
+	),
+	@(
 		'https://benedikt-bitterli.me/resources/pbrt-v4/dining-room.zip',
 		'external',
 		'pbrt4_dining_room.zip',

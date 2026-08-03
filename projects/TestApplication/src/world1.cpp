@@ -48,6 +48,7 @@ struct PBRTLoadDesc
 #define PBRT_MODEL_NAME_BEDROOM        "Bedroom"
 #define PBRT_MODEL_NAME_HOUSE          "House"
 #define PBRT_MODEL_NAME_DINING_ROOM    "Dining Room"
+#define PBRT_MODEL_NAME_VEACH_MIS      "Veach MIS"
 #define PBRT_MODEL_NAME_SAN_MIGUEL     "San Miguel"
 
 PBRTLoadDesc pbrtModelDescs[] = {
@@ -75,6 +76,14 @@ PBRTLoadDesc pbrtModelDescs[] = {
 		.filename    = L"external/pbrt4_dining_room/dining-room/scene-v4.pbrt",
 		.position    = vec3(50.0f, -5.0f, 0.0f),
 		.scale       = vec3(10.0f),
+	},
+	{
+		.displayName = PBRT_MODEL_NAME_VEACH_MIS,
+		.filename    = L"external/pbrt4_veach_mis/veach-mis/scene-v4.pbrt",
+		.position    = vec3(50.0f, -8.0f, -20.0f),
+		.scale       = vec3(2.0f),
+		.axis        = vec3(0, 1, 0),
+		.angle       = 90.0f,
 	},
 	// Not downloading San Miguel via Setup.ps1 yet.
 	// #todo-pbrt-parser: Need to increase VERTEX_BUFFER_POOL_SIZE and INDEX_BUFFER_POOL_SIZE (like 640 MiB each)
