@@ -2,6 +2,7 @@
 #include "core/assertion.h"
 #include "world/material_asset.h"
 #include "util/string_conversion.h"
+#include "util/logging.h"
 
 #include <sstream>
 
@@ -52,6 +53,8 @@
 #define COMPILER_CHECK_PARAMETER2(param, type1, type2) COMPILER_CHECK(param != nullptr && (param->datatype == type1 || param->datatype == type2))
 #define COMPILER_OPTIONAL_PARAMETER2(param, type1, type2) COMPILER_CHECK(param == nullptr || (param->datatype == type1 || param->datatype == type2))
 #define COMPILER_OPTIONAL_PARAMETER3(param, type1, type2, type3) COMPILER_CHECK(param == nullptr || (param->datatype == type1 || param->datatype == type2 || param->datatype == type3))
+
+DEFINE_LOG_CATEGORY_STATIC(LogPBRTCompiler);
 
 namespace pbrt
 {
@@ -1042,6 +1045,11 @@ namespace pbrt
 			{
 				output.triangleShapeDescs.emplace_back(outDesc);
 			}
+		}
+		else
+		{
+			// "bilinearmesh", "curve", "cylinder", "disk", "sphere", "loopsubdiv"
+			CYLOG(LogPBRTCompiler, Error, L"Can't compile Shape directive of type: %S", inDesc.name.c_str());
 		}
 	}
 
