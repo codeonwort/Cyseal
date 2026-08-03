@@ -15,11 +15,13 @@ public:
 	virtual void onRenderGUI() override;
 
 private:
+	void preparePbrtModels();
 	void prepareScene();
 	void createTestMeshes();
 	void createMeshSplatting();
 	void createSkybox();
 	void createPbrtResources();
+	void deletePbrtResources();
 
 	uint32 meshSplattingDelay = 0;
 	MeshSplatting meshSplatting;
@@ -28,10 +30,16 @@ private:
 	StaticMesh* wallA = nullptr;
 	StaticMesh* glassBox = nullptr;
 
+	std::vector<const char*> pbrtModelNames;
+	int32 selectedPbrtModelIx = 0;
+	bool bChangePbrtModel = false;
+	bool isPbrtBedroomActive() const;
+
 	uint32 pbrtLoadDelay = 0;
 	std::vector<StaticMesh*> pbrtMeshes;
 	std::vector<StaticMesh*> pbrtInstancedMeshes;
+	std::vector<StaticMesh*> pbrtMeshesToDelete;
 
 	float cameraAnimTimer = 0.0f;
-	std::vector<class MaterialAsset*> pbrtEmissives; // For PBRT_LOAD_DESC_01 only
+	std::vector<class MaterialAsset*> pbrtEmissives; // For PBRT bedroom only
 };

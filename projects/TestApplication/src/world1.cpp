@@ -21,34 +21,73 @@
 #define SUN_DIRECTION        normalize(vec3(-1.0f, -1.0f, -1.0f))
 #define SUN_ILLUMINANCE      (2.0f * vec3(1.0f, 1.0f, 1.0f))
 
-#define LOAD_PBRT_FILE       1
-#define CREATE_TEST_MESHES   1
 #define CREATE_SKYBOX        1
+
+// #todo: Unload for PBRT models other than bedroom
+// ... or make a separate world.
+#define CREATE_TEST_MESHES   1
+#define CRUMPLED_MESHES      0
 #define MESH_SPLATTING_DELAY 0
+
+#define LOAD_PBRT_FILE       1
 #define PBRT_LOAD_DELAY      30
 
 // living-room contains an invalid leaf texture only for pbrt format :/
 // It's tungsten and mitsuba versions are fine.
 struct PBRTLoadDesc
 {
+	std::string  displayName;
 	std::wstring filename;
 	vec3         position  = vec3(0, 0, 0);
 	vec3         scale     = vec3(1, 1, 1);
 	vec3         axis      = vec3(0, 1, 0); // For rotation
 	float        angle     = 0.0f;          // For rotation
 };
-#define PBRT_LOAD_DESC_00    PBRTLoadDesc{ L"external/pbrt4/living-room/scene-v4.pbrt",             vec3(50.0f, -5.0f, 0.0f), vec3(10.0f) }
-#define PBRT_LOAD_DESC_01    PBRTLoadDesc{ L"external/pbrt4_bedroom/bedroom/scene-v4.pbrt",         vec3(50.0f, -5.0f, 0.0f), vec3(10.0f) }
-#define PBRT_LOAD_DESC_02    PBRTLoadDesc{ L"external/pbrt4_house/house/scene-v4.pbrt",             vec3(50.0f, -5.0f, 0.0f), vec3(10.0f) }
-#define PBRT_LOAD_DESC_03    PBRTLoadDesc{ L"external/pbrt4_dining_room/dining-room/scene-v4.pbrt", vec3(50.0f, -5.0f, 0.0f), vec3(10.0f) }
-// #todo-pbrt-parser: Need to increase VERTEX_BUFFER_POOL_SIZE and INDEX_BUFFER_POOL_SIZE (like 640 MiB each)
-#define PBRT_LOAD_DESC_04    PBRTLoadDesc{ L"external/pbrt4_sanmiguel/sanmiguel-entry.pbrt",        vec3(50.0f, -5.0f, 0.0f), vec3(1.0f), vec3(1, 0, 0), 90 }
-#define PBRT_LOAD_DESC       PBRT_LOAD_DESC_01
-PBRTLoadDesc pbrtLoadDesc  = PBRT_LOAD_DESC;
 
-#define CRUMPLED_MESHES      0
+#define PBRT_MODEL_NAME_LIVING_ROOM    "Living Room"
+#define PBRT_MODEL_NAME_BEDROOM        "Bedroom"
+#define PBRT_MODEL_NAME_HOUSE          "House"
+#define PBRT_MODEL_NAME_DINING_ROOM    "Dining Room"
+#define PBRT_MODEL_NAME_SAN_MIGUEL     "San Miguel"
 
-static const bool bIsPbrtBedroomUsed = LOAD_PBRT_FILE && (PBRT_LOAD_DESC.filename == PBRT_LOAD_DESC_01.filename);
+PBRTLoadDesc pbrtModelDescs[] = {
+	// Fails to load?
+	//{
+	//	.displayName = PBRT_MODEL_NAME_LIVING_ROOM,
+	//	.filename    = L"external/pbrt4/living-room/scene-v4.pbrt",
+	//	.position    = vec3(50.0f, -5.0f, 0.0f),
+	//	.scale       = vec3(10.0f),
+	//},
+	{
+		.displayName = PBRT_MODEL_NAME_BEDROOM,
+		.filename    = L"external/pbrt4_bedroom/bedroom/scene-v4.pbrt",
+		.position    = vec3(50.0f, -5.0f, 0.0f),
+		.scale       = vec3(10.0f),
+	},
+	{
+		.displayName = PBRT_MODEL_NAME_HOUSE,
+		.filename    = L"external/pbrt4_house/house/scene-v4.pbrt",
+		.position    = vec3(50.0f, -10.0f, -10.0f),
+		.scale       = vec3(5.0f),
+	},
+	{
+		.displayName = PBRT_MODEL_NAME_DINING_ROOM,
+		.filename    = L"external/pbrt4_dining_room/dining-room/scene-v4.pbrt",
+		.position    = vec3(50.0f, -5.0f, 0.0f),
+		.scale       = vec3(10.0f),
+	},
+	// Not downloading San Miguel via Setup.ps1 yet.
+	// #todo-pbrt-parser: Need to increase VERTEX_BUFFER_POOL_SIZE and INDEX_BUFFER_POOL_SIZE (like 640 MiB each)
+	//{
+	//	.displayName = PBRT_MODEL_NAME_SAN_MIGUEL,
+	//	.filename    = L"external/pbrt4_sanmiguel/sanmiguel-entry.pbrt",
+	//	.position    = vec3(50.0f, -5.0f, 0.0f),
+	//	.scale       = vec3(1.0f),
+	//	.axis        = vec3(1, 0, 0),
+	//	.angle       = 90.0f,
+	//},
+};
+static constexpr uint32 kPbrtModelCount = _countof(pbrtModelDescs);
 
 struct CameraAnim
 {
@@ -63,11 +102,18 @@ void World1::onInitialize()
 {
 	meshSplattingDelay = MESH_SPLATTING_DELAY;
 	pbrtLoadDelay = PBRT_LOAD_DELAY;
+	preparePbrtModels();
 	prepareScene();
 }
 
 void World1::onTick(float deltaSeconds)
 {
+	for (StaticMesh* sm : pbrtMeshesToDelete)
+	{
+		delete sm;
+	}
+	pbrtMeshesToDelete.clear();
+
 	// Animate meshes.
 	if (appState->rendererOptions.pathTracing == EPathTracingMode::Disabled)
 	{
@@ -87,12 +133,20 @@ void World1::onTick(float deltaSeconds)
 #endif
 
 #if LOAD_PBRT_FILE
+		if (bChangePbrtModel)
+		{
+			deletePbrtResources();
+			bChangePbrtModel = false;
+			// Vertex buffer pool overflow for now... delete first and load later.
+			pbrtLoadDelay = 5;
+		}
 		if (pbrtLoadDelay > 0)
 		{
 			if (--pbrtLoadDelay == 0)
 			{
 				createPbrtResources();
 			}
+			bChangePbrtModel = false;
 		}
 #endif
 
@@ -116,19 +170,7 @@ void World1::onTerminate()
 	delete wallA;
 	delete glassBox;
 #endif
-#if LOAD_PBRT_FILE
-	for (StaticMesh* pbrtMesh : pbrtMeshes)
-	{
-		delete pbrtMesh;
-	}
-	for (StaticMesh* pbrtInst : pbrtInstancedMeshes)
-	{
-		delete pbrtInst;
-	}
-	pbrtMeshes.clear();
-	pbrtInstancedMeshes.clear();
-#endif
-
+	deletePbrtResources();
 	scene->skyboxTexture.reset();
 }
 
@@ -138,18 +180,28 @@ void World1::onRenderGUI()
 
 	ImGui::Begin(windowName, nullptr, ImGuiWindowFlags_AlwaysAutoResize);
 
-	if (ImGui::Button("Animate"))
-	{
-		cameraAnimTimer = cameraAnim.period;
-		camera->lookAt(cameraAnim.startPos, cameraAnim.lookAt, cameraAnim.up);
-	}
+#if LOAD_PBRT_FILE
+	ImGui::SeparatorText("PBRT model");
 
-	if (bIsPbrtBedroomUsed)
+	ImGui::BeginDisabled(bChangePbrtModel || pbrtLoadDelay > 0);
+	if (ImGui::Combo("##PBRT Model Index", &selectedPbrtModelIx, pbrtModelNames.data(), (int32)pbrtModelNames.size()))
 	{
+		bChangePbrtModel = true;
+	}
+	ImGui::EndDisabled();
+
+	if (isPbrtBedroomActive())
+	{
+		ImGui::SeparatorText("PBRT bedroom");
+		if (ImGui::Button("Animate camera"))
+		{
+			cameraAnimTimer = cameraAnim.period;
+			camera->lookAt(cameraAnim.startPos, cameraAnim.lookAt, cameraAnim.up);
+		}
+
+		ImGui::SeparatorText("Emissive materials");
 		for (size_t i = 0; i < pbrtEmissives.size(); ++i)
 		{
-			ImGui::SeparatorText("PBRT emissive");
-
 			std::string r = "R" + std::to_string(i);
 			std::string g = "G" + std::to_string(i);
 			std::string b = "B" + std::to_string(i);
@@ -161,6 +213,7 @@ void World1::onRenderGUI()
 			if (xc || yc || zc) pbrtEmissives[i]->setEmission(em);
 		}
 	}
+#endif
 	
 	float windowX = ImGui::GetMainViewport()->Size.x - ImGui::GetWindowSize().x - 10.0f;
 	ImGui::SetWindowPos(windowName, ImVec2(windowX, 10.0f));
@@ -168,13 +221,24 @@ void World1::onRenderGUI()
 	ImGui::End();
 }
 
+void World1::preparePbrtModels()
+{
+#if LOAD_PBRT_FILE
+	pbrtModelNames.clear();
+	for (uint32 i = 0; i < kPbrtModelCount; ++i)
+	{
+		pbrtModelNames.push_back(pbrtModelDescs[i].displayName.c_str());
+	}
+#endif
+}
+
 void World1::prepareScene()
 {
-#if CREATE_TEST_MESHES
-	createTestMeshes();
-#endif
 #if CREATE_SKYBOX
 	createSkybox();
+#endif
+#if CREATE_TEST_MESHES
+	createTestMeshes();
 #endif
 #if LOAD_PBRT_FILE
 	if (pbrtLoadDelay == 0) createPbrtResources();
@@ -394,14 +458,17 @@ void World1::createSkybox()
 
 void World1::createPbrtResources()
 {
+	const PBRTLoadDesc& modelDesc = pbrtModelDescs[selectedPbrtModelIx];
+
 	// #todo-pathtracing: Something messed up if the pbrt mesh is added prior to other meshes.
 	// Currently only pbrt mesh contains multiple mesh sections.
 	// It's highly suspicious that mesh index, gpu scene item index, and material index are out of sync.
 	PBRT4Loader pbrtLoader;
-	PBRT4Scene* pbrtScene = pbrtLoader.loadFromFile(pbrtLoadDesc.filename);
+	PBRT4Scene* pbrtScene = pbrtLoader.loadFromFile(modelDesc.filename);
 
-	if (bIsPbrtBedroomUsed)
+	if (isPbrtBedroomActive())
 	{
+		pbrtEmissives.clear();
 		for (size_t i = 0; i < pbrtScene->triangleMeshes.size(); ++i)
 		{
 			MaterialAsset* mat = pbrtScene->triangleMeshes[i].material.get();
@@ -410,12 +477,12 @@ void World1::createPbrtResources()
 				pbrtEmissives.push_back(mat);
 			}
 		}
-	}
-	
-	MaterialAsset* M_curtains = pbrtLoader.findNamedMaterial("Curtains");
-	if (M_curtains != nullptr)
-	{
-		M_curtains->setDoubleSided(true);
+
+		MaterialAsset* M_curtains = pbrtLoader.findNamedMaterial("Curtains");
+		if (M_curtains != nullptr)
+		{
+			M_curtains->setDoubleSided(true);
+		}
 	}
 
 	if (pbrtScene != nullptr)
@@ -425,9 +492,9 @@ void World1::createPbrtResources()
 		pbrtMeshes = std::move(ret.rootObjects);
 		for (StaticMesh* pbrtMesh : pbrtMeshes)
 		{
-			pbrtMesh->setPosition(pbrtLoadDesc.position);
-			pbrtMesh->setScale(pbrtLoadDesc.scale);
-			pbrtMesh->setRotation(pbrtLoadDesc.axis, pbrtLoadDesc.angle);
+			pbrtMesh->setPosition(modelDesc.position);
+			pbrtMesh->setScale(modelDesc.scale);
+			pbrtMesh->setRotation(modelDesc.axis, modelDesc.angle);
 
 			scene->addStaticMesh(pbrtMesh);
 		}
@@ -435,9 +502,9 @@ void World1::createPbrtResources()
 		pbrtInstancedMeshes = std::move(ret.instancedObjects);
 		for (StaticMesh* pbrtInst : pbrtInstancedMeshes)
 		{
-			pbrtInst->setPosition(pbrtLoadDesc.position);
-			pbrtInst->setScale(pbrtLoadDesc.scale);
-			pbrtInst->setRotation(pbrtLoadDesc.axis, pbrtLoadDesc.angle);
+			pbrtInst->setPosition(modelDesc.position);
+			pbrtInst->setScale(modelDesc.scale);
+			pbrtInst->setRotation(modelDesc.axis, modelDesc.angle);
 
 			scene->addStaticMesh(pbrtInst);
 		}
@@ -448,4 +515,31 @@ void World1::createPbrtResources()
 			}
 		);
 	}
+}
+
+void World1::deletePbrtResources()
+{
+#if LOAD_PBRT_FILE
+	for (StaticMesh* pbrtMesh : pbrtMeshes)
+	{
+		scene->removeStaticMesh(pbrtMesh);
+		pbrtMeshesToDelete.push_back(pbrtMesh);
+	}
+	for (StaticMesh* pbrtInst : pbrtInstancedMeshes)
+	{
+		scene->removeStaticMesh(pbrtInst);
+		pbrtMeshesToDelete.push_back(pbrtInst);
+	}
+	pbrtMeshes.clear();
+	pbrtInstancedMeshes.clear();
+#endif
+}
+
+bool World1::isPbrtBedroomActive() const
+{
+#if LOAD_PBRT_FILE
+	return 0 == std::strncmp(pbrtModelNames[selectedPbrtModelIx], PBRT_MODEL_NAME_BEDROOM, _countof(PBRT_MODEL_NAME_BEDROOM));
+#else
+	return false;
+#endif
 }
