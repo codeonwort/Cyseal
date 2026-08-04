@@ -144,7 +144,7 @@ void World1::onTick(float deltaSeconds)
 #if LOAD_PBRT_FILE
 		if (bChangePbrtModel)
 		{
-			deletePbrtResources();
+			deletePbrtResources(false);
 			bChangePbrtModel = false;
 			// Vertex buffer pool overflow for now... delete first and load later.
 			pbrtLoadDelay = 5;
@@ -179,7 +179,7 @@ void World1::onTerminate()
 	delete wallA;
 	delete glassBox;
 #endif
-	deletePbrtResources();
+	deletePbrtResources(true);
 	scene->skyboxTexture.reset();
 }
 
@@ -526,18 +526,26 @@ void World1::createPbrtResources()
 	}
 }
 
-void World1::deletePbrtResources()
+void World1::deletePbrtResources(bool bImmediate)
 {
 #if LOAD_PBRT_FILE
-	for (StaticMesh* pbrtMesh : pbrtMeshes)
+	if (bImmediate)
 	{
-		scene->removeStaticMesh(pbrtMesh);
-		pbrtMeshesToDelete.push_back(pbrtMesh);
+		for (StaticMesh* pbrtMesh : pbrtMeshes) delete pbrtMesh;
+		for (StaticMesh* pbrtInst : pbrtInstancedMeshes) delete pbrtInst;
 	}
-	for (StaticMesh* pbrtInst : pbrtInstancedMeshes)
+	else
 	{
-		scene->removeStaticMesh(pbrtInst);
-		pbrtMeshesToDelete.push_back(pbrtInst);
+		for (StaticMesh* pbrtMesh : pbrtMeshes)
+		{
+			scene->removeStaticMesh(pbrtMesh);
+			pbrtMeshesToDelete.push_back(pbrtMesh);
+		}
+		for (StaticMesh* pbrtInst : pbrtInstancedMeshes)
+		{
+			scene->removeStaticMesh(pbrtInst);
+			pbrtMeshesToDelete.push_back(pbrtInst);
+		}
 	}
 	pbrtMeshes.clear();
 	pbrtInstancedMeshes.clear();

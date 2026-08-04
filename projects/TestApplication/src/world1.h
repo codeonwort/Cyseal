@@ -21,7 +21,7 @@ private:
 	void createMeshSplatting();
 	void createSkybox();
 	void createPbrtResources();
-	void deletePbrtResources();
+	void deletePbrtResources(bool bImmediate);
 
 	uint32 meshSplattingDelay = 0;
 	MeshSplatting meshSplatting;
