@@ -172,7 +172,7 @@ namespace ProceduralGeometry
 	}
 
 	// http://blog.andreaskahler.com/2009/06/creating-icosphere-mesh-in-code.html
-	void icosphere(Geometry& outGeometry, uint32 iterations)
+	void icosphere(Geometry& outGeometry, uint32 iterations, float radius)
 	{
 		std::map<int64, int32> middlePointIndexCache;
 		int32 index = 0;
@@ -227,20 +227,20 @@ namespace ProceduralGeometry
 
 		float t = (1.0f + sqrtf(5.0f)) / 2.0f;
 
-		addVertex(vec3(-1, t, 0));
-		addVertex(vec3(1, t, 0));
-		addVertex(vec3(-1, -t, 0));
-		addVertex(vec3(1, -t, 0));
+		addVertex(radius * vec3(-1, t, 0));
+		addVertex(radius * vec3(1, t, 0));
+		addVertex(radius * vec3(-1, -t, 0));
+		addVertex(radius * vec3(1, -t, 0));
 
-		addVertex(vec3(0, -1, t));
-		addVertex(vec3(0, 1, t));
-		addVertex(vec3(0, -1, -t));
-		addVertex(vec3(0, 1, -t));
+		addVertex(radius * vec3(0, -1, t));
+		addVertex(radius * vec3(0, 1, t));
+		addVertex(radius * vec3(0, -1, -t));
+		addVertex(radius * vec3(0, 1, -t));
 
-		addVertex(vec3(t, 0, -1));
-		addVertex(vec3(t, 0, 1));
-		addVertex(vec3(-t, 0, -1));
-		addVertex(vec3(-t, 0, 1));
+		addVertex(radius * vec3(t, 0, -1));
+		addVertex(radius * vec3(t, 0, 1));
+		addVertex(radius * vec3(-t, 0, -1));
+		addVertex(radius * vec3(-t, 0, 1));
 
 		// create 20 triangles of the icosahedron
 		std::vector<TriangleIndices> faces;

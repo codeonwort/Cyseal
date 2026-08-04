@@ -27,7 +27,7 @@ namespace ProceduralGeometry
 
 	void icosphere(
 		Geometry& outGeometry,
-		uint32 iterations);
+		uint32 iterations, float radius = 1.0f);
 
 	// Just a random geometry to make icosphere variants
 	void spikeBall(
