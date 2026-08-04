@@ -1,5 +1,6 @@
 #include "pbrt_parser.h"
 #include "core/assertion.h"
+#include "geometry/procedural.h"
 #include "world/material_asset.h"
 #include "util/string_conversion.h"
 #include "util/logging.h"
@@ -687,6 +688,7 @@ namespace pbrt
 		compileMaterial(materialDesc, output);
 	}
 
+	// https://pbrt.org/fileformat-v4#shapes
 	void PBRT4Parser::shape(TokenIter& it, PBRT4ParserOutput& output)
 	{
 		if (parsePhase == PBRT4ParsePhase::RenderingOptions)
@@ -1046,9 +1048,47 @@ namespace pbrt
 				output.triangleShapeDescs.emplace_back(outDesc);
 			}
 		}
+		else if (inDesc.name == "sphere")
+		{
+			auto pRadius = findParameter(inDesc.parameters, "radius");
+			auto pZMin   = findParameter(inDesc.parameters, "zmin");
+			auto pZMax   = findParameter(inDesc.parameters, "zmax");
+			auto pPhiMax = findParameter(inDesc.parameters, "phimax");
+			COMPILER_OPTIONAL_PARAMETER(pRadius, PBRT4ParameterType::Float); // Default value: 1
+			COMPILER_OPTIONAL_PARAMETER(pZMin, PBRT4ParameterType::Float);   // Default value: -radius
+			COMPILER_OPTIONAL_PARAMETER(pZMax, PBRT4ParameterType::Float);   // Default value: +radius
+			COMPILER_OPTIONAL_PARAMETER(pPhiMax, PBRT4ParameterType::Float); // Default value: 360
+
+			const float radius = (pRadius == nullptr) ? 1.0f : pRadius->asFloat;
+			const float zMin   = (pZMin == nullptr) ? -radius : pZMin->asFloat;
+			const float zMax   = (pZMax == nullptr) ? +radius : pZMax->asFloat;
+			const float phiMax = (pPhiMax == nullptr) ? 360.0f : pPhiMax->asFloat;
+
+			Geometry geom{};
+			ProceduralGeometry::icosphere(geom, 3, radius);
+
+			SharedPtr<MaterialAsset> material = makeShared<MaterialAsset>();
+			material->setEmission(graphicsState.emission);
+
+			PBRT4ParserOutput::TriangleMeshDesc outDesc{
+				.positionBuffer = std::move(geom.positions),
+				.normalBuffer   = std::move(geom.normals),
+				.texcoordBuffer = std::move(geom.texcoords),
+				.indexBuffer    = std::move(geom.indices),
+				.material       = material,
+			};
+			if (anyActiveObject())
+			{
+				objectState.triangleShapeDescs.emplace_back(outDesc);
+			}
+			else
+			{
+				output.triangleShapeDescs.emplace_back(outDesc);
+			}
+		}
 		else
 		{
-			// "bilinearmesh", "curve", "cylinder", "disk", "sphere", "loopsubdiv"
+			// "bilinearmesh", "curve", "cylinder", "disk", "loopsubdiv"
 			CYLOG(LogPBRTCompiler, Error, L"Can't compile Shape directive of type: %S", inDesc.name.c_str());
 		}
 	}
