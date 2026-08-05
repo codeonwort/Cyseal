@@ -961,6 +961,17 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 	{
 		SCOPED_DRAW_EVENT(commandList, BufferVisualization);
 
+		// frameGenPass might transition RT_finalSceneColor to CopySource; turn it back to RenderTarget.
+		{
+			SCOPED_DRAW_EVENT(commandList, EnsureFinalColorAsRenderTarget);
+
+			TextureBarrierAuto barrier{
+				EBarrierSync::RENDER_TARGET, EBarrierAccess::RENDER_TARGET, EBarrierLayout::RenderTarget,
+				RT_finalSceneColor.get(), BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None,
+			};
+			commandList->barrierAuto(0, nullptr, 1, &barrier, 0, nullptr);
+		}
+
 		std::vector<TextureBarrierAuto> textureBarriers = {
 			TextureBarrierAuto::toShaderResource(RT_gbuffers[0].get(), EBarrierSync::PIXEL_SHADING),
 			TextureBarrierAuto::toShaderResource(RT_gbuffers[1].get(), EBarrierSync::PIXEL_SHADING),
@@ -1670,7 +1681,7 @@ void SceneRenderer::recreateSceneTextures(uint32 sceneWidth, uint32 sceneHeight)
 	RT_finalSceneColor = UniquePtr<Texture>(device->createTexture(
 		TextureCreateParams::texture2D(
 			PF_finalSceneColor,
-			ETextureAccessFlags::RTV,
+			ETextureAccessFlags::SRV | ETextureAccessFlags::RTV,
 			sceneWidth, sceneHeight, 1, 1, 0)));
 	RT_finalSceneColor->setDebugName(L"RT_FinalSceneColor");
 
