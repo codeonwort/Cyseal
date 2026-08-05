@@ -994,6 +994,18 @@ namespace pbrt
 
 	void PBRT4Parser::compileShape(ShapeDesc& inDesc, PBRT4ParserOutput& output)
 	{
+		auto applyTransform = [](std::vector<vec3>& positionBuffer, std::vector<vec3>& normalBuffer, const Matrix& transform)
+		{
+			for (size_t i = 0; i < positionBuffer.size(); ++i)
+			{
+				positionBuffer[i] = transform.transformPosition(positionBuffer[i]);
+			}
+			for (size_t i = 0; i < normalBuffer.size(); ++i)
+			{
+				normalBuffer[i] = transform.transformDirection(normalBuffer[i]);
+			}
+		};
+
 		if (inDesc.name == "plymesh")
 		{
 			const auto pFilename = findParameter(inDesc.parameters, "filename");
@@ -1039,6 +1051,8 @@ namespace pbrt
 				.indexBuffer    = toUIntArray(std::move(pIndices->asIntArray)),
 				.material       = material,
 			};
+			applyTransform(outDesc.positionBuffer, outDesc.normalBuffer, inDesc.transform);
+
 			if (anyActiveObject())
 			{
 				objectState.triangleShapeDescs.emplace_back(outDesc);
@@ -1077,6 +1091,8 @@ namespace pbrt
 				.indexBuffer    = std::move(geom.indices),
 				.material       = material,
 			};
+			applyTransform(outDesc.positionBuffer, outDesc.normalBuffer, inDesc.transform);
+
 			if (anyActiveObject())
 			{
 				objectState.triangleShapeDescs.emplace_back(outDesc);
