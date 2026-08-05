@@ -227,20 +227,20 @@ namespace ProceduralGeometry
 
 		float t = (1.0f + sqrtf(5.0f)) / 2.0f;
 
-		addVertex(radius * vec3(-1, t, 0));
-		addVertex(radius * vec3(1, t, 0));
-		addVertex(radius * vec3(-1, -t, 0));
-		addVertex(radius * vec3(1, -t, 0));
+		addVertex(vec3(-1, t, 0));
+		addVertex(vec3(1, t, 0));
+		addVertex(vec3(-1, -t, 0));
+		addVertex(vec3(1, -t, 0));
 
-		addVertex(radius * vec3(0, -1, t));
-		addVertex(radius * vec3(0, 1, t));
-		addVertex(radius * vec3(0, -1, -t));
-		addVertex(radius * vec3(0, 1, -t));
+		addVertex(vec3(0, -1, t));
+		addVertex(vec3(0, 1, t));
+		addVertex(vec3(0, -1, -t));
+		addVertex(vec3(0, 1, -t));
 
-		addVertex(radius * vec3(t, 0, -1));
-		addVertex(radius * vec3(t, 0, 1));
-		addVertex(radius * vec3(-t, 0, -1));
-		addVertex(radius * vec3(-t, 0, 1));
+		addVertex(vec3(t, 0, -1));
+		addVertex(vec3(t, 0, 1));
+		addVertex(vec3(-t, 0, -1));
+		addVertex(vec3(-t, 0, 1));
 
 		// create 20 triangles of the icosahedron
 		std::vector<TriangleIndices> faces;
@@ -296,7 +296,7 @@ namespace ProceduralGeometry
 		outGeometry.resizeNumVertices(tempPositions.size());
 		for (size_t i = 0; i < tempPositions.size(); ++i)
 		{
-			outGeometry.positions[i] = tempPositions[i];
+			outGeometry.positions[i] = radius * tempPositions[i];
 			outGeometry.normals[i] = normalize(tempPositions[i]);
 			outGeometry.texcoords[i].x = 0.5f * outGeometry.normals[i].x + 0.5f;
 			outGeometry.texcoords[i].y = 0.5f * outGeometry.normals[i].y + 0.5f;
