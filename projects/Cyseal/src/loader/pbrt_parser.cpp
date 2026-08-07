@@ -1056,7 +1056,6 @@ namespace pbrt
 			PBRT4ParserOutput::PLYShapeDesc outDesc{
 				.filename           = wPlyFilename,
 				.materialName       = inDesc.materialName,
-				.areaLightEmission  = graphicsState.areaLightEmission,
 				.transform          = inDesc.transform,
 				.bIdentityTransform = inDesc.bIdentityTransform,
 			};

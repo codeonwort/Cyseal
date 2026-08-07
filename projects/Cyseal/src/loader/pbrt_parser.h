@@ -100,7 +100,6 @@ namespace pbrt
 		{
 			std::wstring     filename;
 			PBRT4MaterialRef materialName;
-			vec3             areaLightEmission; // AreaLightSource attached to this mesh.
 			Matrix           transform;
 			bool             bIdentityTransform;
 		};
