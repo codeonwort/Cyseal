@@ -366,10 +366,6 @@ void PBRT4Loader::loadTriangleMeshes(const std::vector<pbrt::PBRT4ParserOutput::
 	outMeshes.reserve(inDescs.size());
 	for (size_t i = 0; i < inDescs.size(); ++i)
 	{
-		// #wip: Now bedroom materials with area light sources have correct diffuse reflectance
-		// and it became significantly darker.
-		// Material "diffuse"
-        //     "rgb reflectance" [ 0 0 0 ]
 		SharedPtr<MaterialAsset> material = findMaterialByRef(inDescs[i].materialName);
 		if (inDescs[i].areaLightEmission.x >= 0.0f && material->getEmission() != inDescs[i].areaLightEmission)
 		{
