@@ -1021,6 +1021,29 @@ namespace pbrt
 			}
 		};
 
+		// From https://pbrt.org/fileformat-v4#area-lights
+		// Note that area lights can currently only be used with triangle, bilinear patch,
+		// sphere, cylinder, and disk shapes; a runtime error is issued if an area light is
+		// bound to any other type of shape.
+		if (graphicsState.areaLightEmission.x >= 0.0f)
+		{
+			static const char* allowedNames[] = {
+				"trianglemesh", "bilinearmesh", "sphere", "cylinder", "disk"
+			};
+			bool found = false;
+			for (size_t i = 0; i < _countof(allowedNames); ++i)
+			{
+				if (inDesc.name == allowedNames[i])
+				{
+					found = true; break;
+				}
+			}
+			if (!found)
+			{
+				CYLOG(LogPBRTCompiler, Error, L"AreaLightSource is not supported for Shape %S", inDesc.name.c_str());
+			}
+		}
+
 		if (inDesc.name == "plymesh")
 		{
 			const auto pFilename = findParameter(inDesc.parameters, "filename");
