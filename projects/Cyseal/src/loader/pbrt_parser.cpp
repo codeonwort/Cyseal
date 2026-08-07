@@ -1,7 +1,9 @@
 #include "pbrt_parser.h"
 #include "core/assertion.h"
+#include "geometry/procedural.h"
 #include "world/material_asset.h"
 #include "util/string_conversion.h"
+#include "util/logging.h"
 
 #include <sstream>
 
@@ -52,6 +54,16 @@
 #define COMPILER_CHECK_PARAMETER2(param, type1, type2) COMPILER_CHECK(param != nullptr && (param->datatype == type1 || param->datatype == type2))
 #define COMPILER_OPTIONAL_PARAMETER2(param, type1, type2) COMPILER_CHECK(param == nullptr || (param->datatype == type1 || param->datatype == type2))
 #define COMPILER_OPTIONAL_PARAMETER3(param, type1, type2, type3) COMPILER_CHECK(param == nullptr || (param->datatype == type1 || param->datatype == type2 || param->datatype == type3))
+
+DEFINE_LOG_CATEGORY_STATIC(LogPBRTCompiler);
+
+static void logUnsupportedParameter(const char* directive, const pbrt::PBRT4Parameter* param)
+{
+	if (param != nullptr)
+	{
+		CYLOG(LogPBRTCompiler, Error, L"%S does not support %S yet", directive, param->name.c_str());
+	}
+}
 
 namespace pbrt
 {
@@ -684,6 +696,7 @@ namespace pbrt
 		compileMaterial(materialDesc, output);
 	}
 
+	// https://pbrt.org/fileformat-v4#shapes
 	void PBRT4Parser::shape(TokenIter& it, PBRT4ParserOutput& output)
 	{
 		if (parsePhase == PBRT4ParsePhase::RenderingOptions)
@@ -734,9 +747,16 @@ namespace pbrt
 		if (lightType == "diffuse")
 		{
 			auto pL = findParameter(params, "L");
+			auto pFilename = findParameter(params, "filename");
+			auto pTwosided = findParameter(params, "twosided");
 			COMPILER_CHECK_PARAMETER(pL, PBRT4ParameterType::Float3);
+			COMPILER_OPTIONAL_PARAMETER(pFilename, PBRT4ParameterType::String);
+			COMPILER_OPTIONAL_PARAMETER(pTwosided, PBRT4ParameterType::Bool);
 
-			graphicsState.emission = pL->asFloat3;
+			graphicsState.areaLightEmission = pL->asFloat3;
+
+			logUnsupportedParameter("AreaLightSource diffuse", pFilename);
+			logUnsupportedParameter("AreaLightSource diffuse", pTwosided);
 		}
 		else
 		{
@@ -989,6 +1009,41 @@ namespace pbrt
 
 	void PBRT4Parser::compileShape(ShapeDesc& inDesc, PBRT4ParserOutput& output)
 	{
+		auto applyTransform = [](std::vector<vec3>& positionBuffer, std::vector<vec3>& normalBuffer, const Matrix& transform)
+		{
+			for (size_t i = 0; i < positionBuffer.size(); ++i)
+			{
+				positionBuffer[i] = transform.transformPosition(positionBuffer[i]);
+			}
+			for (size_t i = 0; i < normalBuffer.size(); ++i)
+			{
+				normalBuffer[i] = transform.transformDirection(normalBuffer[i]);
+			}
+		};
+
+		// From https://pbrt.org/fileformat-v4#area-lights
+		// Note that area lights can currently only be used with triangle, bilinear patch,
+		// sphere, cylinder, and disk shapes; a runtime error is issued if an area light is
+		// bound to any other type of shape.
+		if (graphicsState.areaLightEmission.x >= 0.0f)
+		{
+			static const char* allowedNames[] = {
+				"trianglemesh", "bilinearmesh", "sphere", "cylinder", "disk"
+			};
+			bool found = false;
+			for (size_t i = 0; i < _countof(allowedNames); ++i)
+			{
+				if (inDesc.name == allowedNames[i])
+				{
+					found = true; break;
+				}
+			}
+			if (!found)
+			{
+				CYLOG(LogPBRTCompiler, Error, L"AreaLightSource is not supported for Shape %S", inDesc.name.c_str());
+			}
+		}
+
 		if (inDesc.name == "plymesh")
 		{
 			const auto pFilename = findParameter(inDesc.parameters, "filename");
@@ -1024,16 +1079,16 @@ namespace pbrt
 			COMPILER_CHECK_PARAMETER(pPositions, PBRT4ParameterType::Float3Array);
 			COMPILER_CHECK_PARAMETER(pIndices, PBRT4ParameterType::IntArray);
 
-			SharedPtr<MaterialAsset> material = makeShared<MaterialAsset>();
-			material->setEmission(graphicsState.emission);
-
 			PBRT4ParserOutput::TriangleMeshDesc outDesc{
-				.positionBuffer = toFloat3Array(std::move(pPositions->asFloatArray)),
-				.normalBuffer   = toFloat3Array(std::move(pNormals->asFloatArray)),
-				.texcoordBuffer = toFloat2Array(std::move(pTexcoords->asFloatArray)),
-				.indexBuffer    = toUIntArray(std::move(pIndices->asIntArray)),
-				.material       = material,
+				.positionBuffer    = toFloat3Array(std::move(pPositions->asFloatArray)),
+				.normalBuffer      = toFloat3Array(std::move(pNormals->asFloatArray)),
+				.texcoordBuffer    = toFloat2Array(std::move(pTexcoords->asFloatArray)),
+				.indexBuffer       = toUIntArray(std::move(pIndices->asIntArray)),
+				.materialName      = inDesc.materialName,
+				.areaLightEmission = graphicsState.areaLightEmission,
 			};
+			applyTransform(outDesc.positionBuffer, outDesc.normalBuffer, inDesc.transform);
+
 			if (anyActiveObject())
 			{
 				objectState.triangleShapeDescs.emplace_back(outDesc);
@@ -1042,6 +1097,49 @@ namespace pbrt
 			{
 				output.triangleShapeDescs.emplace_back(outDesc);
 			}
+		}
+		else if (inDesc.name == "sphere")
+		{
+			auto pRadius = findParameter(inDesc.parameters, "radius");
+			auto pZMin   = findParameter(inDesc.parameters, "zmin");
+			auto pZMax   = findParameter(inDesc.parameters, "zmax");
+			auto pPhiMax = findParameter(inDesc.parameters, "phimax");
+			COMPILER_OPTIONAL_PARAMETER(pRadius, PBRT4ParameterType::Float); // Default value: 1
+			COMPILER_OPTIONAL_PARAMETER(pZMin, PBRT4ParameterType::Float);   // Default value: -radius
+			COMPILER_OPTIONAL_PARAMETER(pZMax, PBRT4ParameterType::Float);   // Default value: +radius
+			COMPILER_OPTIONAL_PARAMETER(pPhiMax, PBRT4ParameterType::Float); // Default value: 360
+
+			const float radius = (pRadius == nullptr) ? 1.0f : pRadius->asFloat;
+			const float zMin   = (pZMin == nullptr) ? -radius : pZMin->asFloat;
+			const float zMax   = (pZMax == nullptr) ? +radius : pZMax->asFloat;
+			const float phiMax = (pPhiMax == nullptr) ? 360.0f : pPhiMax->asFloat;
+
+			Geometry geom{};
+			ProceduralGeometry::icosphere(geom, 3, radius);
+
+			PBRT4ParserOutput::TriangleMeshDesc outDesc{
+				.positionBuffer    = std::move(geom.positions),
+				.normalBuffer      = std::move(geom.normals),
+				.texcoordBuffer    = std::move(geom.texcoords),
+				.indexBuffer       = std::move(geom.indices),
+				.materialName      = inDesc.materialName,
+				.areaLightEmission = graphicsState.areaLightEmission,
+			};
+			applyTransform(outDesc.positionBuffer, outDesc.normalBuffer, inDesc.transform);
+
+			if (anyActiveObject())
+			{
+				objectState.triangleShapeDescs.emplace_back(outDesc);
+			}
+			else
+			{
+				output.triangleShapeDescs.emplace_back(outDesc);
+			}
+		}
+		else
+		{
+			// "bilinearmesh", "curve", "cylinder", "disk", "loopsubdiv"
+			CYLOG(LogPBRTCompiler, Error, L"Can't compile Shape directive of type: %S", inDesc.name.c_str());
 		}
 	}
 

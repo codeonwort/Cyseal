@@ -15,6 +15,24 @@ public:
 	inline bool isDirty() const { return bDirty; }
 	inline void clearDirtyFlag() { bDirty = false; }
 
+	SharedPtr<MaterialAsset> clone()
+	{
+		SharedPtr<MaterialAsset> inst = makeShared<MaterialAsset>();
+		inst->materialID         = this->materialID         ;
+		inst->albedoTexture      = this->albedoTexture      ;
+		inst->albedoMultiplier   = this->albedoMultiplier   ;
+		inst->roughness          = this->roughness          ;
+		inst->metalMask          = this->metalMask          ;
+		inst->emission           = this->emission           ;
+		inst->indexOfRefraction  = this->indexOfRefraction  ;
+		inst->transmittance      = this->transmittance      ;
+		inst->bDoubleSided       = this->bDoubleSided       ;
+		inst->pipelineKey        = this->pipelineKey        ;
+		inst->pipelineFreeNumber = this->pipelineFreeNumber ;
+		inst->bDirty             = this->bDirty             ;
+		return inst;
+	}
+
 // Material property getters & setters //
 public:
 	inline EMaterialId getMaterialID() const { return materialID; }

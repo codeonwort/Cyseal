@@ -172,7 +172,7 @@ namespace ProceduralGeometry
 	}
 
 	// http://blog.andreaskahler.com/2009/06/creating-icosphere-mesh-in-code.html
-	void icosphere(Geometry& outGeometry, uint32 iterations)
+	void icosphere(Geometry& outGeometry, uint32 iterations, float radius)
 	{
 		std::map<int64, int32> middlePointIndexCache;
 		int32 index = 0;
@@ -296,7 +296,7 @@ namespace ProceduralGeometry
 		outGeometry.resizeNumVertices(tempPositions.size());
 		for (size_t i = 0; i < tempPositions.size(); ++i)
 		{
-			outGeometry.positions[i] = tempPositions[i];
+			outGeometry.positions[i] = radius * tempPositions[i];
 			outGeometry.normals[i] = normalize(tempPositions[i]);
 			outGeometry.texcoords[i].x = 0.5f * outGeometry.normals[i].x + 0.5f;
 			outGeometry.texcoords[i].y = 0.5f * outGeometry.normals[i].y + 0.5f;
