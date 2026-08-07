@@ -98,7 +98,7 @@ PBRT4Scene::ToCyseal PBRT4Scene::toCyseal(PBRT4Scene* pbrtScene)
 	return ret;
 }
 
-StaticMesh* PBRT4Scene::toStaticMesh(std::vector<pbrt::PBRT4ParserOutput::TriangleMeshDesc>& triangleMeshes, std::vector<PLYMesh*>& plyMeshes, const SharedPtr<MaterialAsset>& fallbackMaterial)
+StaticMesh* PBRT4Scene::toStaticMesh(std::vector<PBRT4TriangleMesh>& triangleMeshes, std::vector<PLYMesh*>& plyMeshes, const SharedPtr<MaterialAsset>& fallbackMaterial)
 {
 	const size_t numTriangleMeshes = triangleMeshes.size();
 	const size_t numPbrtMeshes = plyMeshes.size();
@@ -192,7 +192,7 @@ PBRT4Scene* PBRT4Loader::loadFromFile(const std::wstring& filepath)
 
 	loadTextureFiles(baseDir, parserOutput);
 	loadMaterials(parserOutput);
-	pbrtScene->triangleMeshes = std::move(parserOutput.triangleShapeDescs);
+	loadTriangleMeshes(parserOutput.triangleShapeDescs, pbrtScene->triangleMeshes);
 	loadPLYMeshes(baseDir, parserOutput.plyShapeDescs, pbrtScene->plyMeshes);
 	loadObjects(baseDir, parserOutput, pbrtScene->objectInstances);
 	
@@ -360,6 +360,32 @@ void PBRT4Loader::loadMaterials(const pbrt::PBRT4ParserOutput& parserOutput)
 	}
 }
 
+void PBRT4Loader::loadTriangleMeshes(const std::vector<pbrt::PBRT4ParserOutput::TriangleMeshDesc>& inDescs, std::vector<PBRT4TriangleMesh>& outMeshes)
+{
+	outMeshes.clear();
+	outMeshes.reserve(inDescs.size());
+	for (size_t i = 0; i < inDescs.size(); ++i)
+	{
+		// #wip: Now bedroom materials with area light sources have correct diffuse reflectance
+		// and it became significantly darker.
+		// Material "diffuse"
+        //     "rgb reflectance" [ 0 0 0 ]
+		SharedPtr<MaterialAsset> material = findMaterialByRef(inDescs[i].materialName);
+		if (inDescs[i].areaLightEmission.x >= 0.0f && material->getEmission() != inDescs[i].areaLightEmission)
+		{
+			material = material->clone();
+			material->setEmission(inDescs[i].areaLightEmission);
+		}
+		outMeshes.emplace_back(PBRT4TriangleMesh{
+			.positionBuffer = inDescs[i].positionBuffer,
+			.normalBuffer   = inDescs[i].normalBuffer,
+			.texcoordBuffer = inDescs[i].texcoordBuffer,
+			.indexBuffer    = inDescs[i].indexBuffer,
+			.material       = material,
+		});
+	}
+}
+
 void PBRT4Loader::loadPLYMeshes(const std::wstring& baseDir, const std::vector<pbrt::PBRT4ParserOutput::PLYShapeDesc>& descs, std::vector<PLYMesh*>& outMeshes)
 {
 	PLYLoader plyLoader;
@@ -398,7 +424,7 @@ void PBRT4Loader::loadObjects(const std::wstring& baseDir, pbrt::PBRT4ParserOutp
 	{
 		PBRT4ObjectInstances obj;
 		obj.objectName = desc.name;
-		obj.triangleMeshes = std::move(desc.triangleShapeDescs);
+		loadTriangleMeshes(desc.triangleShapeDescs, obj.triangleMeshes);
 		loadPLYMeshes(baseDir, desc.plyShapeDescs, obj.plyMeshes);
 
 		objectInstancesMap.insert({ desc.name, std::move(obj) });

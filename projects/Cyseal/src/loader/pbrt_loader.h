@@ -14,11 +14,20 @@
 class PLYMesh;
 class StaticMesh;
 
+struct PBRT4TriangleMesh
+{
+	std::vector<vec3>        positionBuffer;
+	std::vector<vec3>        normalBuffer;
+	std::vector<vec2>        texcoordBuffer;
+	std::vector<uint32>      indexBuffer;
+	SharedPtr<MaterialAsset> material;
+};
+
 struct PBRT4ObjectInstances
 {
 	// Object decl
 	std::string objectName;
-	std::vector<pbrt::PBRT4ParserOutput::TriangleMeshDesc> triangleMeshes;
+	std::vector<PBRT4TriangleMesh> triangleMeshes;
 	std::vector<PLYMesh*> plyMeshes;
 	// Instances
 	std::vector<Matrix> instanceTransforms;
@@ -31,7 +40,7 @@ struct PBRT4Scene
 	vec3 lookAtPosition;
 	vec3 upVector;
 
-	std::vector<pbrt::PBRT4ParserOutput::TriangleMeshDesc> triangleMeshes;
+	std::vector<PBRT4TriangleMesh> triangleMeshes;
 	std::vector<PLYMesh*> plyMeshes;
 	std::vector<PBRT4ObjectInstances> objectInstances;
 
@@ -47,7 +56,7 @@ public:
 		std::vector<StaticMesh*> instancedObjects;
 	};
 	static ToCyseal toCyseal(PBRT4Scene* inoutPbrtScene);
-	static StaticMesh* toStaticMesh(std::vector<pbrt::PBRT4ParserOutput::TriangleMeshDesc>& inoutTriangleMeshes, std::vector<PLYMesh*>& inoutPlyMeshes, const SharedPtr<MaterialAsset>& fallbackMaterial);
+	static StaticMesh* toStaticMesh(std::vector<PBRT4TriangleMesh>& inoutTriangleMeshes, std::vector<PLYMesh*>& inoutPlyMeshes, const SharedPtr<MaterialAsset>& fallbackMaterial);
 };
 
 class PBRT4Loader
@@ -61,6 +70,7 @@ public:
 private:
 	void loadTextureFiles(const std::wstring& baseDir, const pbrt::PBRT4ParserOutput& parserOutput);
 	void loadMaterials(const pbrt::PBRT4ParserOutput& parserOutput);
+	void loadTriangleMeshes(const std::vector<pbrt::PBRT4ParserOutput::TriangleMeshDesc>& inDescs, std::vector<PBRT4TriangleMesh>& outMeshes);
 	void loadPLYMeshes(const std::wstring& baseDir, const std::vector<pbrt::PBRT4ParserOutput::PLYShapeDesc>& descs, std::vector<PLYMesh*>& outMeshes);
 	void loadObjects(const std::wstring& baseDir, pbrt::PBRT4ParserOutput& parserOutput, std::vector<PBRT4ObjectInstances>& outInstances);
 

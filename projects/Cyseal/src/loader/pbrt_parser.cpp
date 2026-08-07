@@ -57,6 +57,14 @@
 
 DEFINE_LOG_CATEGORY_STATIC(LogPBRTCompiler);
 
+static void logUnsupportedParameter(const char* directive, const pbrt::PBRT4Parameter* param)
+{
+	if (param != nullptr)
+	{
+		CYLOG(LogPBRTCompiler, Error, L"%S does not support %S yet", directive, param->name.c_str());
+	}
+}
+
 namespace pbrt
 {
 	std::vector<vec3> toFloat3Array(const std::vector<float>&& inArray)
@@ -739,9 +747,16 @@ namespace pbrt
 		if (lightType == "diffuse")
 		{
 			auto pL = findParameter(params, "L");
+			auto pFilename = findParameter(params, "filename");
+			auto pTwosided = findParameter(params, "twosided");
 			COMPILER_CHECK_PARAMETER(pL, PBRT4ParameterType::Float3);
+			COMPILER_OPTIONAL_PARAMETER(pFilename, PBRT4ParameterType::String);
+			COMPILER_OPTIONAL_PARAMETER(pTwosided, PBRT4ParameterType::Bool);
 
-			graphicsState.emission = pL->asFloat3;
+			graphicsState.areaLightEmission = pL->asFloat3;
+
+			logUnsupportedParameter("AreaLightSource diffuse", pFilename);
+			logUnsupportedParameter("AreaLightSource diffuse", pTwosided);
 		}
 		else
 		{
@@ -1018,6 +1033,7 @@ namespace pbrt
 			PBRT4ParserOutput::PLYShapeDesc outDesc{
 				.filename           = wPlyFilename,
 				.materialName       = inDesc.materialName,
+				.areaLightEmission  = graphicsState.areaLightEmission,
 				.transform          = inDesc.transform,
 				.bIdentityTransform = inDesc.bIdentityTransform,
 			};
@@ -1041,15 +1057,13 @@ namespace pbrt
 			COMPILER_CHECK_PARAMETER(pPositions, PBRT4ParameterType::Float3Array);
 			COMPILER_CHECK_PARAMETER(pIndices, PBRT4ParameterType::IntArray);
 
-			SharedPtr<MaterialAsset> material = makeShared<MaterialAsset>();
-			material->setEmission(graphicsState.emission);
-
 			PBRT4ParserOutput::TriangleMeshDesc outDesc{
-				.positionBuffer = toFloat3Array(std::move(pPositions->asFloatArray)),
-				.normalBuffer   = toFloat3Array(std::move(pNormals->asFloatArray)),
-				.texcoordBuffer = toFloat2Array(std::move(pTexcoords->asFloatArray)),
-				.indexBuffer    = toUIntArray(std::move(pIndices->asIntArray)),
-				.material       = material,
+				.positionBuffer    = toFloat3Array(std::move(pPositions->asFloatArray)),
+				.normalBuffer      = toFloat3Array(std::move(pNormals->asFloatArray)),
+				.texcoordBuffer    = toFloat2Array(std::move(pTexcoords->asFloatArray)),
+				.indexBuffer       = toUIntArray(std::move(pIndices->asIntArray)),
+				.materialName      = inDesc.materialName,
+				.areaLightEmission = graphicsState.areaLightEmission,
 			};
 			applyTransform(outDesc.positionBuffer, outDesc.normalBuffer, inDesc.transform);
 
@@ -1081,15 +1095,13 @@ namespace pbrt
 			Geometry geom{};
 			ProceduralGeometry::icosphere(geom, 3, radius);
 
-			SharedPtr<MaterialAsset> material = makeShared<MaterialAsset>();
-			material->setEmission(graphicsState.emission);
-
 			PBRT4ParserOutput::TriangleMeshDesc outDesc{
-				.positionBuffer = std::move(geom.positions),
-				.normalBuffer   = std::move(geom.normals),
-				.texcoordBuffer = std::move(geom.texcoords),
-				.indexBuffer    = std::move(geom.indices),
-				.material       = material,
+				.positionBuffer    = std::move(geom.positions),
+				.normalBuffer      = std::move(geom.normals),
+				.texcoordBuffer    = std::move(geom.texcoords),
+				.indexBuffer       = std::move(geom.indices),
+				.materialName      = inDesc.materialName,
+				.areaLightEmission = graphicsState.areaLightEmission,
 			};
 			applyTransform(outDesc.positionBuffer, outDesc.normalBuffer, inDesc.transform);
 

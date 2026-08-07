@@ -93,12 +93,14 @@ namespace pbrt
 			std::vector<vec3>        normalBuffer;
 			std::vector<vec2>        texcoordBuffer;
 			std::vector<uint32>      indexBuffer;
-			SharedPtr<MaterialAsset> material;
+			PBRT4MaterialRef         materialName;
+			vec3                     areaLightEmission; // AreaLightSource attached to this mesh.
 		};
 		struct PLYShapeDesc
 		{
 			std::wstring     filename;
 			PBRT4MaterialRef materialName;
+			vec3             areaLightEmission; // AreaLightSource attached to this mesh.
 			Matrix           transform;
 			bool             bIdentityTransform;
 		};
@@ -210,7 +212,7 @@ namespace pbrt
 			bool                  bMaterialIsUnnamed;
 			uint32                unnamedMaterialId;
 			std::string           namedMaterial;
-			vec3                  emission;
+			vec3                  areaLightEmission;
 
 			void initStates()
 			{
@@ -219,7 +221,7 @@ namespace pbrt
 				bMaterialIsUnnamed = true;
 				unnamedMaterialId = PBRT4MaterialRef::INVALID_UNNAMED_MATERIAL_ID;
 				namedMaterial = "";
-				emission = vec3(0.0f);
+				areaLightEmission = vec3(-1.0f); // negative means no area light
 			}
 
 			uint32 setUnnamedMaterial(uint32 nextId)
