@@ -60,22 +60,11 @@ void DecodeVisBufferPass::decodeVisBuffer(
 			EBarrierSync::DEPTH_STENCIL, EBarrierAccess::DEPTH_STENCIL_READ, EBarrierLayout::DepthStencilRead,
 			passInput.sceneDepthTexture, BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None
 		},
-		{
-			EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, EBarrierLayout::ShaderResource,
-			passInput.visBufferTexture, BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None
-		},
-		{
-			EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, EBarrierLayout::UnorderedAccess,
-			passInput.barycentricTexture, BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None
-		},
-		{
-			EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, EBarrierLayout::UnorderedAccess,
-			passInput.visGBuffer0, BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None
-		},
-		{
-			EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, EBarrierLayout::UnorderedAccess,
-			passInput.visGBuffer1, BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None
-		},
+		TextureBarrierAuto::toShaderResource(passInput.visBufferTexture, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(passInput.barycentricTexture, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(passInput.visGBuffers[0], EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(passInput.visGBuffers[1], EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(passInput.visGBuffers[2], EBarrierSync::COMPUTE_SHADING),
 	};
 	commandList->barrierAuto(0, nullptr, _countof(textureBarriers), textureBarriers, 0, nullptr);
 
@@ -93,8 +82,9 @@ void DecodeVisBufferPass::decodeVisBuffer(
 	SPT.texture("visBufferTexture", passInput.visBufferSRV);
 	SPT.texture("albedoTextures", materialDesc.srvHeap, 0, materialDesc.srvCount);
 	SPT.rwTexture("rwBarycentricTexture", passInput.barycentricUAV);
-	SPT.rwTexture("rwVisGBuffer0Texture", passInput.visGBuffer0UAV);
-	SPT.rwTexture("rwVisGBuffer1Texture", passInput.visGBuffer1UAV);
+	SPT.rwTexture("rwVisGBuffer0Texture", passInput.visGBufferUAVs[0]);
+	SPT.rwTexture("rwVisGBuffer1Texture", passInput.visGBufferUAVs[1]);
+	SPT.rwTexture("rwVisGBuffer2Texture", passInput.visGBufferUAVs[2]);
 
 	uint32 requiredVolatiles = SPT.totalDescriptors();
 	DescriptorHeap* volatileHeap = decodePassDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles);

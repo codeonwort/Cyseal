@@ -77,8 +77,9 @@ void DenoiserPluginPass::blitTextures(RenderCommandList* commandList, const Fram
 	ShaderParameterTable SPT{};
 	SPT.pushConstant("pushConstants", packedWidthHeight);
 	SPT.texture("inSceneColor", passInput.sceneColorSRV);
-	SPT.texture("inGBuffer0", passInput.gbuffer0SRV);
-	SPT.texture("inGBuffer1", passInput.gbuffer1SRV);
+	SPT.texture("inGBuffer0", passInput.gbufferSRVs[0]);
+	SPT.texture("inGBuffer1", passInput.gbufferSRVs[1]);
+	SPT.texture("inGBuffer2", passInput.gbufferSRVs[2]);
 	SPT.rwTexture("outColor", colorUAV.get());
 	SPT.rwTexture("outAlbedo", albedoUAV.get());
 	SPT.rwTexture("outNormal", normalUAV.get());

@@ -127,10 +127,11 @@ struct PixelOutput
 	// But also emits gbuffers :p Maybe switch to deferred shading later...
 	GBUFFER0_DATATYPE gbuffer0    : SV_TARGET1;
 	GBUFFER1_DATATYPE gbuffer1    : SV_TARGET2;
+	GBUFFER1_DATATYPE gbuffer2    : SV_TARGET3;
 	
 	// Velocity values are in [0, 1) as if render resolution is unscaled.
 	// For temporal reprojection, get unscaled screen uv -> apply velocity -> apply prev render scale.
-	float2            velocityMap : SV_TARGET3;
+	float2            velocityMap : SV_TARGET4;
 };
 
 PixelOutput mainPS(Interpolants interpolants)
@@ -166,17 +167,24 @@ PixelOutput mainPS(Interpolants interpolants)
 	    float NdotL = max(0.0, dot(N, Wi));
 	    diffuse += albedo * Li * NdotL;
 	}
+	
+	// Accumulate all lighting output
 
-	float3 luminance = diffuse + specular;
+	float3 luminance = 0;
 
 	float shadow = shadowMask.Load(int3(interpolants.svPosition.xy, 0)).r;
-	luminance *= shadow;
+	luminance += shadow * (diffuse + specular);
+	
+	luminance += material.emission;
+	
+	// Write the result
 
 	GBufferData gbufferData;
 	gbufferData.albedo            = albedo;
 	gbufferData.roughness         = material.roughness;
 	gbufferData.normalWS          = N;
 	gbufferData.metalMask         = material.metalMask;
+	gbufferData.emission          = material.emission;
 	gbufferData.materialID        = material.materialID;
 	gbufferData.indexOfRefraction = material.indexOfRefraction;
 	
@@ -189,7 +197,7 @@ PixelOutput mainPS(Interpolants interpolants)
 	
 	PixelOutput output;
 	output.sceneColor = float4(luminance, 1.0);
-	encodeGBuffers(gbufferData, output.gbuffer0, output.gbuffer1);
+	encodeGBuffers(gbufferData, output.gbuffer0, output.gbuffer1, output.gbuffer2);
 	output.velocityMap = uv0 - uv1;
 	return output;
 }

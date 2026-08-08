@@ -25,6 +25,7 @@ Texture2D<uint>                visBufferTexture;
 RWTexture2D<float4>            rwBarycentricTexture;
 RWTexture2D<GBUFFER0_DATATYPE> rwVisGBuffer0Texture;
 RWTexture2D<GBUFFER1_DATATYPE> rwVisGBuffer1Texture;
+RWTexture2D<GBUFFER2_DATATYPE> rwVisGBuffer2Texture;
 
 Texture2D albedoTextures[TEMP_MAX_SRVS] : register(t0, space1); // bindless in another space
 SamplerState albedoSampler;
@@ -189,12 +190,14 @@ void mainCS(uint3 tid: SV_DispatchThreadID)
 		gbufferData.roughness         = 0;
 		gbufferData.normalWS          = 0;
 		gbufferData.metalMask         = 0;
+		gbufferData.emission          = 0;
 		gbufferData.materialID        = MATERIAL_ID_NONE;
 		gbufferData.indexOfRefraction = 1.0f;
 		
 		GBUFFER0_DATATYPE gbuffer0;
 		GBUFFER1_DATATYPE gbuffer1;
-		encodeGBuffers(gbufferData, gbuffer0, gbuffer1);
+		GBUFFER2_DATATYPE gbuffer2;
+		encodeGBuffers(gbufferData, gbuffer0, gbuffer1, gbuffer2);
 		
 		rwBarycentricTexture[tid.xy] = float4(0, 0, 0, 0);
 		rwVisGBuffer0Texture[tid.xy] = gbuffer0;
@@ -238,12 +241,14 @@ void mainCS(uint3 tid: SV_DispatchThreadID)
 	gbufferData.roughness         = material.roughness;
 	gbufferData.normalWS          = hitResult.normalWS;
 	gbufferData.metalMask         = material.metalMask;
+	gbufferData.emission          = material.emission;
 	gbufferData.materialID        = material.materialID;
 	gbufferData.indexOfRefraction = material.indexOfRefraction;
 	
 	GBUFFER0_DATATYPE gbuffer0;
 	GBUFFER1_DATATYPE gbuffer1;
-	encodeGBuffers(gbufferData, gbuffer0, gbuffer1);
+	GBUFFER2_DATATYPE gbuffer2;
+	encodeGBuffers(gbufferData, gbuffer0, gbuffer1, gbuffer2);
 	
 	// #todo-visibility: Currently always true as intersectRayTriangle() auto-correct UV ranges.
 	if (hitResult.bHit)
@@ -251,6 +256,7 @@ void mainCS(uint3 tid: SV_DispatchThreadID)
 		rwBarycentricTexture[tid.xy] = float4(hitResult.barycentricUV, 0, 0);
 		rwVisGBuffer0Texture[tid.xy] = gbuffer0;
 		rwVisGBuffer1Texture[tid.xy] = gbuffer1;
+		rwVisGBuffer2Texture[tid.xy] = gbuffer2;
 	}
 	else
 	{
@@ -258,5 +264,6 @@ void mainCS(uint3 tid: SV_DispatchThreadID)
 		rwBarycentricTexture[tid.xy] = float4(-1, -1, 0, 0);
 		rwVisGBuffer0Texture[tid.xy] = 0;
 		rwVisGBuffer1Texture[tid.xy] = 0;
+		rwVisGBuffer2Texture[tid.xy] = 0;
 	}
 }

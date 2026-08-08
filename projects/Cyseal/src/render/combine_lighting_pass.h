@@ -1,6 +1,7 @@
 #pragma once
 
 #include "scene_render_pass.h"
+#include "renderer_constants.h"
 #include "core/smart_pointer.h"
 #include "rhi/rhi_forward.h"
 #include "rhi/pipeline_state.h"
@@ -13,10 +14,8 @@ struct CombineLightingPassInput
 	RenderTargetView*   sceneColorRTV;
 	Texture*            sceneDepthTexture;
 	ShaderResourceView* sceneDepthSRV;
-	Texture*            gbuffer0Texture;
-	ShaderResourceView* gbuffer0SRV;
-	Texture*            gbuffer1Texture;
-	ShaderResourceView* gbuffer1SRV;
+	Texture*            gbufferTextures[NUM_GBUFFERS];
+	ShaderResourceView* gbufferSRVs[NUM_GBUFFERS];
 	Texture*            indirectDiffuseTexture;
 	ShaderResourceView* indirectDiffuseSRV;
 	Texture*            indirectSpecularTexture;

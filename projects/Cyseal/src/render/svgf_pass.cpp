@@ -144,7 +144,7 @@ void SVGFPass::resetPerFrameResources(const FrameInfo& frameInfo)
 	requiredVolatiles += 1; // sceneUniform
 	requiredVolatiles += 1; // passUniform
 	requiredVolatiles += 1; // inTileCoordBuffer
-	requiredVolatiles += 2; // inGBuffer0Texture, inGBuffer1Texture
+	requiredVolatiles += NUM_GBUFFERS;
 	requiredVolatiles += 1; // inHistoryTexture
 	requiredVolatiles += 1; // inDepthTexture
 	requiredVolatiles += 1; // inColorTexture
@@ -155,7 +155,8 @@ void SVGFPass::resetPerFrameResources(const FrameInfo& frameInfo)
 	requiredVolatiles += 1; // pushConstants
 	requiredVolatiles += 1; // sceneUniform
 	requiredVolatiles += 1; // blurUniform
-	requiredVolatiles += 3; // inDepthTexture, inGBuffer0Texture, inGBuffer1Texture
+	requiredVolatiles += 1; // inDepthTexture
+	requiredVolatiles += NUM_GBUFFERS;
 	requiredVolatiles += 2; // inColorTexture, outColorTexture
 	requiredVolatiles += 2; // inVarianceTexture, outVarianceTexture
 	varianceGuidedFilterPassDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles * maxBlursPerFrame);
@@ -391,7 +392,7 @@ void SVGFPass::simpleBlurPhase(RenderCommandList* commandList, const FrameInfo& 
 		{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, lowHistoryTileBuffer.get() },
 	};
 	TextureBarrierAuto textureBarriers[] = {
-		// Skip gbuffer0, gbuffer1, and sceneDepth. They are assumed to be already in ShaderResource state.
+		// Skip gbuffers and sceneDepth. They are assumed to be already in ShaderResource state.
 		TextureBarrierAuto::toShaderResource(passInput.inMomentTexture, EBarrierSync::COMPUTE_SHADING),
 		TextureBarrierAuto::toUnorderedAccess(blurInputTexture, EBarrierSync::COMPUTE_SHADING),
 		TextureBarrierAuto::toUnorderedAccess(blurOutputTexture, EBarrierSync::COMPUTE_SHADING),
@@ -403,8 +404,9 @@ void SVGFPass::simpleBlurPhase(RenderCommandList* commandList, const FrameInfo& 
 	SPT.constantBuffer("sceneUniform", passInput.sceneUniformCBV);
 	SPT.constantBuffer("passUniform", uniformCBV);
 	SPT.structuredBuffer("inTileCoordBuffer", lowHistoryTileSRV.get());
-	SPT.texture("inGBuffer0Texture", passInput.inGBuffer0SRV);
-	SPT.texture("inGBuffer1Texture", passInput.inGBuffer1SRV);
+	SPT.texture("inGBuffer0Texture", passInput.inGBufferSRVs[0]);
+	SPT.texture("inGBuffer1Texture", passInput.inGBufferSRVs[1]);
+	SPT.texture("inGBuffer2Texture", passInput.inGBufferSRVs[2]);
 	SPT.texture("inDepthTexture", passInput.inSceneDepthSRV);
 	SPT.texture("inHistoryTexture", passInput.inMomentSRV);
 	SPT.rwTexture("inColorTexture", blurInputUAV);
@@ -486,8 +488,9 @@ void SVGFPass::varianceGuidedFilterPhase(RenderCommandList* commandList, const F
 		SPT.pushConstants("pushConstants", { (uint32)(phase + 1), (uint32)phase });
 		SPT.constantBuffer("sceneUniform", passInput.sceneUniformCBV);
 		SPT.constantBuffer("blurUniform", uniformCBV);
-		SPT.texture("inGBuffer0Texture", passInput.inGBuffer0SRV);
-		SPT.texture("inGBuffer1Texture", passInput.inGBuffer1SRV);
+		SPT.texture("inGBuffer0Texture", passInput.inGBufferSRVs[0]);
+		SPT.texture("inGBuffer1Texture", passInput.inGBufferSRVs[1]);
+		SPT.texture("inGBuffer2Texture", passInput.inGBufferSRVs[2]);
 		SPT.texture("inDepthTexture", passInput.inSceneDepthSRV);
 		SPT.rwTexture("inColorTexture", blurInputUAV);
 		SPT.rwTexture("inVarianceTexture", inVarianceUAV);

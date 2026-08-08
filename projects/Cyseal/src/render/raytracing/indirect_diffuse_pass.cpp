@@ -436,8 +436,9 @@ void IndirectDiffusePass::raytracingPhase(RenderCommandList* commandList, const 
 		SPT.structuredBuffer("materials", gpuSceneDesc.constantsBufferSRV);
 		SPT.texture("skybox", passInput.skyboxSRV);
 		SPT.texture("stbnTexture", stbnSRV.get());
-		SPT.texture("gbuffer0", passInput.gbuffer0SRV);
-		SPT.texture("gbuffer1", passInput.gbuffer1SRV);
+		SPT.texture("gbuffer0", passInput.gbufferSRVs[0]);
+		SPT.texture("gbuffer1", passInput.gbufferSRVs[1]);
+		SPT.texture("gbuffer2", passInput.gbufferSRVs[2]);
 		SPT.texture("sceneDepthTexture", passInput.sceneDepthSRV);
 		SPT.rwTexture("raytracingTexture", raytracingUAV.get());
 		// Bindless
@@ -559,8 +560,7 @@ void IndirectDiffusePass::denoisePhase(RenderCommandList* commandList, const Fra
 		.inMomentTexture = currMomentTexture,
 		.inMomentSRV     = currMomentSRV,
 		.inSceneDepthSRV = passInput.sceneDepthSRV,
-		.inGBuffer0SRV   = passInput.gbuffer0SRV,
-		.inGBuffer1SRV   = passInput.gbuffer1SRV,
+		.inGBufferSRVs   = { passInput.gbufferSRVs[0], passInput.gbufferSRVs[1], passInput.gbufferSRVs[2] },
 		.outColorTexture = passInput.indirectDiffuseTexture,
 		.outColorUAV     = passInput.indirectDiffuseUAV,
 		.feedbackPhase   = 1, // Copy the result of first iteration back to color history.

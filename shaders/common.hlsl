@@ -233,6 +233,7 @@ VisibilityBufferData decodeVisibilityBuffer(uint packed)
 
 #define GBUFFER0_DATATYPE uint4
 #define GBUFFER1_DATATYPE float4
+#define GBUFFER2_DATATYPE float4
 
 struct GBufferData
 {
@@ -240,12 +241,12 @@ struct GBufferData
     float  roughness;
     float3 normalWS;
     float  metalMask;
-
+	float3 emission;
     uint   materialID;
     float  indexOfRefraction;
 };
 
-GBufferData decodeGBuffers(GBUFFER0_DATATYPE gbuffer0, GBUFFER1_DATATYPE gbuffer1)
+GBufferData decodeGBuffers(GBUFFER0_DATATYPE gbuffer0, GBUFFER1_DATATYPE gbuffer1, GBUFFER2_DATATYPE gbuffer2)
 {
     uint3 packedAlbedo = uint3(gbuffer0.x >> 16, gbuffer0.x & 0xFFFF, gbuffer0.y >> 16);
     uint packedIoR = gbuffer0.y & 0xFFFF;
@@ -260,9 +261,10 @@ GBufferData decodeGBuffers(GBUFFER0_DATATYPE gbuffer0, GBUFFER1_DATATYPE gbuffer
     data.materialID        = gbuffer0.w;
     data.normalWS          = gbuffer1.xyz;
     data.metalMask         = gbuffer1.w;
+	data.emission          = gbuffer2.xyz;
     return data;
 }
-void encodeGBuffers(in GBufferData data, out GBUFFER0_DATATYPE gbuffer0, out GBUFFER1_DATATYPE gbuffer1)
+void encodeGBuffers(in GBufferData data, out GBUFFER0_DATATYPE gbuffer0, out GBUFFER1_DATATYPE gbuffer1, out GBUFFER2_DATATYPE gbuffer2)
 {
     uint3 packedAlbedo = f32tof16(data.albedo); // Each contained in low 16 bits.
     uint packedIoR = f32tof16(data.indexOfRefraction);
@@ -273,6 +275,8 @@ void encodeGBuffers(in GBufferData data, out GBUFFER0_DATATYPE gbuffer0, out GBU
     gbuffer0.w   = data.materialID;
     gbuffer1.xyz = data.normalWS;
     gbuffer1.w   = data.metalMask;
+	gbuffer2.xyz = data.emission;
+	gbuffer2.w   = 0; // reserved
 }
 
 #endif // _COMMON_H

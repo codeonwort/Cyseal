@@ -103,8 +103,9 @@ void BufferVisualization::renderVisualization(RenderCommandList* commandList, co
 	ShaderParameterTable SPT{};
 	SPT.constantBuffer("sceneUniform", passInput.sceneUniformCBV);
 	SPT.constantBuffer("passUniform", passUniformCBV);
-	SPT.texture("gbuffer0", passInput.gbuffer0SRV);
-	SPT.texture("gbuffer1", passInput.gbuffer1SRV);
+	SPT.texture("gbuffer0", passInput.gbufferSRVs[0]);
+	SPT.texture("gbuffer1", passInput.gbufferSRVs[1]);
+	SPT.texture("gbuffer2", passInput.gbufferSRVs[2]);
 	SPT.texture("sceneColor", passInput.sceneColorSRV); // #todo-renderer: This is not direct lighting anymore ever since CombineLightingPass was introduced.
 	SPT.texture("shadowMask", passInput.shadowMaskSRV);
 	SPT.texture("indirectDiffuse", passInput.indirectDiffuseSRV);
@@ -113,8 +114,9 @@ void BufferVisualization::renderVisualization(RenderCommandList* commandList, co
 	SPT.texture("velocityMap", passInput.velocityMapSRV);
 	SPT.texture("visibilityBuffer", passInput.visibilityBufferSRV);
 	SPT.texture("barycentricCoord", passInput.barycentricCoordSRV);
-	SPT.texture("visGBuffer0", passInput.visGbuffer0SRV);
-	SPT.texture("visGBuffer1", passInput.visGbuffer1SRV);
+	SPT.texture("visGBuffer0", passInput.visGbufferSRVs[0]);
+	SPT.texture("visGBuffer1", passInput.visGbufferSRVs[1]);
+	SPT.texture("visGBuffer2", passInput.visGbufferSRVs[2]);
 	SPT.texture("opticalFlowVectorX", passInput.opticalFlowVectorXSRV);
 	SPT.texture("opticalFlowVectorY", passInput.opticalFlowVectorYSRV);
 	SPT.texture("interpolatedFrame", passInput.interpolatedFrameSRV);

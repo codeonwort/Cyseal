@@ -5,6 +5,7 @@
 #include "core/smart_pointer.h"
 #include "rhi/rhi_forward.h"
 #include "render/scene_render_pass.h"
+#include "render/renderer_constants.h"
 #include "render/renderer_options.h"
 #include "render/util/volatile_descriptor.h"
 #include "render/util/texture_sequence.h"
@@ -36,8 +37,7 @@ struct IndirectDiffuseInput
 	ConstantBufferView*        sceneUniformBuffer;
 	AccelerationStructure*     raytracingScene;
 	ShaderResourceView*        skyboxSRV;
-	ShaderResourceView*        gbuffer0SRV;
-	ShaderResourceView*        gbuffer1SRV;
+	ShaderResourceView*        gbufferSRVs[NUM_GBUFFERS];
 	ShaderResourceView*        sceneDepthSRV;
 	ShaderResourceView*        prevSceneDepthSRV;
 	ShaderResourceView*        velocityMapSRV;

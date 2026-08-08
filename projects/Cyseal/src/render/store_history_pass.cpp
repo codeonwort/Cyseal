@@ -39,29 +39,19 @@ void StoreHistoryPass::extractCurrent(RenderCommandList* commandList, const Fram
 	auto currRoughnessUAV     = roughnessHistory.getUAV(currFrame);
 
 	TextureBarrierAuto textureBarriers[] = {
-		{
-			EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, EBarrierLayout::ShaderResource,
-			passInput.gbuffer0, BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None,
-		},
-		{
-			EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, EBarrierLayout::ShaderResource,
-			passInput.gbuffer1, BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None,
-		},
-		{
-			EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, EBarrierLayout::UnorderedAccess,
-			currNormalTexture, BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None,
-		},
-		{
-			EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, EBarrierLayout::UnorderedAccess,
-			currRoughnessTexture, BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None,
-		},
+		TextureBarrierAuto::toShaderResource(passInput.gbuffers[0], EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toShaderResource(passInput.gbuffers[1], EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toShaderResource(passInput.gbuffers[2], EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(currNormalTexture, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(currRoughnessTexture, EBarrierSync::COMPUTE_SHADING),
 	};
 	commandList->barrierAuto(0, nullptr, _countof(textureBarriers), textureBarriers, 0, nullptr);
 
 	ShaderParameterTable SPT{};
 	SPT.pushConstants("pushConstants", { passInput.textureWidth, passInput.textureHeight }, 0);
-	SPT.texture("gbuffer0", passInput.gbuffer0SRV);
-	SPT.texture("gbuffer1", passInput.gbuffer1SRV);
+	SPT.texture("gbuffer0", passInput.gbufferSRVs[0]);
+	SPT.texture("gbuffer1", passInput.gbufferSRVs[1]);
+	SPT.texture("gbuffer2", passInput.gbufferSRVs[2]);
 	SPT.rwTexture("rwNormal", currNormalUAV);
 	SPT.rwTexture("rwRoughness", currRoughnessUAV);
 

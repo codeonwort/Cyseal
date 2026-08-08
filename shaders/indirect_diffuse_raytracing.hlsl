@@ -61,7 +61,8 @@ TextureCube                             skybox            : register(t5, space0)
 Texture3D                               stbnTexture       : register(t6, space0);
 Texture2D<GBUFFER0_DATATYPE>            gbuffer0          : register(t7, space0);
 Texture2D<GBUFFER1_DATATYPE>            gbuffer1          : register(t8, space0);
-Texture2D                               sceneDepthTexture : register(t9, space0);
+Texture2D<GBUFFER2_DATATYPE>            gbuffer2          : register(t9, space0);
+Texture2D                               sceneDepthTexture : register(t10, space0);
 RWTexture2D<float4>                     raytracingTexture : register(u0, space0);
 
 // Material resource binding
@@ -266,10 +267,11 @@ float3 traceIncomingRadiance(uint2 texel, float3 rayOrigin, float3 rayDir)
 
 		float3 diffuseReflectance = currentRayPayload.albedo;
 		float pdf = 1;
-		float3 radiance = currentRayPayload.emission + traceLightSources(surfacePosition);
+		float3 inRadiance = traceLightSources(surfacePosition);
+		float3 surfaceEmission = currentRayPayload.emission / PI; // #todo: Divide by PI or not?
 		
 		modulation *= diffuseReflectance / pdf; // cosine-weighted sampling, so no cosine term
-		Li += modulation * radiance;
+		Li += modulation * inRadiance + surfaceEmission;
 
 		// Construct next ray.
 		currentRay.Origin = surfacePosition + SURFACE_NORMAL_OFFSET * frame.N;
@@ -298,7 +300,8 @@ void MainRaygen()
 	{
 		GBUFFER0_DATATYPE gbuffer0Data = gbuffer0.Load(int3(texel, 0));
 		GBUFFER1_DATATYPE gbuffer1Data = gbuffer1.Load(int3(texel, 0));
-		GBufferData gbufferData = decodeGBuffers(gbuffer0Data, gbuffer1Data);
+		GBUFFER2_DATATYPE gbuffer2Data = gbuffer2.Load(int3(texel, 0));
+		GBufferData gbufferData = decodeGBuffers(gbuffer0Data, gbuffer1Data, gbuffer2Data);
 
 		TangentFrame frame = computeTangentFrame(gbufferData.normalWS);
 		

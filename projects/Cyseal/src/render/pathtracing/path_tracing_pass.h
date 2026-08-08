@@ -6,6 +6,7 @@
 #include "rhi/rhi_forward.h"
 #include "rhi/gpu_resource_view.h"
 #include "rhi/texture.h"
+#include "render/renderer_constants.h"
 #include "render/scene_render_pass.h"
 #include "render/renderer_options.h"
 #include "render/util/volatile_descriptor.h"
@@ -37,8 +38,7 @@ struct PathTracingInput
 	ShaderResourceView*        sceneDepthSRV;
 	ShaderResourceView*        prevSceneDepthSRV;
 	ShaderResourceView*        velocityMapSRV;
-	ShaderResourceView*        gbuffer0SRV;
-	ShaderResourceView*        gbuffer1SRV;
+	ShaderResourceView*        gbufferSRVs[NUM_GBUFFERS];
 	ShaderResourceView*        skyboxSRV;
 };
 
