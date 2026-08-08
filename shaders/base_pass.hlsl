@@ -167,11 +167,17 @@ PixelOutput mainPS(Interpolants interpolants)
 	    float NdotL = max(0.0, dot(N, Wi));
 	    diffuse += albedo * Li * NdotL;
 	}
+	
+	// Accumulate all lighting output
 
-	float3 luminance = diffuse + specular;
+	float3 luminance = 0;
 
 	float shadow = shadowMask.Load(int3(interpolants.svPosition.xy, 0)).r;
-	luminance *= shadow;
+	luminance += shadow * (diffuse + specular);
+	
+	luminance += material.emission;
+	
+	// Write the result
 
 	GBufferData gbufferData;
 	gbufferData.albedo            = albedo;
