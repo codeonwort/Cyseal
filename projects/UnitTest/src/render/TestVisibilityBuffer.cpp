@@ -54,16 +54,6 @@ struct ActualImage_VisibilityBuffer
 	uint32 height;
 };
 
-static EVisibilityBufferDebugMode VISUALIZATION_ENUMS[] = {
-	EVisibilityBufferDebugMode::PrimitiveID,
-	EVisibilityBufferDebugMode::BarycentricUV,
-	EVisibilityBufferDebugMode::MaterialId,
-	EVisibilityBufferDebugMode::Albedo,
-	EVisibilityBufferDebugMode::Roughness,
-	EVisibilityBufferDebugMode::MetalMask,
-};
-static const uint32 NUM_VISUALIZATIONS = _countof(VISUALIZATION_ENUMS);
-
 class VisibilityBufferApplication : public ConsoleApplication
 {
 public:
@@ -99,14 +89,16 @@ protected:
 
 		createScene();
 
-		std::vector<std::string> modeNames(NUM_VISUALIZATIONS);
-		for (uint32 i = 0; i < NUM_VISUALIZATIONS; ++i)
+		const uint32 numDebugModes = (uint32)EVisibilityBufferDebugMode::Count;
+
+		std::vector<std::string> modeNames(numDebugModes);
+		for (uint32 i = 0; i < numDebugModes; ++i)
 		{
-			EVisibilityBufferDebugMode mode = VISUALIZATION_ENUMS[i];
+			EVisibilityBufferDebugMode mode = (EVisibilityBufferDebugMode)i;
 			modeNames[i] = getVisibilityBufferDebugModeNames()[(uint32)mode];
 		}
 
-		configIxVisMode = configPermutation.addIntConfig(NUM_VISUALIZATIONS, modeNames);
+		configIxVisMode = configPermutation.addIntConfig(numDebugModes, modeNames);
 		configHandle = configPermutation.init();
 
 		actualImage->init(configPermutation.numTotalConfigs(), WINDOW_WIDTH, WINDOW_HEIGHT);
@@ -150,7 +142,7 @@ protected:
 		{
 			uint32 ix = configHandle.getIntValue(configIxVisMode).first;
 			rendererOptions.bufferVisualization = EBufferVisualizationMode::VisibilityBuffer;
-			rendererOptions.visibilityBufferDebugMode = VISUALIZATION_ENUMS[ix];
+			rendererOptions.visibilityBufferDebugMode = (EVisibilityBufferDebugMode)ix;
 		}
 
 		cysealEngine->beginImguiNewFrame();
@@ -217,6 +209,7 @@ private:
 			material->setAlbedoMultiplier(vec3(0.9f));
 			material->setRoughness(0.1f + 0.1f * (float)i);
 			material->setMetalMask((i % 2) ? 0.3f : 0.7f);
+			material->setEmission((i % 2) ? vec3(10.0f, 0.0f, 0.0f) : vec3(0.1f, 0.9f, 0.5f));
 			material->setMaterialID((i % 2) ? EMaterialId::DefaultLit : EMaterialId::Glass);
 			baseMaterials.push_back(material);
 		}
