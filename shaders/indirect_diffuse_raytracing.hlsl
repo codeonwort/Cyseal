@@ -267,10 +267,11 @@ float3 traceIncomingRadiance(uint2 texel, float3 rayOrigin, float3 rayDir)
 
 		float3 diffuseReflectance = currentRayPayload.albedo;
 		float pdf = 1;
-		float3 radiance = currentRayPayload.emission + traceLightSources(surfacePosition);
+		float3 inRadiance = traceLightSources(surfacePosition);
+		float3 surfaceEmission = currentRayPayload.emission / PI; // #todo: Divide by PI or not?
 		
 		modulation *= diffuseReflectance / pdf; // cosine-weighted sampling, so no cosine term
-		Li += modulation * radiance;
+		Li += modulation * inRadiance + surfaceEmission;
 
 		// Construct next ray.
 		currentRay.Origin = surfacePosition + SURFACE_NORMAL_OFFSET * frame.N;
