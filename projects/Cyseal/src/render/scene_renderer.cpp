@@ -421,10 +421,8 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			.visBufferSRV       = visibilityBufferSRV.get(),
 			.barycentricTexture = RT_barycentricCoord.get(),
 			.barycentricUAV     = barycentricCoordUAV.get(),
-			.visGBuffer0        = RT_visGbuffers[0].get(),
-			.visGBuffer1        = RT_visGbuffers[1].get(),
-			.visGBuffer0UAV     = visGbufferUAVs[0].get(),
-			.visGBuffer1UAV     = visGbufferUAVs[1].get(),
+			.visGBuffers        = { RT_visGbuffers[0].get(), RT_visGbuffers[1].get(), RT_visGbuffers[2].get() },
+			.visGBufferUAVs     = { visGbufferUAVs[0].get(), visGbufferUAVs[1].get(), visGbufferUAVs[2].get() },
 		};
 
 		decodeVisBufferPass->decodeVisBuffer(commandList, frameInfo, passInput);

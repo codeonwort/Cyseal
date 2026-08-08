@@ -45,6 +45,7 @@ enum class EGBufferDebugMode : uint32
 	Roughness     = 2,
 	MetalMask     = 3,
 	Normal        = 4,
+	Emission      = 5,
 
 	Count
 };
@@ -57,6 +58,7 @@ enum class EVisibilityBufferDebugMode : uint32
 	Albedo        = 3,
 	Roughness     = 4,
 	MetalMask     = 5,
+	Emission      = 6,
 
 	Count
 };
@@ -171,6 +173,7 @@ inline const char** getGBufferDebugModeNames()
 		"Roughness",
 		"MetalMask",
 		"NormalWS",
+		"Emission",
 	};
 	static_assert(_countof(strings) == (int)EGBufferDebugMode::Count);
 	return strings;
@@ -186,6 +189,7 @@ inline const char** getVisibilityBufferDebugModeNames()
 		"Albedo", 
 		"Roughness",
 		"MetalMask",
+		"Emission",
 	};
 	static_assert(_countof(strings) == (int)EVisibilityBufferDebugMode::Count);
 	return strings;

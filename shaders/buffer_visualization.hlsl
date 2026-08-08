@@ -19,6 +19,7 @@
 #define GBUFFER_MODE_ROUGHNESS                2
 #define GBUFFER_MODE_METAL_MASK               3
 #define GBUFFER_MODE_NORMAL                   4
+#define GBUFFER_MODE_EMISSION                 5
 
 // Should match with EVisibilityBufferDebugMode
 #define VISIBILITY_BUFFER_MODE_PRIMITIVE_ID   0
@@ -27,6 +28,7 @@
 #define VISIBILITY_BUFFER_MODE_ALBEDO         3
 #define VISIBILITY_BUFFER_MODE_ROUGHNESS      4
 #define VISIBILITY_BUFFER_MODE_METAL_MASK     5
+#define VISIBILITY_BUFFER_MODE_EMISSION       6
 
 // Should match with EIndirectDiffuseDebugMode
 #define INDIRECT_DIFFUSE_MODE_RADIANCE        0
@@ -356,6 +358,11 @@ float4 mainPS(Interpolants interpolants) : SV_TARGET
 		{
 			color.rgb = 0.5 * (1.0 + gbufferData.normalWS);
 		}
+		else if (debugMode == GBUFFER_MODE_EMISSION)
+		{
+			color.rgb = gbufferData.emission;
+		}
+
 	}
 	else if (modeEnum == MODE_DIRECT_LIGHTING)
 	{
@@ -425,6 +432,10 @@ float4 mainPS(Interpolants interpolants) : SV_TARGET
 		else if (debugMode == VISIBILITY_BUFFER_MODE_METAL_MASK)
 		{
 			color.rgb = bInvalidBary ? PINK : visGBufferData.metalMask.rrr;
+		}
+		else if (debugMode == VISIBILITY_BUFFER_MODE_EMISSION)
+		{
+			color.rgb = visGBufferData.emission;
 		}
 	}
 	else if (modeEnum == MODE_OPTICAL_FLOW_VECTOR)

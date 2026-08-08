@@ -1,6 +1,7 @@
 #pragma once
 
 #include "scene_render_pass.h"
+#include "renderer_constants.h"
 #include "core/smart_pointer.h"
 #include "rhi/rhi_forward.h"
 #include "rhi/pipeline_state.h"
@@ -20,10 +21,8 @@ struct DecodeVisBufferPassInput
 	ShaderResourceView*     visBufferSRV;
 	Texture*                barycentricTexture;
 	UnorderedAccessView*    barycentricUAV;
-	Texture*                visGBuffer0;
-	Texture*                visGBuffer1;
-	UnorderedAccessView*    visGBuffer0UAV;
-	UnorderedAccessView*    visGBuffer1UAV;
+	Texture*                visGBuffers[NUM_GBUFFERS];
+	UnorderedAccessView*    visGBufferUAVs[NUM_GBUFFERS];
 };
 
 class DecodeVisBufferPass final : public SceneRenderPass
