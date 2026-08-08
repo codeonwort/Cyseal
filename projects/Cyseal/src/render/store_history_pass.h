@@ -1,6 +1,7 @@
 #pragma once
 
 #include "scene_render_pass.h"
+#include "renderer_constants.h"
 #include "rhi/rhi_forward.h"
 #include "util/volatile_descriptor.h"
 #include "util/texture_sequence.h"
@@ -9,10 +10,8 @@ struct StoreHistoryPassInput
 {
 	uint32               textureWidth;
 	uint32               textureHeight;
-	Texture*             gbuffer0;
-	Texture*             gbuffer1;
-	ShaderResourceView*  gbuffer0SRV;
-	ShaderResourceView*  gbuffer1SRV;
+	Texture*             gbuffers[NUM_GBUFFERS];
+	ShaderResourceView*  gbufferSRVs[NUM_GBUFFERS];
 };
 
 struct StoreHistoryPassResources

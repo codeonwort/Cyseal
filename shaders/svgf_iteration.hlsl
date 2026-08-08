@@ -49,6 +49,7 @@ ConstantBuffer<SceneUniform>   sceneUniform;
 ConstantBuffer<BlurUniform>    blurUniform;
 Texture2D<GBUFFER0_DATATYPE>   inGBuffer0Texture;
 Texture2D<GBUFFER1_DATATYPE>   inGBuffer1Texture;
+Texture2D<GBUFFER2_DATATYPE>   inGBuffer2Texture;
 Texture2D<float>               inDepthTexture;
 RWTexture2D<float4>            inColorTexture;
 RWTexture2D<float>             inVarianceTexture;
@@ -146,7 +147,8 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 
 	GBUFFER0_DATATYPE gbuffer0Data = inGBuffer0Texture.Load(int3(tid.xy, 0));
 	GBUFFER1_DATATYPE gbuffer1Data = inGBuffer1Texture.Load(int3(tid.xy, 0));
-	GBufferData gbufferData = decodeGBuffers(gbuffer0Data, gbuffer1Data);
+	GBUFFER2_DATATYPE gbuffer2Data = inGBuffer2Texture.Load(int3(tid.xy, 0));
+	GBufferData gbufferData = decodeGBuffers(gbuffer0Data, gbuffer1Data, gbuffer2Data);
 
 	float2 resolution = getScreenResolution();
 	float stepWidth = float(pushConstants.stepWidth);
@@ -190,7 +192,8 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 
 		GBUFFER0_DATATYPE neighborGBuffer0Data = inGBuffer0Texture.Load(int3(neighborTexel, 0));
 		GBUFFER1_DATATYPE neighborGBuffer1Data = inGBuffer1Texture.Load(int3(neighborTexel, 0));
-		GBufferData neighborGBufferData = decodeGBuffers(neighborGBuffer0Data, neighborGBuffer1Data);
+		GBUFFER2_DATATYPE neighborGBuffer2Data = inGBuffer1Texture.Load(int3(neighborTexel, 0));
+		GBufferData neighborGBufferData = decodeGBuffers(neighborGBuffer0Data, neighborGBuffer1Data, neighborGBuffer2Data);
 
 		float3 color1   = inColorTexture[neighborTexel].xyz;
 		float3 albedo1  = neighborGBufferData.albedo;

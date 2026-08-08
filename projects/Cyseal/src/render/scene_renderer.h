@@ -1,6 +1,7 @@
 #pragma once
 
 #include "renderer.h"
+#include "renderer_constants.h"
 #include "rhi/rhi_forward.h"
 #include "rhi/gpu_resource_view.h"
 #include "core/smart_pointer.h"
@@ -58,9 +59,6 @@ private:
 // Render a 3D scene with hybrid rendering. (rasterization + raytracing)
 class SceneRenderer final : public Renderer
 {
-public:
-	constexpr static uint32 NUM_GBUFFERS = 2;
-
 public:
 	~SceneRenderer() = default;
 

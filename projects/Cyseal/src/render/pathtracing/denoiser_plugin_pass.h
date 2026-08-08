@@ -4,6 +4,7 @@
 #include "rhi/rhi_forward.h"
 #include "rhi/texture.h"
 #include "render/scene_render_pass.h"
+#include "render/renderer_constants.h"
 #include "render/util/volatile_descriptor.h"
 
 struct DenoiserPluginInput
@@ -11,8 +12,7 @@ struct DenoiserPluginInput
 	uint32                 imageWidth;
 	uint32                 imageHeight;
 	ShaderResourceView*    sceneColorSRV;
-	ShaderResourceView*    gbuffer0SRV;
-	ShaderResourceView*    gbuffer1SRV;
+	ShaderResourceView*    gbufferSRVs[NUM_GBUFFERS];
 };
 
 class DenoiserPluginPass final : public SceneRenderPass

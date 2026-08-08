@@ -1,6 +1,7 @@
 #pragma once
 
 #include "scene_render_pass.h"
+#include "renderer_constants.h"
 #include "rhi/rhi_forward.h"
 #include "rhi/pipeline_state.h"
 #include "rhi/descriptor_heap.h"
@@ -20,8 +21,7 @@ struct SVGFPassInput
 	Texture*             inMomentTexture; // x, y: first, second raw moment
 	ShaderResourceView*  inMomentSRV;
 	ShaderResourceView*  inSceneDepthSRV;
-	ShaderResourceView*  inGBuffer0SRV;
-	ShaderResourceView*  inGBuffer1SRV;
+	ShaderResourceView*  inGBufferSRVs[NUM_GBUFFERS];
 	Texture*             outColorTexture;
 	UnorderedAccessView* outColorUAV;
 	uint32               feedbackPhase; // If (n > 0), the result is copied back to inColorTexture after blur is applied n times.

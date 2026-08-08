@@ -8,6 +8,7 @@
 #include "rhi/pipeline_state.h"
 #include "rhi/gpu_resource_view.h"
 #include "render/scene_render_pass.h"
+#include "render/renderer_constants.h"
 #include "render/renderer_options.h"
 #include "render/util/volatile_descriptor.h"
 #include "render/util/texture_sequence.h"
@@ -38,10 +39,8 @@ struct IndirectSpecularInput
 	GPUScene*                  gpuScene;
 	AccelerationStructure*     raytracingScene;
 	ShaderResourceView*        skyboxSRV;
-	Texture*                   gbuffer0Texture;
-	Texture*                   gbuffer1Texture;
-	ShaderResourceView*        gbuffer0SRV;
-	ShaderResourceView*        gbuffer1SRV;
+	Texture*                   gbufferTextures[NUM_GBUFFERS];
+	ShaderResourceView*        gbufferSRVs[NUM_GBUFFERS];
 	Texture*                   normalTexture;
 	ShaderResourceView*        normalSRV;
 	Texture*                   roughnessTexture;

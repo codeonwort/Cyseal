@@ -534,8 +534,7 @@ void PathTracingPass::executeVarianceGuidedFilter(RenderCommandList* commandList
 		.inMomentTexture = currentDirectMomentTexture,
 		.inMomentSRV     = currentDirectMomentSRV,
 		.inSceneDepthSRV = passInput.sceneDepthSRV,
-		.inGBuffer0SRV   = passInput.gbuffer0SRV,
-		.inGBuffer1SRV   = passInput.gbuffer1SRV,
+		.inGBufferSRVs   = { passInput.gbufferSRVs[0], passInput.gbufferSRVs[1], passInput.gbufferSRVs[2] },
 		.outColorTexture = finalTextures[0].get(),
 		.outColorUAV     = finalUAVs[0].get(),
 		.feedbackPhase   = 1, // Copy the result of first iteration back to color history.
@@ -555,8 +554,7 @@ void PathTracingPass::executeVarianceGuidedFilter(RenderCommandList* commandList
 		.inMomentTexture = currentGiMomentTexture,
 		.inMomentSRV     = currentGiMomentSRV,
 		.inSceneDepthSRV = passInput.sceneDepthSRV,
-		.inGBuffer0SRV   = passInput.gbuffer0SRV,
-		.inGBuffer1SRV   = passInput.gbuffer1SRV,
+		.inGBufferSRVs   = { passInput.gbufferSRVs[0], passInput.gbufferSRVs[1], passInput.gbufferSRVs[2] },
 		.outColorTexture = finalTextures[1].get(),
 		.outColorUAV     = finalUAVs[1].get(),
 		.feedbackPhase   = 1, // Copy the result of first iteration back to color history.

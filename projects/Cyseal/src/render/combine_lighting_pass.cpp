@@ -88,8 +88,9 @@ void CombineLightingPass::combineLighting(RenderCommandList* commandList, const 
 	ShaderParameterTable SPT{};
 	SPT.constantBuffer("sceneUniform", passInput.sceneUniformCBV);
 	SPT.texture("sceneDepth", passInput.sceneDepthSRV);
-	SPT.texture("gbuffer0", passInput.gbuffer0SRV);
-	SPT.texture("gbuffer1", passInput.gbuffer1SRV);
+	SPT.texture("gbuffer0", passInput.gbufferSRVs[0]);
+	SPT.texture("gbuffer1", passInput.gbufferSRVs[1]);
+	SPT.texture("gbuffer2", passInput.gbufferSRVs[2]);
 	SPT.texture("indirectDiffuse", passInput.indirectDiffuseSRV);
 	SPT.texture("indirectSpecular", passInput.indirectSpecularSRV);
 

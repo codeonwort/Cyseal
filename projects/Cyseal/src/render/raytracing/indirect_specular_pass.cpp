@@ -905,8 +905,9 @@ void IndirecSpecularPass::raytracingPhase(RenderCommandList* commandList, const 
 		SPT.structuredBuffer("gpuSceneBuffer", passInput.gpuScene->getGPUSceneBufferSRV());
 		SPT.structuredBuffer("materials", gpuSceneDesc.constantsBufferSRV);
 		SPT.texture("skybox", passInput.skyboxSRV);
-		SPT.texture("gbuffer0", passInput.gbuffer0SRV);
-		SPT.texture("gbuffer1", passInput.gbuffer1SRV);
+		SPT.texture("gbuffer0", passInput.gbufferSRVs[0]);
+		SPT.texture("gbuffer1", passInput.gbufferSRVs[1]);
+		SPT.texture("gbuffer2", passInput.gbufferSRVs[2]);
 		SPT.texture("sceneDepthTexture", passInput.sceneDepthSRV);
 		SPT.rwTexture("rwRaytracingTexture", raytracingUAV.get());
 		SPT.rwTexture("rwRadianceTexture", radianceUAV);

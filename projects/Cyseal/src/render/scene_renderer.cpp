@@ -478,22 +478,11 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 		SCOPED_DRAW_EVENT(commandList, BasePass);
 
 		TextureBarrierAuto barriers[] = {
-			{
-				EBarrierSync::RENDER_TARGET, EBarrierAccess::RENDER_TARGET, EBarrierLayout::RenderTarget,
-				RT_sceneColor.get(), BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None,
-			},
-			{
-				EBarrierSync::RENDER_TARGET, EBarrierAccess::RENDER_TARGET, EBarrierLayout::RenderTarget,
-				RT_gbuffers[0].get(), BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None,
-			},
-			{
-				EBarrierSync::RENDER_TARGET, EBarrierAccess::RENDER_TARGET, EBarrierLayout::RenderTarget,
-				RT_gbuffers[1].get(), BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None,
-			},
-			{
-				EBarrierSync::RENDER_TARGET, EBarrierAccess::RENDER_TARGET, EBarrierLayout::RenderTarget,
-				RT_velocityMap.get(), BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None,
-			},
+			TextureBarrierAuto::toRenderTarget(RT_sceneColor.get()),
+			TextureBarrierAuto::toRenderTarget(RT_gbuffers[0].get()),
+			TextureBarrierAuto::toRenderTarget(RT_gbuffers[1].get()),
+			TextureBarrierAuto::toRenderTarget(RT_gbuffers[2].get()),
+			TextureBarrierAuto::toRenderTarget(RT_velocityMap.get()),
 			{
 				EBarrierSync::DEPTH_STENCIL, EBarrierAccess::DEPTH_STENCIL_WRITE, EBarrierLayout::DepthStencilWrite,
 				RT_sceneDepth.get(), BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None,
@@ -501,7 +490,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 		};
 		commandList->barrierAuto(0, nullptr, _countof(barriers), barriers, 0, nullptr);
 
-		RenderTargetView* RTVs[] = { sceneColorRTV.get(), gbufferRTVs[0].get(), gbufferRTVs[1].get(), velocityMapRTV.get() };
+		RenderTargetView* RTVs[] = { sceneColorRTV.get(), gbufferRTVs[0].get(), gbufferRTVs[1].get(), gbufferRTVs[2].get(), velocityMapRTV.get() };
 		commandList->omSetRenderTargets(_countof(RTVs), RTVs, sceneDepthDSV.get());
 
 		float clearColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -532,21 +521,27 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 
 	Texture* currentGBufferTexture0 = nullptr;
 	Texture* currentGBufferTexture1 = nullptr;
+	Texture* currentGBufferTexture2 = nullptr;
 	ShaderResourceView* currentGBufferSRV0 = nullptr;
 	ShaderResourceView* currentGBufferSRV1 = nullptr;
+	ShaderResourceView* currentGBufferSRV2 = nullptr;
 	if (bRenderVisibilityBuffer)
 	{
 		currentGBufferTexture0 = RT_visGbuffers[0].get();
 		currentGBufferTexture1 = RT_visGbuffers[1].get();
+		currentGBufferTexture2 = RT_visGbuffers[2].get();
 		currentGBufferSRV0 = visGbufferSRVs[0].get();
 		currentGBufferSRV1 = visGbufferSRVs[1].get();
+		currentGBufferSRV2 = visGbufferSRVs[2].get();
 	}
 	else
 	{
 		currentGBufferTexture0 = RT_gbuffers[0].get();
 		currentGBufferTexture1 = RT_gbuffers[1].get();
+		currentGBufferTexture2 = RT_gbuffers[2].get();
 		currentGBufferSRV0 = gbufferSRVs[0].get();
 		currentGBufferSRV1 = gbufferSRVs[1].get();
+		currentGBufferSRV2 = gbufferSRVs[2].get();
 	}
 
 	// Store history pass (step 1. There's step 2 below)
@@ -556,10 +551,8 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 		StoreHistoryPassInput passInput{
 			.textureWidth         = sceneWidth,
 			.textureHeight        = sceneHeight,
-			.gbuffer0             = currentGBufferTexture0,
-			.gbuffer1             = currentGBufferTexture1,
-			.gbuffer0SRV          = currentGBufferSRV0,
-			.gbuffer1SRV          = currentGBufferSRV1,
+			.gbuffers             = { currentGBufferTexture0, currentGBufferTexture1, currentGBufferTexture2 },
+			.gbufferSRVs          = { currentGBufferSRV0, currentGBufferSRV1, currentGBufferSRV2 },
 		};
 		storeHistoryPass->extractCurrent(commandList, frameInfo, passInput);
 	}
@@ -629,8 +622,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 				.sceneDepthSRV         = sceneDepthSRV.get(),
 				.prevSceneDepthSRV     = prevSceneDepthSRV.get(),
 				.velocityMapSRV        = velocityMapSRV.get(),
-				.gbuffer0SRV           = currentGBufferSRV0,
-				.gbuffer1SRV           = currentGBufferSRV1,
+				.gbufferSRVs           = { currentGBufferSRV0, currentGBufferSRV1, currentGBufferSRV2 },
 				.skyboxSRV             = skyboxSRV.get(),
 			};
 			pathTracingPass->renderPathTracing(commandList, frameInfo, passInput);
@@ -657,8 +649,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 					.imageWidth    = sceneWidth,
 					.imageHeight   = sceneHeight,
 					.sceneColorSRV = pathTracingSRV.get(),
-					.gbuffer0SRV   = currentGBufferSRV0,
-					.gbuffer1SRV   = currentGBufferSRV1,
+					.gbufferSRVs   = { currentGBufferSRV0, currentGBufferSRV1, currentGBufferSRV2 },
 				};
 				denoiserPluginPass->blitTextures(commandList, frameInfo, passInput);
 			}
@@ -725,8 +716,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			.sceneUniformBuffer     = sceneUniformCBV,
 			.raytracingScene        = accelStructure.get(),
 			.skyboxSRV              = skyboxSRV.get(),
-			.gbuffer0SRV            = currentGBufferSRV0,
-			.gbuffer1SRV            = currentGBufferSRV1,
+			.gbufferSRVs            = { currentGBufferSRV0, currentGBufferSRV1, currentGBufferSRV2 },
 			.sceneDepthSRV          = sceneDepthSRV.get(),
 			.prevSceneDepthSRV      = prevSceneDepthSRV.get(),
 			.velocityMapSRV         = velocityMapSRV.get(),
@@ -776,10 +766,8 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			.gpuScene                = gpuScene,
 			.raytracingScene         = accelStructure.get(),
 			.skyboxSRV               = skyboxSRV.get(),
-			.gbuffer0Texture         = currentGBufferTexture0,
-			.gbuffer1Texture         = currentGBufferTexture1,
-			.gbuffer0SRV             = currentGBufferSRV0,
-			.gbuffer1SRV             = currentGBufferSRV1,
+			.gbufferTextures         = { currentGBufferTexture0, currentGBufferTexture1, currentGBufferTexture2 },
+			.gbufferSRVs             = { currentGBufferSRV0, currentGBufferSRV1, currentGBufferSRV2 },
 			.normalTexture           = historyResources.currNormal,
 			.normalSRV               = historyResources.currNormalSRV,
 			.roughnessTexture        = historyResources.currRoughness,
@@ -815,10 +803,8 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			.sceneColorRTV           = sceneColorRTV.get(),
 			.sceneDepthTexture       = RT_sceneDepth.get(),
 			.sceneDepthSRV           = sceneDepthSRV.get(),
-			.gbuffer0Texture         = RT_gbuffers[0].get(),
-			.gbuffer0SRV             = currentGBufferSRV0,
-			.gbuffer1Texture         = RT_gbuffers[1].get(),
-			.gbuffer1SRV             = currentGBufferSRV1,
+			.gbufferTextures         = { currentGBufferTexture0, currentGBufferTexture1, currentGBufferTexture2 },
+			.gbufferSRVs             = { currentGBufferSRV0, currentGBufferSRV1, currentGBufferSRV2 },
 			.indirectDiffuseTexture  = RT_indirectDiffuse.get(),
 			.indirectDiffuseSRV      = indirectDiffuseSRV.get(),
 			.indirectSpecularTexture = RT_indirectSpecular.get(),
@@ -975,6 +961,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 		std::vector<TextureBarrierAuto> textureBarriers = {
 			TextureBarrierAuto::toShaderResource(RT_gbuffers[0].get(), EBarrierSync::PIXEL_SHADING),
 			TextureBarrierAuto::toShaderResource(RT_gbuffers[1].get(), EBarrierSync::PIXEL_SHADING),
+			TextureBarrierAuto::toShaderResource(RT_gbuffers[2].get(), EBarrierSync::PIXEL_SHADING),
 			TextureBarrierAuto::toShaderResource(RT_sceneColor.get(), EBarrierSync::PIXEL_SHADING),
 			TextureBarrierAuto::toShaderResource(RT_shadowMask.get(), EBarrierSync::PIXEL_SHADING),
 			TextureBarrierAuto::toShaderResource(RT_indirectDiffuse.get(), EBarrierSync::PIXEL_SHADING),
@@ -984,6 +971,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			TextureBarrierAuto::toShaderResource(RT_barycentricCoord.get(), EBarrierSync::PIXEL_SHADING),
 			TextureBarrierAuto::toShaderResource(RT_visGbuffers[0].get(), EBarrierSync::PIXEL_SHADING),
 			TextureBarrierAuto::toShaderResource(RT_visGbuffers[1].get(), EBarrierSync::PIXEL_SHADING),
+			TextureBarrierAuto::toShaderResource(RT_visGbuffers[2].get(), EBarrierSync::PIXEL_SHADING),
 		};
 		if (bRenderIndirectDiffuse)
 		{
@@ -1004,8 +992,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			.scaledRenderHeight        = sceneHeight,
 			.sceneUniformCBV           = sceneUniformCBV,
 			.gbufferDebugMode          = renderOptions.gbufferDebugMode,
-			.gbuffer0SRV               = gbufferSRVs[0].get(),
-			.gbuffer1SRV               = gbufferSRVs[1].get(),
+			.gbufferSRVs               = { gbufferSRVs[0].get(), gbufferSRVs[1].get(), gbufferSRVs[2].get() },
 			.sceneColorSRV             = sceneColorSRV.get(),
 			.shadowMaskSRV             = shadowMaskSRV.get(),
 			.indirectDiffuseDebugMode  = renderOptions.indirectDiffuse.debugMode,
@@ -1016,8 +1003,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			.visibilityBufferDebugMode = renderOptions.visibilityBufferDebugMode,
 			.visibilityBufferSRV       = visibilityBufferSRV.get(),
 			.barycentricCoordSRV       = barycentricCoordSRV.get(),
-			.visGbuffer0SRV            = visGbufferSRVs[0].get(),
-			.visGbuffer1SRV            = visGbufferSRVs[1].get(),
+			.visGbufferSRVs            = { visGbufferSRVs[0].get(), visGbufferSRVs[1].get(), visGbufferSRVs[2].get() },
 			.opticalFlowVectorXSRV     = bRenderFrameGeneration ? frameGenPassOutput.opticalFlowMotionVectorFieldSRVs[0] : grey2DSRV.get(),
 			.opticalFlowVectorYSRV     = bRenderFrameGeneration ? frameGenPassOutput.opticalFlowMotionVectorFieldSRVs[1] : grey2DSRV.get(),
 			.opticalFlowVectorSizeX    = bRenderFrameGeneration ? opticalFlowPassOutput.opticalFlowVectorSizeX : 1,

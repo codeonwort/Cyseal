@@ -52,6 +52,7 @@ ConstantBuffer<PassUniform>   passUniform;
 
 Texture2D<GBUFFER0_DATATYPE>  gbuffer0;
 Texture2D<GBUFFER1_DATATYPE>  gbuffer1;
+Texture2D<GBUFFER2_DATATYPE>  gbuffer2;
 Texture2D                     sceneColor;
 Texture2D                     shadowMask;
 Texture2D                     indirectDiffuse;
@@ -62,6 +63,7 @@ Texture2D<uint>               visibilityBuffer;
 Texture2D                     barycentricCoord;
 Texture2D<GBUFFER0_DATATYPE>  visGBuffer0;
 Texture2D<GBUFFER1_DATATYPE>  visGBuffer1;
+Texture2D<GBUFFER2_DATATYPE>  visGBuffer2;
 Texture2D<uint>               opticalFlowVectorX;
 Texture2D<uint>               opticalFlowVectorY;
 Texture2D                     interpolatedFrame;
@@ -319,7 +321,8 @@ float4 mainPS(Interpolants interpolants) : SV_TARGET
 
 	GBUFFER0_DATATYPE encodedGBuffer0 = gbuffer0.Load(int3(interpolants.posH.xy, 0));
 	GBUFFER1_DATATYPE encodedGBuffer1 = gbuffer1.Load(int3(interpolants.posH.xy, 0));
-	GBufferData gbufferData = decodeGBuffers(encodedGBuffer0, encodedGBuffer1);
+	GBUFFER2_DATATYPE encodedGBuffer2 = gbuffer2.Load(int3(interpolants.posH.xy, 0));
+	GBufferData gbufferData = decodeGBuffers(encodedGBuffer0, encodedGBuffer1, encodedGBuffer2);
 	
 	float2 bary = barycentricCoord.Load(int3(interpolants.posH.xy, 0)).xy;
 	bool bInvalidBary = (bary.x < 0 || bary.y < 0);
@@ -327,7 +330,8 @@ float4 mainPS(Interpolants interpolants) : SV_TARGET
 	
 	GBUFFER0_DATATYPE encodedVisGBuffer0 = visGBuffer0.Load(int3(interpolants.posH.xy, 0));
 	GBUFFER1_DATATYPE encodedVisGBuffer1 = visGBuffer1.Load(int3(interpolants.posH.xy, 0));
-	GBufferData visGBufferData = decodeGBuffers(encodedVisGBuffer0, encodedVisGBuffer1);
+	GBUFFER1_DATATYPE encodedVisGBuffer2 = visGBuffer2.Load(int3(interpolants.posH.xy, 0));
+	GBufferData visGBufferData = decodeGBuffers(encodedVisGBuffer0, encodedVisGBuffer1, encodedVisGBuffer2);
 
 	if (modeEnum == MODE_GBUFFER)
 	{

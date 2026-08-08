@@ -8,6 +8,7 @@ ConstantBuffer<SceneUniform> sceneUniform;
 Texture2D                    sceneDepth;
 Texture2D<GBUFFER0_DATATYPE> gbuffer0;
 Texture2D<GBUFFER1_DATATYPE> gbuffer1;
+Texture2D<GBUFFER2_DATATYPE> gbuffer2;
 Texture2D                    indirectDiffuse;
 Texture2D                    indirectSpecular;
 SamplerState                 pointSampler;
@@ -48,7 +49,8 @@ float4 mainPS(Interpolants interpolants) : SV_TARGET
 
     GBUFFER0_DATATYPE gbuffer0Data = gbuffer0.Load(int3(interpolants.posH.xy, 0));
     GBUFFER1_DATATYPE gbuffer1Data = gbuffer1.Load(int3(interpolants.posH.xy, 0));
-    GBufferData gbufferData = decodeGBuffers(gbuffer0Data, gbuffer1Data);
+	GBUFFER2_DATATYPE gbuffer2Data = gbuffer2.Load(int3(interpolants.posH.xy, 0));
+	GBufferData gbufferData = decodeGBuffers(gbuffer0Data, gbuffer1Data, gbuffer2Data);
 
     float NdotV = max(0.0, dot(-viewDirection, gbufferData.normalWS));
 

@@ -23,6 +23,7 @@ ConstantBuffer<PassUniform>    passUniform;
 StructuredBuffer<uint>         inTileCoordBuffer;
 Texture2D<GBUFFER0_DATATYPE>   inGBuffer0Texture;
 Texture2D<GBUFFER1_DATATYPE>   inGBuffer1Texture;
+Texture2D<GBUFFER2_DATATYPE>   inGBuffer2Texture;
 Texture2D<float>               inDepthTexture;
 Texture2D<float4>              inHistoryTexture;
 RWTexture2D<float4>            inColorTexture;
@@ -88,7 +89,8 @@ void mainCS(uint3 groupThreadID : SV_GroupThreadID, uint3 groupID : SV_GroupID)
 
 	GBUFFER0_DATATYPE gbuffer0Data = inGBuffer0Texture.Load(int3(texel, 0));
 	GBUFFER1_DATATYPE gbuffer1Data = inGBuffer1Texture.Load(int3(texel, 0));
-	GBufferData gbufferData = decodeGBuffers(gbuffer0Data, gbuffer1Data);
+	GBUFFER2_DATATYPE gbuffer2Data = inGBuffer2Texture.Load(int3(texel, 0));
+	GBufferData gbufferData = decodeGBuffers(gbuffer0Data, gbuffer1Data, gbuffer2Data);
 
 	float3 color0   = inColorTexture[texel].xyz;
 	float  history0 = loadHistory(texel);
@@ -117,7 +119,8 @@ void mainCS(uint3 groupThreadID : SV_GroupThreadID, uint3 groupID : SV_GroupID)
 
 		GBUFFER0_DATATYPE neighborGBuffer0Data = inGBuffer0Texture.Load(int3(neighborTexel, 0));
 		GBUFFER1_DATATYPE neighborGBuffer1Data = inGBuffer1Texture.Load(int3(neighborTexel, 0));
-		GBufferData neighborGBufferData = decodeGBuffers(neighborGBuffer0Data, neighborGBuffer1Data);
+		GBUFFER2_DATATYPE neighborGBuffer2Data = inGBuffer2Texture.Load(int3(neighborTexel, 0));
+		GBufferData neighborGBufferData = decodeGBuffers(neighborGBuffer0Data, neighborGBuffer1Data, neighborGBuffer2Data);
 
 		float3 color1   = inColorTexture[neighborTexel].xyz;
 		float3 albedo1  = neighborGBufferData.albedo;
