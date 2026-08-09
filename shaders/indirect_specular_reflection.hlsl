@@ -355,21 +355,31 @@ float4 traceIncomingRadiance(uint2 texel, float3 rayOrigin, float3 rayDir)
 			glassHitCount += 1;
 		}
 		
-		// #todo: Sometimes surfaceNormal is NaN so brdfOutput is also NaN.
+		// #todo-raytracing: Sometimes surfaceNormal is NaN so brdfOutput is also NaN.
 		if (microfacetBRDFOutputHasNaN(brdfOutput))
 		{
 			brdfOutput.pdf = 0.0;
 		}
-
-		float3 E = traceLightSources(surfacePosition, surfaceNormal);
 
 		if (brdfOutput.pdf <= 0.0)
 		{
 			break;
 		}
 		
-		modulation *= (brdfOutput.diffuseReflectance + brdfOutput.specularReflectance) / brdfOutput.pdf;
-		Li += modulation * (currentRayPayload.emission + E);
+		/*
+		L = Le0 + brdf0 * dot0 * Lr0
+		  = Le0 + brdf0 * dot0 * (Le1 + brdf1 * dot1 * Lr1)
+		  = Le0 + brdf0 * dot0 * (Le1 + brdf1 * dot1 * (Le2 + brdf2 * dot2 * Lr2))
+		  = Le0
+			+ (brdf0 * dot0 * Le1)
+			+ (brdf0 * dot0 * brdf1 * dot1) * Le2
+			+ (brdf0 * dot0 * brdf1 * dot1 * brdf2 * dot2) * Lr2
+		  = ...
+		*/
+		float3 inRadiance = traceLightSources(surfacePosition, surfaceNormal);
+		float3 nextMod = modulation * (brdfOutput.diffuseReflectance + brdfOutput.specularReflectance) / brdfOutput.pdf;
+		Li += (modulation * currentRayPayload.emission) + (nextMod * inRadiance);
+		modulation = nextMod;
 
 		// Construct next ray.
 		currentRay.Origin = surfacePosition + nextRayOffset;

@@ -328,8 +328,6 @@ TracingResult traceIncomingRadiance(uint2 targetTexel, float3 cameraRayOrigin, f
 		nextRayOffset = SURFACE_NORMAL_OFFSET * surfaceNormal;
 #endif
 		
-		float3 E = traceLightSources(surfacePosition, surfaceNormal);
-
 		if (brdfOutput.pdf <= 0.0)
 		{
 			break;
@@ -343,13 +341,12 @@ TracingResult traceIncomingRadiance(uint2 targetTexel, float3 cameraRayOrigin, f
 			+ (brdf0 * dot0 * Le1)
 			+ (brdf0 * dot0 * brdf1 * dot1) * Le2
 			+ (brdf0 * dot0 * brdf1 * dot1 * brdf2 * dot2) * Lr2
-		#todo: Is this right? I think it should be like this, but then the result looks weird:
-			1. Li += currentRayPayload.emission;
-			2. modulation *= ...;
-			3. Li += modulation * E;
+		  = ...
 		*/
-		modulation *= (brdfOutput.diffuseReflectance + brdfOutput.specularReflectance) / brdfOutput.pdf; // cosine-weighted sampling, so no cosine term
-		float3 Li = modulation * (currentRayPayload.emission + E);
+		float3 inRadiance = traceLightSources(surfacePosition, surfaceNormal);
+		float3 nextMod = modulation * (brdfOutput.diffuseReflectance + brdfOutput.specularReflectance) / brdfOutput.pdf; // cosine-weighted sampling, so no cosine term
+		float3 Li = (modulation * currentRayPayload.emission) + (nextMod * inRadiance);
+		modulation = nextMod;
 		updateTracingResult(tracingResult, Li, pathLen);
 
 		// Construct next ray.
