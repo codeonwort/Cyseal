@@ -166,6 +166,11 @@ struct GPUSceneItem
 	float2   _pad0;
 	uint     flags; // Bitflags of GPU_SCENE_ITEM_FLAG_BIT_...
 };
+struct GPUSceneTransform
+{
+	float4x4 localToWorld;
+	float4x4 prevLocalToWorld;
+};
 
 uint2 unpackVertexCountAndStride(uint packed)
 {

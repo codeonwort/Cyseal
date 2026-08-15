@@ -64,6 +64,7 @@ void GPUScene::initialize(RenderDevice* renderDevice)
 	device = renderDevice;
 
 	initializeSceneBufferPipeline();
+	initializeTransformBufferPipeline();
 	initializeMaterialBufferPipeline();
 	initializeDrawcallPipeline();
 }
@@ -111,6 +112,28 @@ void GPUScene::initializeSceneBufferPipeline()
 		shader->loadFromFile(L"gpu_scene.hlsl", "mainCS", { L"COMMAND_TYPE=2" });
 
 		updatePipelineState = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
+			ComputePipelineDesc{ .cs = shader, .nodeMask = 0, }
+		));
+
+		delete shader;
+	}
+}
+
+void GPUScene::initializeTransformBufferPipeline()
+{
+	const uint32 maxFramesInFlight = device->maxFramesInFlight();
+
+	transformCommandBuffer.initialize(maxFramesInFlight);
+	transformCommandBufferSRV.initialize(maxFramesInFlight);
+
+	transformPassDescriptor.initialize(L"GPUSceneTransform", maxFramesInFlight, 0);
+
+	{
+		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "GPUSceneTransformCS");
+		shader->declarePushConstants({ { "pushConstants", 1} });
+		shader->loadFromFile(L"gpu_scene_transform.hlsl", "mainCS");
+
+		transformPipelineState = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
 			ComputePipelineDesc{ .cs = shader, .nodeMask = 0, }
 		));
 
@@ -185,11 +208,15 @@ void GPUScene::renderGPUScene(RenderCommandList* commandList, const FrameInfo& f
 	resizeGPUSceneBuffer(commandList, maxElements);
 	resizeGPUSceneCommandBuffers(frameInfo, scene);
 
+	// #wip: transform buffer is resized at resizeGPUSceneBuffer(). Separate it here?
+	resizeTransformCommandBuffers(frameInfo, scene);
+
 	resizeMaterialBuffer(commandList, maxElements);
 	resizeBindlessTextures(commandList, maxElements);
 	resizeMaterialCommandBuffer(frameInfo, scene);
 	
 	executeGPUSceneCommands(commandList, frameInfo, scene);
+	executeTransformCommands(commandList, frameInfo, scene);
 	executeMaterialCommands(commandList, frameInfo, scene);
 }
 
@@ -403,54 +430,30 @@ void GPUScene::resizeGPUSceneBuffer(RenderCommandList* commandList, uint32 maxEl
 
 void GPUScene::resizeGPUSceneCommandBuffers(const FrameInfo& frameInfo, const SceneProxy* scene)
 {
-	auto fn = [device = this->device](UniquePtr<Buffer>& buffer, UniquePtr<ShaderResourceView>& srv,
-		size_t stride, size_t count, const wchar_t* debugName)
-	{
-		if (count == 0)
-		{
-			buffer.reset();
-			srv.reset();
-		}
-		else if (buffer == nullptr
-			|| (buffer->getCreateParams().sizeInBytes / stride) < count
-			|| (buffer->getCreateParams().sizeInBytes / stride) > (count * 2))
-		{
-			buffer = UniquePtr<Buffer>(device->createBuffer(
-				BufferCreateParams{
-					.sizeInBytes = stride * count,
-					.alignment   = 0,
-					.accessFlags = EBufferAccessFlags::CPU_WRITE | EBufferAccessFlags::SRV
-				}
-			));
-			buffer->setDebugName(debugName);
-
-			ShaderResourceViewDesc srvDesc{
-				.format        = EPixelFormat::UNKNOWN,
-				.viewDimension = ESRVDimension::Buffer,
-				.buffer        = BufferSRVDesc{
-					.firstElement        = 0,
-					.numElements         = (uint32)count,
-					.structureByteStride = (uint32)stride,
-					.flags               = EBufferSRVFlags::None,
-				}
-			};
-			srv = UniquePtr<ShaderResourceView>(device->createSRV(buffer.get(), srvDesc));
-		}
-	};
-
-	wchar_t debugName[256];
-
-	swprintf_s(debugName, L"Buffer_GPUSceneEvictCommand_%u", frameInfo.frameIndex);
-	fn(gpuSceneEvictCommandBuffer[frameInfo.frameIndex], gpuSceneEvictCommandBufferSRV[frameInfo.frameIndex],
-		sizeof(GPUSceneEvictCommand), scene->gpuSceneEvictCommands.size(), debugName);
-
-	swprintf_s(debugName, L"Buffer_GPUSceneAllocCommand_%u", frameInfo.frameIndex);
-	fn(gpuSceneAllocCommandBuffer[frameInfo.frameIndex], gpuSceneAllocCommandBufferSRV[frameInfo.frameIndex],
-		sizeof(GPUSceneAllocCommand), scene->gpuSceneAllocCommands.size(), debugName);
-
-	swprintf_s(debugName, L"Buffer_GPUSceneUpdateCommand_%u", frameInfo.frameIndex);
-	fn(gpuSceneUpdateCommandBuffer[frameInfo.frameIndex], gpuSceneUpdateCommandBufferSRV[frameInfo.frameIndex],
-		sizeof(GPUSceneUpdateCommand), scene->gpuSceneUpdateCommands.size(), debugName);
+	resizeCommandBufferUtil(ResizeCommandBufferParams{
+		.buffer      = gpuSceneEvictCommandBuffer[frameInfo.frameIndex],
+		.srv         = gpuSceneEvictCommandBufferSRV[frameInfo.frameIndex],
+		.stride      = (uint32)sizeof(GPUSceneEvictCommand),
+		.count       = (uint32)scene->gpuSceneEvictCommands.size(),
+		.commandName = L"GPUSceneEvictCommand",
+		.frameIndex  = frameInfo.frameIndex,
+	});
+	resizeCommandBufferUtil(ResizeCommandBufferParams{
+		.buffer      = gpuSceneAllocCommandBuffer[frameInfo.frameIndex],
+		.srv         = gpuSceneAllocCommandBufferSRV[frameInfo.frameIndex],
+		.stride      = (uint32)sizeof(GPUSceneAllocCommand),
+		.count       = (uint32)scene->gpuSceneAllocCommands.size(),
+		.commandName = L"GPUSceneAllocCommand",
+		.frameIndex  = frameInfo.frameIndex,
+	});
+	resizeCommandBufferUtil(ResizeCommandBufferParams{
+		.buffer      = gpuSceneUpdateCommandBuffer[frameInfo.frameIndex],
+		.srv         = gpuSceneUpdateCommandBufferSRV[frameInfo.frameIndex],
+		.stride      = (uint32)sizeof(GPUSceneUpdateCommand),
+		.count       = (uint32)scene->gpuSceneUpdateCommands.size(),
+		.commandName = L"GPUSceneUpdateCommand",
+		.frameIndex  = frameInfo.frameIndex,
+	});
 }
 
 void GPUScene::executeGPUSceneCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene)
@@ -540,6 +543,23 @@ void GPUScene::executeGPUSceneCommands(RenderCommandList* commandList, const Fra
 		{ EBarrierSync::ALL_SHADING, EBarrierAccess::SHADER_RESOURCE, gpuSceneBuffer.get() },
 	};
 	commandList->barrierAuto(_countof(barriersAfter), barriersAfter, 0, nullptr, 0, nullptr);
+}
+
+void GPUScene::resizeTransformCommandBuffers(const FrameInfo& frameInfo, const SceneProxy* scene)
+{
+	resizeCommandBufferUtil(ResizeCommandBufferParams{
+		.buffer      = transformCommandBuffer[frameInfo.frameIndex],
+		.srv         = transformCommandBufferSRV[frameInfo.frameIndex],
+		.stride      = (uint32)sizeof(GPUSceneTransformCommand),
+		.count       = (uint32)scene->gpuSceneTransformCommands.size(),
+		.commandName = L"TransformCommand",
+		.frameIndex  = frameInfo.frameIndex,
+	});
+}
+
+void GPUScene::executeTransformCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene)
+{
+	// #wip: executeTransformCommands
 }
 
 void GPUScene::resizeMaterialBuffer(RenderCommandList* commandList, uint32 maxElements)
@@ -658,45 +678,14 @@ void GPUScene::resizeBindlessTextures(RenderCommandList* commandList, uint32 max
 
 void GPUScene::resizeMaterialCommandBuffer(const FrameInfo& frameInfo, const SceneProxy* scene)
 {
-	auto fn = [device = this->device](UniquePtr<Buffer>& buffer, UniquePtr<ShaderResourceView>& srv,
-		size_t stride, size_t count, const wchar_t* debugName)
-	{
-		if (count == 0)
-		{
-			buffer.reset();
-			srv.reset();
-		}
-		else if (buffer == nullptr
-			|| (buffer->getCreateParams().sizeInBytes / stride) < count
-			|| (buffer->getCreateParams().sizeInBytes / stride) > (count * 2))
-		{
-			buffer = UniquePtr<Buffer>(device->createBuffer(
-				BufferCreateParams{
-					.sizeInBytes = stride * count,
-					.alignment   = 0,
-					.accessFlags = EBufferAccessFlags::CPU_WRITE | EBufferAccessFlags::SRV
-				}
-			));
-			buffer->setDebugName(debugName);
-
-			ShaderResourceViewDesc srvDesc{
-				.format        = EPixelFormat::UNKNOWN,
-				.viewDimension = ESRVDimension::Buffer,
-				.buffer        = BufferSRVDesc{
-					.firstElement        = 0,
-					.numElements         = (uint32)count,
-					.structureByteStride = (uint32)stride,
-					.flags               = EBufferSRVFlags::None,
-				}
-			};
-			srv = UniquePtr<ShaderResourceView>(device->createSRV(buffer.get(), srvDesc));
-		}
-	};
-
-	wchar_t debugName[256];
-	swprintf_s(debugName, L"Buffer_GPUSceneMaterialCommand_%u", frameInfo.frameIndex);
-	fn(materialCommandBuffer[frameInfo.frameIndex], materialCommandSRV[frameInfo.frameIndex],
-		sizeof(GPUSceneMaterialCommand), scene->gpuSceneMaterialCommands.size(), debugName);
+	resizeCommandBufferUtil(ResizeCommandBufferParams{
+		.buffer      = materialCommandBuffer[frameInfo.frameIndex],
+		.srv         = materialCommandSRV[frameInfo.frameIndex],
+		.stride      = (uint32)sizeof(GPUSceneMaterialCommand),
+		.count       = (uint32)scene->gpuSceneMaterialCommands.size(),
+		.commandName = L"GPUSceneMaterialCommand",
+		.frameIndex  = frameInfo.frameIndex,
+	});
 }
 
 void GPUScene::executeMaterialCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene)
@@ -952,5 +941,42 @@ void GPUScene::resizeDrawcallBuffer(RenderCommandList* commandList, const SceneP
 		};
 		drawcallOffsetBufferSRV = UniquePtr<ShaderResourceView>(
 			device->createSRV(drawcallOffsetBuffer.get(), srvDesc));
+	}
+}
+
+void GPUScene::resizeCommandBufferUtil(const ResizeCommandBufferParams& params)
+{
+	if (params.count == 0)
+	{
+		params.buffer.reset();
+		params.srv.reset();
+	}
+	else if (params.buffer == nullptr
+		|| (params.buffer->getCreateParams().sizeInBytes / (uint64)params.stride) < (uint64)params.count
+		|| (params.buffer->getCreateParams().sizeInBytes / (uint64)params.stride) > (uint64)(params.count * 2))
+	{
+		params.buffer = UniquePtr<Buffer>(device->createBuffer(
+			BufferCreateParams{
+				.sizeInBytes = params.stride * params.count,
+				.alignment   = 0,
+				.accessFlags = EBufferAccessFlags::CPU_WRITE | EBufferAccessFlags::SRV
+			}
+		));
+
+		wchar_t debugName[256];
+		swprintf_s(debugName, L"Buffer_%s_%u", params.commandName, params.frameIndex);
+		params.buffer->setDebugName(debugName);
+
+		ShaderResourceViewDesc srvDesc{
+			.format        = EPixelFormat::UNKNOWN,
+			.viewDimension = ESRVDimension::Buffer,
+			.buffer        = BufferSRVDesc{
+				.firstElement        = 0,
+				.numElements         = (uint32)params.count,
+				.structureByteStride = (uint32)params.stride,
+				.flags               = EBufferSRVFlags::None,
+			}
+		};
+		params.srv = UniquePtr<ShaderResourceView>(device->createSRV(params.buffer.get(), srvDesc));
 	}
 }

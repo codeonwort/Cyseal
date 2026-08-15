@@ -100,6 +100,7 @@
     <FxCompile Include="..\..\shaders\svgf_init.hlsl" />
     <FxCompile Include="..\..\shaders\path_tracing_final_merge.hlsl" />
     <FxCompile Include="..\..\shaders\svgf_bilateral7x7.hlsl" />
+    <FxCompile Include="..\..\shaders\gpu_scene_transform.hlsl" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="amd">

@@ -51,6 +51,7 @@ public:
 
 private:
 	void initializeSceneBufferPipeline();
+	void initializeTransformBufferPipeline();
 	void initializeMaterialBufferPipeline();
 	void initializeDrawcallPipeline();
 
@@ -58,12 +59,27 @@ private:
 	void resizeGPUSceneCommandBuffers(const FrameInfo& frameInfo, const SceneProxy* scene);
 	void executeGPUSceneCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene);
 
+	void resizeTransformCommandBuffers(const FrameInfo& frameInfo, const SceneProxy* scene);
+	void executeTransformCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene);
+
 	void resizeMaterialBuffer(RenderCommandList* commandList, uint32 maxElements);
 	void resizeBindlessTextures(RenderCommandList* commandList, uint32 maxElements);
 	void resizeMaterialCommandBuffer(const FrameInfo& frameInfo, const SceneProxy* scene);
 	void executeMaterialCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene);
 
 	void resizeDrawcallBuffer(RenderCommandList* commandList, const SceneProxy* scene);
+
+	// GPU scene buffer, transform buffer, material buffer, ... have the same logic.
+	struct ResizeCommandBufferParams
+	{
+		UniquePtr<Buffer>& buffer;
+		UniquePtr<ShaderResourceView>& srv;
+		uint32 stride;
+		uint32 count;
+		const wchar_t* commandName;
+		uint32 frameIndex;
+	};
+	void resizeCommandBufferUtil(const ResizeCommandBufferParams& params);
 
 private:
 	RenderDevice* device = nullptr;
@@ -94,6 +110,15 @@ private:
 	BufferedUniquePtr<ShaderResourceView> gpuSceneEvictCommandBufferSRV;
 	BufferedUniquePtr<ShaderResourceView> gpuSceneAllocCommandBufferSRV;
 	BufferedUniquePtr<ShaderResourceView> gpuSceneUpdateCommandBufferSRV;
+
+	// ----------------------------------------------
+	// Transform commands
+
+	UniquePtr<ComputePipelineState>       transformPipelineState;
+	VolatileDescriptorHelper              transformPassDescriptor;
+
+	BufferedUniquePtr<Buffer>             transformCommandBuffer;
+	BufferedUniquePtr<ShaderResourceView> transformCommandBufferSRV;
 
 	// ----------------------------------------------
 	// Bindless materials
