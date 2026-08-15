@@ -14,10 +14,12 @@
 class StaticMesh;
 class SceneProxy;
 
-class GPUSceneItemIndexAllocator
+// Allocates linear indices for buffers in gpu scene.
+// ex) indices for gpu scene item buffer or transform buffer.
+class GPUSceneIndexAllocator
 {
 public:
-	GPUSceneItemIndexAllocator()
+	GPUSceneIndexAllocator()
 		: allocator(0xffffffff, EMemoryTag::World)
 	{}
 
@@ -69,5 +71,5 @@ private:
 
 	std::vector<StaticMesh*> staticMeshesToRemove;
 
-	GPUSceneItemIndexAllocator gpuSceneItemIndexAllocator;
+	GPUSceneIndexAllocator gpuSceneItemIndexAllocator;
 };

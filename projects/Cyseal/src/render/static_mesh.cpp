@@ -94,7 +94,7 @@ StaticMesh::~StaticMesh()
 	}
 }
 
-void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneItemIndexAllocator* gpuSceneItemIndexAllocator)
+void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneIndexAllocator* gpuSceneItemIndexAllocator)
 {
 	// NOTE: activeLOD should have been updated already.
 

@@ -10,7 +10,7 @@
 
 class SceneProxy;
 class StackAllocator;
-class GPUSceneItemIndexAllocator;
+class GPUSceneIndexAllocator;
 
 struct StaticMeshSection
 {
@@ -47,7 +47,7 @@ class StaticMesh
 public:
 	~StaticMesh();
 
-	void updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneItemIndexAllocator* gpuSceneItemIndexAllocator);
+	void updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneIndexAllocator* gpuSceneItemIndexAllocator);
 	void markToEvictFromGPUScene();
 	inline bool isMarkedToBeEvictedFromGPUScene() const { return gpuSceneResidency.phase == EGPUResidencyPhase::NeedToEvict; }
 	StaticMeshProxy* createStaticMeshProxy(StackAllocator* allocator) const;
@@ -136,6 +136,7 @@ private:
 		// FreeNumberList does not provide such API yet, and it will make (max_item_ix >= element_count).
 		// Currently, residency can be sparse but at least (max_item_ix < element_count) holds.
 		std::vector<uint32> itemIndices;
+		uint32 transformIndex; // All items in this static mesh share the same transform.
 	};
 	GPUSceneResidency gpuSceneResidency;
 };
