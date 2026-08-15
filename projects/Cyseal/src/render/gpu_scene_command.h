@@ -30,6 +30,12 @@ struct GPUSceneItem
 };
 ENUM_CLASS_FLAGS(GPUSceneItem::FlagBits);
 
+struct TransformItem
+{
+	Float4x4 localToWorld;
+	Float4x4 prevLocalToWorld;
+};
+
 // Should match with definitions in gpu_scene.hlsl
 struct GPUSceneEvictCommand
 {

@@ -76,6 +76,10 @@ private:
 	UniquePtr<ShaderResourceView>         gpuSceneBufferSRV;
 	UniquePtr<UnorderedAccessView>        gpuSceneBufferUAV;
 
+	UniquePtr<Buffer>                     transformBuffer; // transformBuffer[gpuSceneItem.transformIx] = transform
+	UniquePtr<ShaderResourceView>         transformBufferSRV;
+	UniquePtr<UnorderedAccessView>        transformBufferUAV;
+
 	// ----------------------------------------------
 	// GPU scene commands
 
