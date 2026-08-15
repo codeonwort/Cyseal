@@ -60,20 +60,7 @@ struct GPUSceneUpdateCommand
 	Float4x4     prevLocalToWorld;
 };
 
-struct GPUSceneAllocTransformCommand
-{
-	uint32       transformIndex;
-	uint32       _pad0;
-	uint32       _pad1;
-	uint32       _pad2;
-	Float4x4     localToWorld;
-	Float4x4     prevLocalToWorld;
-};
-struct GPUSceneEvictTransformCommand
-{
-	uint32       transformIndex;
-};
-struct GPUSceneUpdateTransformCommand
+struct GPUSceneTransformCommand
 {
 	uint32       transformIndex;
 	uint32       _pad0;

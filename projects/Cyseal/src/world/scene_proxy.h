@@ -39,9 +39,7 @@ public:
 		return gpuSceneEvictCommands.size() > 0
 			|| gpuSceneAllocCommands.size() > 0
 			|| gpuSceneUpdateCommands.size() > 0
-			|| gpuSceneAllocTransformCommands.size() > 0
-			|| gpuSceneUpdateTransformCommands.size() > 0
-			|| gpuSceneEvictTransformCommands.size() > 0
+			|| gpuSceneTransformCommands.size() > 0
 			|| gpuSceneEvictMaterialCommands.size() > 0
 			|| gpuSceneMaterialCommands.size() > 0;
 	}
@@ -50,9 +48,7 @@ public:
 	std::vector<GPUSceneAllocCommand>           gpuSceneAllocCommands;
 	std::vector<GPUSceneUpdateCommand>          gpuSceneUpdateCommands;
 
-	std::vector<GPUSceneAllocTransformCommand>  gpuSceneAllocTransformCommands;
-	std::vector<GPUSceneUpdateTransformCommand> gpuSceneUpdateTransformCommands;
-	std::vector<GPUSceneEvictTransformCommand>  gpuSceneEvictTransformCommands;
+	std::vector<GPUSceneTransformCommand>       gpuSceneTransformCommands;
 
 	std::vector<GPUSceneEvictMaterialCommand>   gpuSceneEvictMaterialCommands;
 	std::vector<GPUSceneMaterialCommand>        gpuSceneMaterialCommands;
