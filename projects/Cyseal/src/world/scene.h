@@ -47,7 +47,7 @@ class GPUSceneAllocators
 {
 public:
 	GPUSceneIndexAllocator itemIndexAllocator;
-	GPUSceneIndexAllocator transformIndexAllocator; // #wip: Use this
+	GPUSceneIndexAllocator transformIndexAllocator;
 };
 
 // Main thread version of scene representation.

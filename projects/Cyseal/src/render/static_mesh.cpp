@@ -140,6 +140,7 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 				{
 					break;
 				}
+				// Allocate things per section.
 				gpuSceneResidency.itemIndices.resize(numSections);
 				for (size_t i = 0; i < numSections; ++i)
 				{
@@ -160,6 +161,17 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 					sceneProxy->gpuSceneMaterialCommands.emplace_back(materialCmd);
 					sceneProxy->gpuSceneAlbedoTextures.push_back(getAlbedoTexture(section.material));
 				}
+				// Allocate transform.
+				{
+					gpuSceneResidency.transformIndex = gpuSceneAllocators->transformIndexAllocator.allocate();
+
+					GPUSceneAllocTransformCommand cmd{
+						.transformIndex   = gpuSceneResidency.transformIndex,
+						.localToWorld     = transform.getMatrix(),
+						.prevLocalToWorld = prevModelMatrix,
+					};
+					sceneProxy->gpuSceneAllocTransformCommands.emplace_back(cmd);
+				}
 				gpuSceneResidency.phase = EGPUResidencyPhase::Allocated;
 			}
 			break;
@@ -167,6 +179,7 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 			// Do nothing.
 			break;
 		case EGPUResidencyPhase::NeedToEvict:
+			// Deallocate things per section.
 			for (size_t i = 0; i < numSections; ++i)
 			{
 				const uint32 itemIx = gpuSceneResidency.itemIndices[i];
@@ -182,10 +195,21 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 				};
 				sceneProxy->gpuSceneEvictMaterialCommands.emplace_back(materialCmd);
 			}
+			// Deallocate transform.
+			{
+				gpuSceneAllocators->transformIndexAllocator.deallocate(gpuSceneResidency.transformIndex);
+
+				GPUSceneEvictTransformCommand cmd{
+					.transformIndex = gpuSceneResidency.transformIndex
+				};
+				sceneProxy->gpuSceneEvictTransformCommands.emplace_back(cmd);
+			}
 			gpuSceneResidency.phase = EGPUResidencyPhase::NotAllocated;
 			gpuSceneResidency.itemIndices.clear();
+			gpuSceneResidency.transformIndex = 0xffffffff;
 			break;
 		case EGPUResidencyPhase::NeedToReallocate:
+			// Deallocate things per section.
 			for (size_t i = 0; i < gpuSceneResidency.itemIndices.size(); ++i)
 			{
 				const uint32 itemIx = gpuSceneResidency.itemIndices[i];
@@ -201,6 +225,16 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 				};
 				sceneProxy->gpuSceneEvictMaterialCommands.emplace_back(materialCmd);
 			}
+			// Deallocate transform.
+			{
+				gpuSceneAllocators->transformIndexAllocator.deallocate(gpuSceneResidency.transformIndex);
+
+				GPUSceneEvictTransformCommand cmd{
+					.transformIndex = gpuSceneResidency.transformIndex
+				};
+				sceneProxy->gpuSceneEvictTransformCommands.emplace_back(cmd);
+			}
+			// Allocate things per section.
 			gpuSceneResidency.itemIndices.resize(numSections);
 			for (size_t i = 0; i < numSections; ++i)
 			{
@@ -221,6 +255,17 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 				sceneProxy->gpuSceneMaterialCommands.emplace_back(materialCmd);
 				sceneProxy->gpuSceneAlbedoTextures.push_back(getAlbedoTexture(section.material));
 			}
+			// Allocate transform.
+			{
+				gpuSceneResidency.transformIndex = gpuSceneAllocators->transformIndexAllocator.allocate();
+
+				GPUSceneAllocTransformCommand cmd{
+					.transformIndex   = gpuSceneResidency.transformIndex,
+					.localToWorld     = transform.getMatrix(),
+					.prevLocalToWorld = prevModelMatrix,
+				};
+				sceneProxy->gpuSceneAllocTransformCommands.emplace_back(cmd);
+			}
 			gpuSceneResidency.phase = EGPUResidencyPhase::Allocated;
 			break;
 		// #todo-gpuscene: Separate transform update and material update.
@@ -234,6 +279,7 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 				const StaticMeshSection& section = sections[i];
 				const uint32 itemIx = gpuSceneResidency.itemIndices[i];
 
+				// #wip: Replace with GPUSceneUpdateTransformCommand
 				GPUSceneUpdateCommand cmd{
 					.sceneItemIndex   = itemIx,
 					.localToWorld     = transform.getMatrix(),
@@ -252,6 +298,15 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 				sceneProxy->gpuSceneMaterialCommands.emplace_back(materialCmd);
 				sceneProxy->gpuSceneAlbedoTextures.push_back(getAlbedoTexture(section.material));
 				sceneProxy->dirtyMaterials.push_back(section.material.get());
+			}
+			// Update transform.
+			{
+				GPUSceneUpdateTransformCommand cmd{
+					.transformIndex   = gpuSceneResidency.transformIndex,
+					.localToWorld     = transform.getMatrix(),
+					.prevLocalToWorld = prevModelMatrix,
+				};
+				sceneProxy->gpuSceneUpdateTransformCommands.emplace_back(cmd);
 			}
 			gpuSceneResidency.phase = EGPUResidencyPhase::Allocated;
 			break;

@@ -39,17 +39,24 @@ public:
 		return gpuSceneEvictCommands.size() > 0
 			|| gpuSceneAllocCommands.size() > 0
 			|| gpuSceneUpdateCommands.size() > 0
+			|| gpuSceneAllocTransformCommands.size() > 0
+			|| gpuSceneUpdateTransformCommands.size() > 0
+			|| gpuSceneEvictTransformCommands.size() > 0
 			|| gpuSceneEvictMaterialCommands.size() > 0
 			|| gpuSceneMaterialCommands.size() > 0;
 	}
 
-	std::vector<GPUSceneEvictCommand>         gpuSceneEvictCommands;
-	std::vector<GPUSceneAllocCommand>         gpuSceneAllocCommands;
-	std::vector<GPUSceneUpdateCommand>        gpuSceneUpdateCommands;
+	std::vector<GPUSceneEvictCommand>           gpuSceneEvictCommands;
+	std::vector<GPUSceneAllocCommand>           gpuSceneAllocCommands;
+	std::vector<GPUSceneUpdateCommand>          gpuSceneUpdateCommands;
 
-	std::vector<GPUSceneEvictMaterialCommand> gpuSceneEvictMaterialCommands;
-	std::vector<GPUSceneMaterialCommand>      gpuSceneMaterialCommands;
-	std::vector<Texture*>                     gpuSceneAlbedoTextures; // For each material command
+	std::vector<GPUSceneAllocTransformCommand>  gpuSceneAllocTransformCommands;
+	std::vector<GPUSceneUpdateTransformCommand> gpuSceneUpdateTransformCommands;
+	std::vector<GPUSceneEvictTransformCommand>  gpuSceneEvictTransformCommands;
 
-	std::vector<class MaterialAsset*>         dirtyMaterials; // Duplicate items might exist
+	std::vector<GPUSceneEvictMaterialCommand>   gpuSceneEvictMaterialCommands;
+	std::vector<GPUSceneMaterialCommand>        gpuSceneMaterialCommands;
+	std::vector<Texture*>                       gpuSceneAlbedoTextures; // For each material command
+
+	std::vector<class MaterialAsset*>           dirtyMaterials; // Duplicate items might exist
 };

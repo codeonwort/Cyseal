@@ -49,9 +49,33 @@ struct GPUSceneAllocCommand
 	uint32       _pad2;
 	GPUSceneItem sceneItem;
 };
+// #wip: Remove when GPUSceneItem no more contains transforms directly.
 struct GPUSceneUpdateCommand
 {
 	uint32       sceneItemIndex;
+	uint32       _pad0;
+	uint32       _pad1;
+	uint32       _pad2;
+	Float4x4     localToWorld;
+	Float4x4     prevLocalToWorld;
+};
+
+struct GPUSceneAllocTransformCommand
+{
+	uint32       transformIndex;
+	uint32       _pad0;
+	uint32       _pad1;
+	uint32       _pad2;
+	Float4x4     localToWorld;
+	Float4x4     prevLocalToWorld;
+};
+struct GPUSceneEvictTransformCommand
+{
+	uint32       transformIndex;
+};
+struct GPUSceneUpdateTransformCommand
+{
+	uint32       transformIndex;
 	uint32       _pad0;
 	uint32       _pad1;
 	uint32       _pad2;
