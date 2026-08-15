@@ -10,7 +10,7 @@
 
 class SceneProxy;
 class StackAllocator;
-class GPUSceneIndexAllocator;
+class GPUSceneAllocators;
 
 struct StaticMeshSection
 {
@@ -47,7 +47,7 @@ class StaticMesh
 public:
 	~StaticMesh();
 
-	void updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneIndexAllocator* gpuSceneItemIndexAllocator);
+	void updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocators* gpuSceneItemIndexAllocator);
 	void markToEvictFromGPUScene();
 	inline bool isMarkedToBeEvictedFromGPUScene() const { return gpuSceneResidency.phase == EGPUResidencyPhase::NeedToEvict; }
 	StaticMeshProxy* createStaticMeshProxy(StackAllocator* allocator) const;

@@ -43,6 +43,13 @@ private:
 	std::set<uint32> allocatedNumbers;
 };
 
+class GPUSceneAllocators
+{
+public:
+	GPUSceneIndexAllocator itemIndexAllocator;
+	GPUSceneIndexAllocator transformIndexAllocator; // #wip: Use this
+};
+
 // Main thread version of scene representation.
 class Scene
 {
@@ -71,5 +78,5 @@ private:
 
 	std::vector<StaticMesh*> staticMeshesToRemove;
 
-	GPUSceneIndexAllocator gpuSceneItemIndexAllocator;
+	GPUSceneAllocators gpuSceneAllocators;
 };

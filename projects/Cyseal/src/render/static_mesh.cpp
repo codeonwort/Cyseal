@@ -94,7 +94,7 @@ StaticMesh::~StaticMesh()
 	}
 }
 
-void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneIndexAllocator* gpuSceneItemIndexAllocator)
+void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocators* gpuSceneAllocators)
 {
 	// NOTE: activeLOD should have been updated already.
 
@@ -144,7 +144,7 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneIndexAl
 				for (size_t i = 0; i < numSections; ++i)
 				{
 					const StaticMeshSection& section = sections[i];
-					const uint32 itemIx = gpuSceneItemIndexAllocator->allocate();
+					const uint32 itemIx = gpuSceneAllocators->itemIndexAllocator.allocate();
 					gpuSceneResidency.itemIndices[i] = itemIx;
 
 					GPUSceneAllocCommand allocCmd{
@@ -170,7 +170,7 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneIndexAl
 			for (size_t i = 0; i < numSections; ++i)
 			{
 				const uint32 itemIx = gpuSceneResidency.itemIndices[i];
-				gpuSceneItemIndexAllocator->deallocate(itemIx);
+				gpuSceneAllocators->itemIndexAllocator.deallocate(itemIx);
 
 				GPUSceneEvictCommand cmd{
 					.sceneItemIndex = itemIx
@@ -189,7 +189,7 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneIndexAl
 			for (size_t i = 0; i < gpuSceneResidency.itemIndices.size(); ++i)
 			{
 				const uint32 itemIx = gpuSceneResidency.itemIndices[i];
-				gpuSceneItemIndexAllocator->deallocate(itemIx);
+				gpuSceneAllocators->itemIndexAllocator.deallocate(itemIx);
 
 				GPUSceneEvictCommand cmd{
 					.sceneItemIndex = itemIx
@@ -205,7 +205,7 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneIndexAl
 			for (size_t i = 0; i < numSections; ++i)
 			{
 				const StaticMeshSection& section = sections[i];
-				const uint32 itemIx = gpuSceneItemIndexAllocator->allocate();
+				const uint32 itemIx = gpuSceneAllocators->itemIndexAllocator.allocate();
 				gpuSceneResidency.itemIndices[i] = itemIx;
 
 				GPUSceneAllocCommand allocCmd{
