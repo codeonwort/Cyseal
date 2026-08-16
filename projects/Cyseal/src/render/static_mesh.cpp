@@ -219,23 +219,9 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 				};
 				sceneProxy->gpuSceneEvictMaterialCommands.emplace_back(materialCmd);
 			}
-#if 0 // Each transform index is unique for each static mesh, so no need to reallocate.
-			// Deallocate transform.
-			{
-				gpuSceneAllocators->transformIndexAllocator.deallocate(gpuSceneResidency.transformIndex);
-			}
-			// Allocate transform.
-			{
-				gpuSceneResidency.transformIndex = gpuSceneAllocators->transformIndexAllocator.allocate();
 
-				GPUSceneTransformCommand cmd{
-					.transformIndex   = gpuSceneResidency.transformIndex,
-					.localToWorld     = transform.getMatrix(),
-					.prevLocalToWorld = prevModelMatrix,
-				};
-				sceneProxy->gpuSceneTransformCommands.emplace_back(cmd);
-			}
-#endif
+			// Each transform index is unique for each static mesh, so no need to reallocate. //
+			
 			// Allocate things per section.
 			gpuSceneResidency.itemIndices.resize(numSections);
 			for (size_t i = 0; i < numSections; ++i)
