@@ -199,16 +199,20 @@ void GPUScene::renderGPUScene(RenderCommandList* commandList, const FrameInfo& f
 		return;
 	}
 
-	uint32 maxElements = numMeshSections;
-	if (scene->gpuSceneItemMaxValidIndex != 0xffffffff && scene->gpuSceneItemMaxValidIndex + 1 > maxElements)
-	{
-		maxElements = scene->gpuSceneItemMaxValidIndex + 1;
-	}
+	auto computeMaxElements = [](uint32 actualCount, uint32 allocatorMaxIndex) {
+		if (allocatorMaxIndex != 0xffffffff && allocatorMaxIndex + 1 > actualCount)
+		{
+			return allocatorMaxIndex + 1;
+		}
+		return actualCount;
 
-	resizeGPUSceneBuffer(commandList, maxElements);
+	};
+
+	uint32 maxElements = computeMaxElements(numMeshSections, scene->gpuSceneItemMaxValidIndex);
+	uint32 maxTransformElements = computeMaxElements(numStaticMeshes, scene->gpuSceneTransformMaxValidIndex);
+
+	resizeGPUSceneItemAndTransformBuffers(commandList, maxElements, maxTransformElements);
 	resizeGPUSceneCommandBuffers(frameInfo, scene);
-
-	// #wip: transform buffer is resized at resizeGPUSceneBuffer(). Separate it here?
 	resizeTransformCommandBuffers(frameInfo, scene);
 
 	resizeMaterialBuffer(commandList, maxElements);
@@ -334,14 +338,8 @@ uint32 GPUScene::getDrawcallArgumentsStride() const
 	return sizeof(indirectDraw::StaticMeshDrawcall);
 }
 
-void GPUScene::resizeGPUSceneBuffer(RenderCommandList* commandList, uint32 maxElements)
+void GPUScene::resizeGPUSceneItemAndTransformBuffers(RenderCommandList* commandList, uint32 inMaxElements, uint32 inMaxTransformElements)
 {
-	if (gpuSceneMaxElements >= maxElements)
-	{
-		return;
-	}
-	gpuSceneMaxElements = maxElements;
-
 	struct RecreateInfo
 	{
 		UniquePtr<Buffer>&              buffer;
@@ -376,8 +374,8 @@ void GPUScene::resizeGPUSceneBuffer(RenderCommandList* commandList, uint32 maxEl
 		info.buffer->setDebugName(info.bufferName);
 
 		uint64 bufferSize = info.buffer->getCreateParams().sizeInBytes;
-		CYLOG(LogGPUScene, Log, L"Resize %s: %llu bytes (%.3f MiB)",
-			info.bufferName, bufferSize, (double)bufferSize / (1024.0f * 1024.0f));
+		CYLOG(LogGPUScene, Log, L"Resize %s: count=%u, %llu bytes (%.3f MiB)",
+			info.bufferName, info.maxElements, bufferSize, (double)bufferSize / (1024.0f * 1024.0f));
 
 		if (oldBuffer != nullptr)
 		{
@@ -413,24 +411,32 @@ void GPUScene::resizeGPUSceneBuffer(RenderCommandList* commandList, uint32 maxEl
 		info.uav = UniquePtr<UnorderedAccessView>(device->createUAV(info.buffer.get(), uavDesc));
 	};
 
-	recreateFn(RecreateInfo{
-		.buffer          = gpuSceneBuffer,
-		.srv             = gpuSceneBufferSRV,
-		.uav             = gpuSceneBufferUAV,
-		.bufferName      = L"Buffer_GPUScene",
-		.oldBufferRename = L"Buffer_GPUScene_MarkedForDeath",
-		.viewStride      = sizeof(GPUSceneItem),
-		.maxElements     = gpuSceneMaxElements,
-	});
-	recreateFn(RecreateInfo{
-		.buffer          = transformBuffer,
-		.srv             = transformBufferSRV,
-		.uav             = transformBufferUAV,
-		.bufferName      = L"Buffer_Transform",
-		.oldBufferRename = L"Buffer_Transform_MarkedForDeath",
-		.viewStride      = sizeof(TransformItem),
-		.maxElements     = gpuSceneMaxElements,
-	});
+	if (gpuSceneMaxElements < inMaxElements)
+	{
+		gpuSceneMaxElements = inMaxElements;
+		recreateFn(RecreateInfo{
+			.buffer          = gpuSceneBuffer,
+			.srv             = gpuSceneBufferSRV,
+			.uav             = gpuSceneBufferUAV,
+			.bufferName      = L"Buffer_GPUScene",
+			.oldBufferRename = L"Buffer_GPUScene_MarkedForDeath",
+			.viewStride      = sizeof(GPUSceneItem),
+			.maxElements     = gpuSceneMaxElements,
+		});
+	}
+	if (transformMaxElements < inMaxTransformElements)
+	{
+		transformMaxElements = inMaxTransformElements;
+		recreateFn(RecreateInfo{
+			.buffer          = transformBuffer,
+			.srv             = transformBufferSRV,
+			.uav             = transformBufferUAV,
+			.bufferName      = L"Buffer_Transform",
+			.oldBufferRename = L"Buffer_Transform_MarkedForDeath",
+			.viewStride      = sizeof(TransformItem),
+			.maxElements     = transformMaxElements,
+		});
+	}
 }
 
 void GPUScene::resizeGPUSceneCommandBuffers(const FrameInfo& frameInfo, const SceneProxy* scene)

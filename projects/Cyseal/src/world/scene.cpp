@@ -76,15 +76,17 @@ SceneProxy* Scene::createProxy()
 		sm->savePrevTransform();
 	}
 
-	proxy->sun                       = sun;
-	proxy->skyboxTexture             = skyboxTexture ? skyboxTexture->getGPUResource() : nullptr;
-	proxy->staticMeshes              = std::move(staticMeshProxyList);
-	proxy->bRebuildGPUScene          = bRebuildGPUScene;
-	proxy->bRebuildRaytracingScene   = bRebuildRaytracingScene;
-	proxy->totalMeshSectionsLOD0     = totalMeshSectionsLOD0;
-	proxy->sceneItemsPerPipeline     = std::move(sceneItemsPerPipeline);
-	proxy->gpuSceneItemMinValidIndex = gpuSceneAllocators.itemIndexAllocator.getMinValidIndex();
-	proxy->gpuSceneItemMaxValidIndex = gpuSceneAllocators.itemIndexAllocator.getMaxValidIndex();
+	proxy->sun                            = sun;
+	proxy->skyboxTexture                  = skyboxTexture ? skyboxTexture->getGPUResource() : nullptr;
+	proxy->staticMeshes                   = std::move(staticMeshProxyList);
+	proxy->bRebuildGPUScene               = bRebuildGPUScene;
+	proxy->bRebuildRaytracingScene        = bRebuildRaytracingScene;
+	proxy->totalMeshSectionsLOD0          = totalMeshSectionsLOD0;
+	proxy->sceneItemsPerPipeline          = std::move(sceneItemsPerPipeline);
+	proxy->gpuSceneItemMinValidIndex      = gpuSceneAllocators.itemIndexAllocator.getMinValidIndex();
+	proxy->gpuSceneItemMaxValidIndex      = gpuSceneAllocators.itemIndexAllocator.getMaxValidIndex();
+	proxy->gpuSceneTransformMinValidIndex = gpuSceneAllocators.transformIndexAllocator.getMinValidIndex();
+	proxy->gpuSceneTransformMaxValidIndex = gpuSceneAllocators.transformIndexAllocator.getMaxValidIndex();
 
 	// Clear flags
 	bRebuildGPUScene = false;

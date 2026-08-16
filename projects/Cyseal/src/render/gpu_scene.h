@@ -56,7 +56,7 @@ private:
 	void initializeMaterialBufferPipeline();
 	void initializeDrawcallPipeline();
 
-	void resizeGPUSceneBuffer(RenderCommandList* commandList, uint32 maxElements);
+	void resizeGPUSceneItemAndTransformBuffers(RenderCommandList* commandList, uint32 maxElements, uint32 maxTransformElements);
 	void resizeGPUSceneCommandBuffers(const FrameInfo& frameInfo, const SceneProxy* scene);
 	void executeGPUSceneCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene);
 
@@ -93,6 +93,7 @@ private:
 	UniquePtr<ShaderResourceView>         gpuSceneBufferSRV;
 	UniquePtr<UnorderedAccessView>        gpuSceneBufferUAV;
 
+	uint32                                transformMaxElements = 0;
 	UniquePtr<Buffer>                     transformBuffer; // transformBuffer[gpuSceneItem.transformIx] = transform
 	UniquePtr<ShaderResourceView>         transformBufferSRV;
 	UniquePtr<UnorderedAccessView>        transformBufferUAV;
