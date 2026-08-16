@@ -27,7 +27,7 @@ static uint32 packIndexSizeAndFormat(uint32 size, EPixelFormat format)
 	return (formatId << 30) | size;
 }
 
-static GPUSceneItem createGPUSceneItem(const StaticMeshSection& section, const Matrix& localToWorld, const Matrix& prevLocalToWorld)
+static GPUSceneItem createGPUSceneItem(const StaticMeshSection& section, const Matrix& localToWorld, const Matrix& prevLocalToWorld, uint32 transformIndex)
 {
 	VertexBuffer* posBuffer = section.positionBuffer->getGPUResource().get();
 	VertexBuffer* nonPosBuffer = section.nonPositionBuffer->getGPUResource().get();
@@ -45,6 +45,7 @@ static GPUSceneItem createGPUSceneItem(const StaticMeshSection& section, const M
 		.nonPositionCountAndStridePacked = packVertexCountAndStride(nonPosBuffer->getVertexCount(), nonPosBuffer->getBufferStrideInBytes()),
 		.indexSizeAndFormatPacked        = packIndexSizeAndFormat(ixBuffer->getBufferSizeInBytes(), ixBuffer->getIndexFormat()),
 		.indexCount                      = ixBuffer->getIndexCount(),
+		.transformIndex                  = transformIndex,
 		.flags                           = GPUSceneItem::FlagBits::IsValid,
 	};
 }
@@ -140,27 +141,6 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 				{
 					break;
 				}
-				// Allocate things per section.
-				gpuSceneResidency.itemIndices.resize(numSections);
-				for (size_t i = 0; i < numSections; ++i)
-				{
-					const StaticMeshSection& section = sections[i];
-					const uint32 itemIx = gpuSceneAllocators->itemIndexAllocator.allocate();
-					gpuSceneResidency.itemIndices[i] = itemIx;
-
-					GPUSceneAllocCommand allocCmd{
-						.sceneItemIndex = itemIx,
-						.sceneItem      = createGPUSceneItem(section, transform.getMatrix(), prevModelMatrix),
-					};
-					sceneProxy->gpuSceneAllocCommands.emplace_back(allocCmd);
-
-					GPUSceneMaterialCommand materialCmd{
-						.sceneItemIndex = itemIx,
-						.materialData   = createMaterialConstants(section.material.get(), itemIx),
-					};
-					sceneProxy->gpuSceneMaterialCommands.emplace_back(materialCmd);
-					sceneProxy->gpuSceneAlbedoTextures.push_back(getAlbedoTexture(section.material));
-				}
 				// Allocate transform.
 				{
 					gpuSceneResidency.transformIndex = gpuSceneAllocators->transformIndexAllocator.allocate();
@@ -171,6 +151,27 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 						.prevLocalToWorld = prevModelMatrix,
 					};
 					sceneProxy->gpuSceneTransformCommands.emplace_back(cmd);
+				}
+				// Allocate things per section.
+				gpuSceneResidency.itemIndices.resize(numSections);
+				for (size_t i = 0; i < numSections; ++i)
+				{
+					const StaticMeshSection& section = sections[i];
+					const uint32 itemIx = gpuSceneAllocators->itemIndexAllocator.allocate();
+					gpuSceneResidency.itemIndices[i] = itemIx;
+
+					GPUSceneAllocCommand allocCmd{
+						.sceneItemIndex = itemIx,
+						.sceneItem      = createGPUSceneItem(section, transform.getMatrix(), prevModelMatrix, gpuSceneResidency.transformIndex),
+					};
+					sceneProxy->gpuSceneAllocCommands.emplace_back(allocCmd);
+
+					GPUSceneMaterialCommand materialCmd{
+						.sceneItemIndex = itemIx,
+						.materialData   = createMaterialConstants(section.material.get(), itemIx),
+					};
+					sceneProxy->gpuSceneMaterialCommands.emplace_back(materialCmd);
+					sceneProxy->gpuSceneAlbedoTextures.push_back(getAlbedoTexture(section.material));
 				}
 				gpuSceneResidency.phase = EGPUResidencyPhase::Allocated;
 			}
@@ -220,30 +221,10 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 				};
 				sceneProxy->gpuSceneEvictMaterialCommands.emplace_back(materialCmd);
 			}
+#if 0 // Each transform index is unique for each static mesh, so no need to reallocate.
 			// Deallocate transform.
 			{
 				gpuSceneAllocators->transformIndexAllocator.deallocate(gpuSceneResidency.transformIndex);
-			}
-			// Allocate things per section.
-			gpuSceneResidency.itemIndices.resize(numSections);
-			for (size_t i = 0; i < numSections; ++i)
-			{
-				const StaticMeshSection& section = sections[i];
-				const uint32 itemIx = gpuSceneAllocators->itemIndexAllocator.allocate();
-				gpuSceneResidency.itemIndices[i] = itemIx;
-
-				GPUSceneAllocCommand allocCmd{
-					.sceneItemIndex = itemIx,
-					.sceneItem      = createGPUSceneItem(section, transform.getMatrix(), prevModelMatrix),
-				};
-				sceneProxy->gpuSceneAllocCommands.emplace_back(allocCmd);
-
-				GPUSceneMaterialCommand materialCmd{
-					.sceneItemIndex = itemIx,
-					.materialData   = createMaterialConstants(section.material.get(), itemIx)
-				};
-				sceneProxy->gpuSceneMaterialCommands.emplace_back(materialCmd);
-				sceneProxy->gpuSceneAlbedoTextures.push_back(getAlbedoTexture(section.material));
 			}
 			// Allocate transform.
 			{
@@ -255,6 +236,28 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 					.prevLocalToWorld = prevModelMatrix,
 				};
 				sceneProxy->gpuSceneTransformCommands.emplace_back(cmd);
+			}
+#endif
+			// Allocate things per section.
+			gpuSceneResidency.itemIndices.resize(numSections);
+			for (size_t i = 0; i < numSections; ++i)
+			{
+				const StaticMeshSection& section = sections[i];
+				const uint32 itemIx = gpuSceneAllocators->itemIndexAllocator.allocate();
+				gpuSceneResidency.itemIndices[i] = itemIx;
+
+				GPUSceneAllocCommand allocCmd{
+					.sceneItemIndex = itemIx,
+					.sceneItem      = createGPUSceneItem(section, transform.getMatrix(), prevModelMatrix, gpuSceneResidency.transformIndex),
+				};
+				sceneProxy->gpuSceneAllocCommands.emplace_back(allocCmd);
+
+				GPUSceneMaterialCommand materialCmd{
+					.sceneItemIndex = itemIx,
+					.materialData   = createMaterialConstants(section.material.get(), itemIx)
+				};
+				sceneProxy->gpuSceneMaterialCommands.emplace_back(materialCmd);
+				sceneProxy->gpuSceneAlbedoTextures.push_back(getAlbedoTexture(section.material));
 			}
 			gpuSceneResidency.phase = EGPUResidencyPhase::Allocated;
 			break;
