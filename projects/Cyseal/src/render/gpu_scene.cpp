@@ -75,11 +75,9 @@ void GPUScene::initializeSceneBufferPipeline()
 
 	gpuSceneEvictCommandBuffer.initialize(maxFramesInFlight);
 	gpuSceneAllocCommandBuffer.initialize(maxFramesInFlight);
-	gpuSceneUpdateCommandBuffer.initialize(maxFramesInFlight);
 
 	gpuSceneEvictCommandBufferSRV.initialize(maxFramesInFlight);
 	gpuSceneAllocCommandBufferSRV.initialize(maxFramesInFlight);
-	gpuSceneUpdateCommandBufferSRV.initialize(maxFramesInFlight);
 
 	passDescriptor.initialize(L"GPUScene", maxFramesInFlight, 0);
 
@@ -101,17 +99,6 @@ void GPUScene::initializeSceneBufferPipeline()
 		shader->loadFromFile(L"gpu_scene.hlsl", "mainCS", { L"COMMAND_TYPE=1" });
 
 		allocPipelineState = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
-			ComputePipelineDesc{ .cs = shader, .nodeMask = 0, }
-		));
-
-		delete shader;
-	}
-	{
-		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "GPUSceneUpdateCS");
-		shader->declarePushConstants({ { "pushConstants", 1} });
-		shader->loadFromFile(L"gpu_scene.hlsl", "mainCS", { L"COMMAND_TYPE=2" });
-
-		updatePipelineState = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
 			ComputePipelineDesc{ .cs = shader, .nodeMask = 0, }
 		));
 
@@ -457,14 +444,6 @@ void GPUScene::resizeGPUSceneCommandBuffers(const FrameInfo& frameInfo, const Sc
 		.commandName = L"GPUSceneAllocCommand",
 		.frameIndex  = frameInfo.frameIndex,
 	});
-	resizeCommandBufferUtil(ResizeCommandBufferParams{
-		.buffer      = gpuSceneUpdateCommandBuffer[frameInfo.frameIndex],
-		.srv         = gpuSceneUpdateCommandBufferSRV[frameInfo.frameIndex],
-		.stride      = (uint32)sizeof(GPUSceneUpdateCommand),
-		.count       = (uint32)scene->gpuSceneUpdateCommands.size(),
-		.commandName = L"GPUSceneUpdateCommand",
-		.frameIndex  = frameInfo.frameIndex,
-	});
 }
 
 void GPUScene::executeGPUSceneCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene)
@@ -477,7 +456,6 @@ void GPUScene::executeGPUSceneCommands(RenderCommandList* commandList, const Fra
 	Buffer* buffers[] = {
 		gpuSceneEvictCommandBuffer.at(frameInfo.frameIndex),
 		gpuSceneAllocCommandBuffer.at(frameInfo.frameIndex),
-		gpuSceneUpdateCommandBuffer.at(frameInfo.frameIndex),
 	};
 	for (size_t i = 0; i < _countof(buffers); ++i)
 	{
@@ -490,7 +468,7 @@ void GPUScene::executeGPUSceneCommands(RenderCommandList* commandList, const Fra
 		uint32 requiredVolatiles = 0;
 		requiredVolatiles += 1; // gpuSceneBuffer
 		requiredVolatiles += 1; // commandBuffer
-		passDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles * 3);
+		passDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles * 2);
 	}
 
 	auto sceneBufferUAV = gpuSceneBufferUAV.get();
@@ -546,9 +524,6 @@ void GPUScene::executeGPUSceneCommands(RenderCommandList* commandList, const Fra
 	fn(scene->gpuSceneAllocCommands, gpuSceneAllocCommandBuffer.at(frameInfo.frameIndex),
 		gpuSceneAllocCommandBufferSRV.at(frameInfo.frameIndex), allocPipelineState.get(),
 		"GPUSceneAllocItems");
-	fn(scene->gpuSceneUpdateCommands, gpuSceneUpdateCommandBuffer.at(frameInfo.frameIndex),
-		gpuSceneUpdateCommandBufferSRV.at(frameInfo.frameIndex), updatePipelineState.get(),
-		"GPUSceneUpdateItems");
 
 	BufferBarrierAuto barriersAfter[] = {
 		{ EBarrierSync::ALL_SHADING, EBarrierAccess::SHADER_RESOURCE, gpuSceneBuffer.get() },

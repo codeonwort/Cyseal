@@ -103,15 +103,12 @@ private:
 
 	UniquePtr<ComputePipelineState>       evictPipelineState;
 	UniquePtr<ComputePipelineState>       allocPipelineState;
-	UniquePtr<ComputePipelineState>       updatePipelineState;
-	VolatileDescriptorHelper              passDescriptor; // For all 3 pipelines above
+	VolatileDescriptorHelper              passDescriptor; // For all 2 pipelines above
 
 	BufferedUniquePtr<Buffer>             gpuSceneEvictCommandBuffer;
 	BufferedUniquePtr<Buffer>             gpuSceneAllocCommandBuffer;
-	BufferedUniquePtr<Buffer>             gpuSceneUpdateCommandBuffer;
 	BufferedUniquePtr<ShaderResourceView> gpuSceneEvictCommandBufferSRV;
 	BufferedUniquePtr<ShaderResourceView> gpuSceneAllocCommandBufferSRV;
-	BufferedUniquePtr<ShaderResourceView> gpuSceneUpdateCommandBufferSRV;
 
 	// ----------------------------------------------
 	// Transform commands

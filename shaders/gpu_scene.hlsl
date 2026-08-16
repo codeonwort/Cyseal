@@ -2,7 +2,6 @@
 
 #define COMMAND_TYPE_EVICT  0
 #define COMMAND_TYPE_ALLOC  1
-#define COMMAND_TYPE_UPDATE 2
 
 struct GPUSceneAllocCommand
 {
@@ -16,15 +15,6 @@ struct GPUSceneEvictCommand
 {
 	uint         sceneItemIndex;
 };
-struct GPUSceneUpdateCommand
-{
-	uint         sceneItemIndex;
-	uint         _pad0;
-	uint         _pad1;
-	uint         _pad2;
-	float4x4     localToWorld;
-	float4x4     prevLocalToWorld;
-};
 
 #if !defined(COMMAND_TYPE)
 	#error COMMAND_TYPE was not defined
@@ -32,8 +22,6 @@ struct GPUSceneUpdateCommand
 	#define COMMAND_STRUCT GPUSceneEvictCommand
 #elif COMMAND_TYPE == COMMAND_TYPE_ALLOC
 	#define COMMAND_STRUCT GPUSceneAllocCommand
-#elif COMMAND_TYPE == COMMAND_TYPE_UPDATE
-	#define COMMAND_STRUCT GPUSceneUpdateCommand
 #endif
 
 // ------------------------------------------------------------------------
@@ -71,12 +59,5 @@ void mainCS(uint3 tid: SV_DispatchThreadID)
 #elif COMMAND_TYPE == COMMAND_TYPE_ALLOC
 	GPUSceneAllocCommand cmd = commandBuffer.Load(commandID);
     gpuSceneBuffer[cmd.sceneItemIndex] = cmd.sceneItem;
-	
-#elif COMMAND_TYPE == COMMAND_TYPE_UPDATE
-	GPUSceneUpdateCommand cmd = commandBuffer.Load(commandID);
-	GPUSceneItem item = gpuSceneBuffer[cmd.sceneItemIndex];
-	item.localToWorld = cmd.localToWorld;
-	item.prevLocalToWorld = cmd.prevLocalToWorld;
-    gpuSceneBuffer[cmd.sceneItemIndex] = item;
 #endif
 }

@@ -272,14 +272,6 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 				const StaticMeshSection& section = sections[i];
 				const uint32 itemIx = gpuSceneResidency.itemIndices[i];
 
-				// #wip: Replace with GPUSceneUpdateTransformCommand
-				GPUSceneUpdateCommand cmd{
-					.sceneItemIndex   = itemIx,
-					.localToWorld     = transform.getMatrix(),
-					.prevLocalToWorld = prevModelMatrix,
-				};
-				sceneProxy->gpuSceneUpdateCommands.emplace_back(cmd);
-
 				GPUSceneEvictMaterialCommand evictMaterialCmd{
 					.sceneItemIndex = itemIx
 				};
