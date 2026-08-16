@@ -152,6 +152,7 @@ void RayTracedShadowsPass::renderRayTracedShadows(RenderCommandList* commandList
 		SPT.byteAddressBuffer("gIndexBuffer", gIndexBufferPool->getByteAddressBufferView());
 		SPT.byteAddressBuffer("gVertexBuffer", gVertexBufferPool->getByteAddressBufferView());
 		SPT.structuredBuffer("gpuSceneBuffer", gpuScene->getGPUSceneBufferSRV());
+		SPT.structuredBuffer("transformBuffer", passInput.gpuScene->getTransformBufferSRV());
 		SPT.rwTexture("renderTarget", passInput.shadowMaskUAV);
 
 		uint32 requiredVolatiles = SPT.totalDescriptors();

@@ -60,7 +60,7 @@ SceneProxy* Scene::createProxy()
 	for (StaticMesh* sm : staticMeshesToRemove)
 	{
 		CHECK(sm->isMarkedToBeEvictedFromGPUScene());
-		sm->updateGPUSceneResidency(proxy, &gpuSceneItemIndexAllocator);
+		sm->updateGPUSceneResidency(proxy, &gpuSceneAllocators);
 	}
 	staticMeshesToRemove.clear();
 
@@ -68,7 +68,7 @@ SceneProxy* Scene::createProxy()
 	uint32 totalMeshSectionsLOD0 = 0;
 	for (StaticMesh* sm : staticMeshes)
 	{
-		sm->updateGPUSceneResidency(proxy, &gpuSceneItemIndexAllocator);
+		sm->updateGPUSceneResidency(proxy, &gpuSceneAllocators);
 		staticMeshProxyList.push_back(sm->createStaticMeshProxy(proxy->staticMeshProxyAllocator));
 
 		totalMeshSectionsLOD0 += (uint32)(sm->getSections(0).size());
@@ -76,15 +76,17 @@ SceneProxy* Scene::createProxy()
 		sm->savePrevTransform();
 	}
 
-	proxy->sun                       = sun;
-	proxy->skyboxTexture             = skyboxTexture ? skyboxTexture->getGPUResource() : nullptr;
-	proxy->staticMeshes              = std::move(staticMeshProxyList);
-	proxy->bRebuildGPUScene          = bRebuildGPUScene;
-	proxy->bRebuildRaytracingScene   = bRebuildRaytracingScene;
-	proxy->totalMeshSectionsLOD0     = totalMeshSectionsLOD0;
-	proxy->sceneItemsPerPipeline     = std::move(sceneItemsPerPipeline);
-	proxy->gpuSceneItemMinValidIndex = gpuSceneItemIndexAllocator.getMinValidIndex();
-	proxy->gpuSceneItemMaxValidIndex = gpuSceneItemIndexAllocator.getMaxValidIndex();
+	proxy->sun                            = sun;
+	proxy->skyboxTexture                  = skyboxTexture ? skyboxTexture->getGPUResource() : nullptr;
+	proxy->staticMeshes                   = std::move(staticMeshProxyList);
+	proxy->bRebuildGPUScene               = bRebuildGPUScene;
+	proxy->bRebuildRaytracingScene        = bRebuildRaytracingScene;
+	proxy->totalMeshSectionsLOD0          = totalMeshSectionsLOD0;
+	proxy->sceneItemsPerPipeline          = std::move(sceneItemsPerPipeline);
+	proxy->gpuSceneItemMinValidIndex      = gpuSceneAllocators.itemIndexAllocator.getMinValidIndex();
+	proxy->gpuSceneItemMaxValidIndex      = gpuSceneAllocators.itemIndexAllocator.getMaxValidIndex();
+	proxy->gpuSceneTransformMinValidIndex = gpuSceneAllocators.transformIndexAllocator.getMinValidIndex();
+	proxy->gpuSceneTransformMaxValidIndex = gpuSceneAllocators.transformIndexAllocator.getMaxValidIndex();
 
 	// Clear flags
 	bRebuildGPUScene = false;

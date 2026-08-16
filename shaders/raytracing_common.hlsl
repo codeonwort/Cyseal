@@ -33,6 +33,7 @@ namespace hwrt
 		uint primitiveIndex,
 		float2 barycentrics,
 		GPUSceneItem sceneItem,
+		GPUSceneTransform transform,
 		ByteAddressBuffer gVertexBuffer,
 		ByteAddressBuffer gIndexBuffer)
 	{
@@ -60,7 +61,7 @@ namespace hwrt
 		float2 texcoord = applyBarycentrics(bary, v0.texcoord, v1.texcoord, v2.texcoord);
 
 		float3 surfaceNormal = applyBarycentrics(bary, v0.normal, v1.normal, v2.normal);
-		surfaceNormal = normalize(transformDirection(surfaceNormal, sceneItem.localToWorld));
+		surfaceNormal = normalize(transformDirection(surfaceNormal, transform.localToWorld));
 
 		PrimitiveHitResult ret;
 		ret.texcoord = texcoord;

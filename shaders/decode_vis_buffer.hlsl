@@ -12,20 +12,21 @@ struct PushConstants
 };
 
 [[vk::push_constant]]
-ConstantBuffer<PushConstants>  pushConstants;
+ConstantBuffer<PushConstants>       pushConstants;
 
-ConstantBuffer<SceneUniform>   sceneUniform;
-ByteAddressBuffer              gIndexBuffer;
-ByteAddressBuffer              gVertexBuffer;
-StructuredBuffer<GPUSceneItem> gpuSceneBuffer;
-StructuredBuffer<Material>     materialBuffer;
+ConstantBuffer<SceneUniform>        sceneUniform;
+ByteAddressBuffer                   gIndexBuffer;
+ByteAddressBuffer                   gVertexBuffer;
+StructuredBuffer<GPUSceneItem>      gpuSceneBuffer;
+StructuredBuffer<GPUSceneTransform> transformBuffer;
+StructuredBuffer<Material>          materialBuffer;
 
-Texture2D                      sceneDepthTexture;
-Texture2D<uint>                visBufferTexture;
-RWTexture2D<float4>            rwBarycentricTexture;
-RWTexture2D<GBUFFER0_DATATYPE> rwVisGBuffer0Texture;
-RWTexture2D<GBUFFER1_DATATYPE> rwVisGBuffer1Texture;
-RWTexture2D<GBUFFER2_DATATYPE> rwVisGBuffer2Texture;
+Texture2D                           sceneDepthTexture;
+Texture2D<uint>                     visBufferTexture;
+RWTexture2D<float4>                 rwBarycentricTexture;
+RWTexture2D<GBUFFER0_DATATYPE>      rwVisGBuffer0Texture;
+RWTexture2D<GBUFFER1_DATATYPE>      rwVisGBuffer1Texture;
+RWTexture2D<GBUFFER2_DATATYPE>      rwVisGBuffer2Texture;
 
 Texture2D albedoTextures[TEMP_MAX_SRVS] : register(t0, space1); // bindless in another space
 SamplerState albedoSampler;
@@ -35,6 +36,8 @@ uint2 unpackTextureSize()
 	uint xy = pushConstants.packedTextureSize;
 	return uint2(xy & 0xffff, (xy >> 16) & 0xffff);
 }
+
+GPUSceneTransform getGPUSceneTransform(GPUSceneItem item) { return transformBuffer.Load(item.transformIndex); }
 
 // ------------------------------------------------------------------------
 // Kernel
@@ -73,6 +76,7 @@ PrimData fetchPrimitive(VisibilityBufferData visData)
 	uint primID = visData.primitiveID;
 	
 	GPUSceneItem sceneItem = gpuSceneBuffer.Load(objectID);
+	GPUSceneTransform transform = getGPUSceneTransform(sceneItem);
 	
 	// Byte offset of first index in gIndexBuffer
 	uint firstIndexOffset = primID * triangleIndexStride + sceneItem.indexBufferOffset;
@@ -100,7 +104,7 @@ PrimData fetchPrimitive(VisibilityBufferData visData)
 	primData.uv0 = v0.texcoord;
 	primData.uv1 = v1.texcoord;
 	primData.uv2 = v2.texcoord;
-	primData.localToWorld = sceneItem.localToWorld;
+	primData.localToWorld = transform.localToWorld;
 	return primData;
 }
 

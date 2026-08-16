@@ -39,8 +39,11 @@ ConstantBuffer<SceneUniform>            sceneUniform            : register(b0, s
 ByteAddressBuffer                       gIndexBuffer            : register(t0, space0);
 ByteAddressBuffer                       gVertexBuffer           : register(t1, space0);
 StructuredBuffer<GPUSceneItem>          gpuSceneBuffer          : register(t2, space0);
-RaytracingAccelerationStructure         rtScene                 : register(t3, space0);
+StructuredBuffer<GPUSceneTransform>     transformBuffer         : register(t3, space0);
+RaytracingAccelerationStructure         rtScene                 : register(t4, space0);
 RWTexture2D<float>                      renderTarget            : register(u0, space0);
+
+GPUSceneTransform getGPUSceneTransform(GPUSceneItem item) { return transformBuffer.Load(item.transformIndex); }
 
 // ---------------------------------------------------------
 // Local root signature (closest hit)
@@ -176,9 +179,10 @@ void MainClosestHit(inout RayPayload payload, in MyAttributes attr)
 {
 	uint objectID = g_closestHitCB.objectID;
 	GPUSceneItem sceneItem = gpuSceneBuffer[objectID];
+	GPUSceneTransform transform = getGPUSceneTransform(sceneItem);
 	
 	hwrt::PrimitiveHitResult hitResult = hwrt::onPrimitiveHit(
-		PrimitiveIndex(), attr.barycentrics, sceneItem, gVertexBuffer, gIndexBuffer);
+		PrimitiveIndex(), attr.barycentrics, sceneItem, transform, gVertexBuffer, gIndexBuffer);
 
 	// Output payload
 	payload.surfaceNormal = hitResult.surfaceNormal;

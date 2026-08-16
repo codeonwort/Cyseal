@@ -25,17 +25,19 @@ struct PushConstants
 };
 
 [[vk::push_constant]]
-ConstantBuffer<PushConstants>  pushConstants  : register(b0);
+ConstantBuffer<PushConstants>       pushConstants   : register(b0);
 
-ConstantBuffer<SceneUniform>   sceneUniform   : register(b1);
-StructuredBuffer<GPUSceneItem> gpuSceneBuffer : register(t0);
+ConstantBuffer<SceneUniform>        sceneUniform    : register(b1);
+StructuredBuffer<GPUSceneItem>      gpuSceneBuffer  : register(t0);
+StructuredBuffer<GPUSceneTransform> transformBuffer : register(t1);
 #if !DEPTH_PREPASS
-StructuredBuffer<Material>     materials      : register(t1);
-Texture2D                      shadowMask     : register(t2);
+StructuredBuffer<Material>          materials       : register(t2);
+Texture2D                           shadowMask      : register(t3);
 #endif
 
 uint getObjectId() { return pushConstants.objectId; }
 GPUSceneItem getGPUSceneItem() { return gpuSceneBuffer[pushConstants.objectId]; }
+GPUSceneTransform getGPUSceneTransform(GPUSceneItem item) { return transformBuffer.Load(item.transformIndex); }
 
 // ------------------------------------------------------------------------
 // Resource bindings (material-specific)
@@ -73,7 +75,8 @@ Interpolants mainVS(VertexInput input)
 	Interpolants output;
 
 	GPUSceneItem sceneItem = getGPUSceneItem();
-	float4x4 localToWorld = sceneItem.localToWorld;
+	GPUSceneTransform transform = getGPUSceneTransform(sceneItem);
+	float4x4 localToWorld = transform.localToWorld;
 
 	float4x4 MVP = mul(localToWorld, sceneUniform.viewProjMatrix);
 	output.svPosition = mul(float4(input.position, 1.0), MVP);
@@ -137,11 +140,12 @@ struct PixelOutput
 PixelOutput mainPS(Interpolants interpolants)
 {
 	GPUSceneItem sceneItem = getGPUSceneItem();
+	GPUSceneTransform transform = getGPUSceneTransform(sceneItem);
 	Material material = getMaterial();
 
 	// Variables
-	float3 P = mul(float4(interpolants.positionLS, 1.0), sceneItem.localToWorld).xyz;
-	float3 prevP = mul(float4(interpolants.positionLS, 1.0), sceneItem.prevLocalToWorld).xyz;
+	float3 P = mul(float4(interpolants.positionLS, 1.0), transform.localToWorld).xyz;
+	float3 prevP = mul(float4(interpolants.positionLS, 1.0), transform.prevLocalToWorld).xyz;
 	float3 N = normalize(interpolants.normalWS);
 	
 	// #todo-basepass: Flip N for double-sided materials.

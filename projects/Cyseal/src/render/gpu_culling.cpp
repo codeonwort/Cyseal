@@ -74,6 +74,7 @@ void GPUCulling::cullDrawCommands(RenderCommandList* commandList, const FrameInf
 	ShaderParameterTable SPT{};
 	SPT.pushConstants("pushConstants", &pushConst, sizeof(pushConst));
 	SPT.structuredBuffer("gpuSceneBuffer", gpuScene->getGPUSceneBufferSRV());
+	SPT.structuredBuffer("transformBuffer", gpuScene->getTransformBufferSRV());
 	SPT.structuredBuffer("drawCommandBuffer", indirectDrawBufferSRV);
 	SPT.rwStructuredBuffer("culledDrawCommandBuffer", culledIndirectDrawBufferUAV);
 	SPT.rwBuffer("culledDrawCounterBuffer", drawCounterBufferUAV);

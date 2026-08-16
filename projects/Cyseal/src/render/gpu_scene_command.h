@@ -10,9 +10,6 @@ struct GPUSceneItem
 		IsValid = 1 << 0, // If false, this item should be ignored when accessed from gpu scene buffer on GPU.
 	};
 
-	Float4x4 localToWorld;
-	Float4x4 prevLocalToWorld;
-
 	vec3     localMinBounds;
 	uint32   positionBufferOffset;
 
@@ -25,10 +22,17 @@ struct GPUSceneItem
 	uint32   indexSizeAndFormatPacked;
 
 	uint32   indexCount;
-	vec2     _pad0;
+	uint32   transformIndex; // transformBuffer[gpuSceneItem.transformIx]
+	uint32   _pad0;
 	FlagBits flags;
 };
 ENUM_CLASS_FLAGS(GPUSceneItem::FlagBits);
+
+struct TransformItem
+{
+	Float4x4 localToWorld;
+	Float4x4 prevLocalToWorld;
+};
 
 // Should match with definitions in gpu_scene.hlsl
 struct GPUSceneEvictCommand
@@ -43,9 +47,10 @@ struct GPUSceneAllocCommand
 	uint32       _pad2;
 	GPUSceneItem sceneItem;
 };
-struct GPUSceneUpdateCommand
+
+struct GPUSceneTransformCommand
 {
-	uint32       sceneItemIndex;
+	uint32       transformIndex;
 	uint32       _pad0;
 	uint32       _pad1;
 	uint32       _pad2;

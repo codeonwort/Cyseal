@@ -30,6 +30,8 @@ public:
 
 	uint32 gpuSceneItemMinValidIndex = 0xffffffff;
 	uint32 gpuSceneItemMaxValidIndex = 0xffffffff;
+	uint32 gpuSceneTransformMinValidIndex = 0xffffffff;
+	uint32 gpuSceneTransformMaxValidIndex = 0xffffffff;
 
 	StackAllocator* staticMeshProxyAllocator;
 
@@ -38,18 +40,19 @@ public:
 	{
 		return gpuSceneEvictCommands.size() > 0
 			|| gpuSceneAllocCommands.size() > 0
-			|| gpuSceneUpdateCommands.size() > 0
+			|| gpuSceneTransformCommands.size() > 0
 			|| gpuSceneEvictMaterialCommands.size() > 0
 			|| gpuSceneMaterialCommands.size() > 0;
 	}
 
-	std::vector<GPUSceneEvictCommand>         gpuSceneEvictCommands;
-	std::vector<GPUSceneAllocCommand>         gpuSceneAllocCommands;
-	std::vector<GPUSceneUpdateCommand>        gpuSceneUpdateCommands;
+	std::vector<GPUSceneEvictCommand>           gpuSceneEvictCommands;
+	std::vector<GPUSceneAllocCommand>           gpuSceneAllocCommands;
 
-	std::vector<GPUSceneEvictMaterialCommand> gpuSceneEvictMaterialCommands;
-	std::vector<GPUSceneMaterialCommand>      gpuSceneMaterialCommands;
-	std::vector<Texture*>                     gpuSceneAlbedoTextures; // For each material command
+	std::vector<GPUSceneTransformCommand>       gpuSceneTransformCommands;
 
-	std::vector<class MaterialAsset*>         dirtyMaterials; // Duplicate items might exist
+	std::vector<GPUSceneEvictMaterialCommand>   gpuSceneEvictMaterialCommands;
+	std::vector<GPUSceneMaterialCommand>        gpuSceneMaterialCommands;
+	std::vector<Texture*>                       gpuSceneAlbedoTextures; // For each material command
+
+	std::vector<class MaterialAsset*>           dirtyMaterials; // Duplicate items might exist
 };
