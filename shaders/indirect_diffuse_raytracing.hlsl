@@ -55,14 +55,15 @@ ConstantBuffer<PassUniform>             passUniform       : register(b1, space0)
 ByteAddressBuffer                       gIndexBuffer      : register(t0, space0);
 ByteAddressBuffer                       gVertexBuffer     : register(t1, space0);
 StructuredBuffer<GPUSceneItem>          gpuSceneBuffer    : register(t2, space0);
-StructuredBuffer<Material>              materials         : register(t3, space0);
-RaytracingAccelerationStructure         rtScene           : register(t4, space0);
-TextureCube                             skybox            : register(t5, space0);
-Texture3D                               stbnTexture       : register(t6, space0);
-Texture2D<GBUFFER0_DATATYPE>            gbuffer0          : register(t7, space0);
-Texture2D<GBUFFER1_DATATYPE>            gbuffer1          : register(t8, space0);
-Texture2D<GBUFFER2_DATATYPE>            gbuffer2          : register(t9, space0);
-Texture2D                               sceneDepthTexture : register(t10, space0);
+StructuredBuffer<GPUSceneTransform>     transformBuffer   : register(t3, space0);
+StructuredBuffer<Material>              materials         : register(t4, space0);
+RaytracingAccelerationStructure         rtScene           : register(t5, space0);
+TextureCube                             skybox            : register(t6, space0);
+Texture3D                               stbnTexture       : register(t7, space0);
+Texture2D<GBUFFER0_DATATYPE>            gbuffer0          : register(t8, space0);
+Texture2D<GBUFFER1_DATATYPE>            gbuffer1          : register(t9, space0);
+Texture2D<GBUFFER2_DATATYPE>            gbuffer2          : register(t10, space0);
+Texture2D                               sceneDepthTexture : register(t11, space0);
 RWTexture2D<float4>                     raytracingTexture : register(u0, space0);
 
 // Material resource binding
@@ -74,6 +75,8 @@ SamplerState albedoSampler : register(s0, space0);
 SamplerState skyboxSampler : register(s1, space0);
 SamplerState linearSampler : register(s2, space0);
 SamplerState pointSampler  : register(s3, space0);
+
+GPUSceneTransform getGPUSceneTransform(GPUSceneItem item) { return transformBuffer.Load(item.transformIndex); }
 
 // ---------------------------------------------------------
 // Local root signature (closest hit)
@@ -337,9 +340,10 @@ void MainClosestHit(inout RayPayload payload, in IntersectionAttributes attr)
 {
 	uint objectID = g_closestHitCB.objectID;
 	GPUSceneItem sceneItem = gpuSceneBuffer[objectID];
+	GPUSceneTransform transform = getGPUSceneTransform(sceneItem);
 
 	hwrt::PrimitiveHitResult hitResult = hwrt::onPrimitiveHit(
-		PrimitiveIndex(), attr.barycentrics, sceneItem, gVertexBuffer, gIndexBuffer);
+		PrimitiveIndex(), attr.barycentrics, sceneItem, transform, gVertexBuffer, gIndexBuffer);
 
 	Material material = materials[objectID];
 	// https://asawicki.info/news_1608_direct3d_12_-_watch_out_for_non-uniform_resource_index

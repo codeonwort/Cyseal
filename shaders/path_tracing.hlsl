@@ -51,17 +51,18 @@ struct ClosestHitPushConstants
 // ---------------------------------------------------------
 // Global root signature
 
-ConstantBuffer<SceneUniform>     sceneUniform         : register(b0, space0);
-ConstantBuffer<PassUniform>      passUniform          : register(b1, space0);
-RaytracingAccelerationStructure  rtScene              : register(t0, space0);
-ByteAddressBuffer                gIndexBuffer         : register(t1, space0);
-ByteAddressBuffer                gVertexBuffer        : register(t2, space0);
-StructuredBuffer<GPUSceneItem>   gpuSceneBuffer       : register(t3, space0);
-StructuredBuffer<Material>       materials            : register(t4, space0);
-TextureCube                      skybox               : register(t5, space0);
-Texture2D                        sceneDepthTexture    : register(t6, space0);
-RWTexture2D<float4>              rwRaytracingTexture0 : register(u0, space0);
-RWTexture2D<float4>              rwRaytracingTexture1 : register(u1, space0);
+ConstantBuffer<SceneUniform>        sceneUniform         : register(b0, space0);
+ConstantBuffer<PassUniform>         passUniform          : register(b1, space0);
+RaytracingAccelerationStructure     rtScene              : register(t0, space0);
+ByteAddressBuffer                   gIndexBuffer         : register(t1, space0);
+ByteAddressBuffer                   gVertexBuffer        : register(t2, space0);
+StructuredBuffer<GPUSceneItem>      gpuSceneBuffer       : register(t3, space0);
+StructuredBuffer<GPUSceneTransform> transformBuffer      : register(t4, space0);
+StructuredBuffer<Material>          materials            : register(t5, space0);
+TextureCube                         skybox               : register(t6, space0);
+Texture2D                           sceneDepthTexture    : register(t7, space0);
+RWTexture2D<float4>                 rwRaytracingTexture0 : register(u0, space0);
+RWTexture2D<float4>                 rwRaytracingTexture1 : register(u1, space0);
 
 // Material binding
 #define TEMP_MAX_SRVS 1024
@@ -70,6 +71,8 @@ Texture2D albedoTextures[TEMP_MAX_SRVS]     : register(t0, space3); // bindless 
 SamplerState albedoSampler : register(s0, space0);
 SamplerState skyboxSampler : register(s1, space0);
 SamplerState linearSampler : register(s2, space0);
+
+GPUSceneTransform getGPUSceneTransform(GPUSceneItem item) { return transformBuffer.Load(item.transformIndex); }
 
 // ---------------------------------------------------------
 // Local root signature (closest hit)
@@ -479,9 +482,10 @@ void MainClosestHit(inout RayPayload payload, in IntersectionAttributes attr)
 {
 	uint objectID = g_closestHitCB.objectID;
 	GPUSceneItem sceneItem = gpuSceneBuffer[objectID];
+	GPUSceneTransform transform = getGPUSceneTransform(sceneItem);
 
 	hwrt::PrimitiveHitResult hitResult = hwrt::onPrimitiveHit(
-		PrimitiveIndex(), attr.barycentrics, sceneItem, gVertexBuffer, gIndexBuffer);
+		PrimitiveIndex(), attr.barycentrics, sceneItem, transform, gVertexBuffer, gIndexBuffer);
 
 	Material material = materials[objectID];
 	Texture2D albedoTex = albedoTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
