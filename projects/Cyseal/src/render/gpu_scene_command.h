@@ -10,9 +10,6 @@ struct GPUSceneItem
 		IsValid = 1 << 0, // If false, this item should be ignored when accessed from gpu scene buffer on GPU.
 	};
 
-	Float4x4 localToWorld;
-	Float4x4 prevLocalToWorld;
-
 	vec3     localMinBounds;
 	uint32   positionBufferOffset;
 

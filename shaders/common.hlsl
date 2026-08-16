@@ -152,8 +152,6 @@ float getLinearDepth(float2 screenUV, float sceneDepth, float4x4 projInv)
 #define GPU_SCENE_ITEM_FLAG_BIT_IS_VALID (1 << 0)
 struct GPUSceneItem
 {
-	float4x4 localToWorld;
-	float4x4 prevLocalToWorld;
 	float3   localMinBounds;
 	uint     positionBufferOffset;
 	float3   localMaxBounds;

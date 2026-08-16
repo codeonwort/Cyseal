@@ -27,15 +27,13 @@ static uint32 packIndexSizeAndFormat(uint32 size, EPixelFormat format)
 	return (formatId << 30) | size;
 }
 
-static GPUSceneItem createGPUSceneItem(const StaticMeshSection& section, const Matrix& localToWorld, const Matrix& prevLocalToWorld, uint32 transformIndex)
+static GPUSceneItem createGPUSceneItem(const StaticMeshSection& section, uint32 transformIndex)
 {
 	VertexBuffer* posBuffer = section.positionBuffer->getGPUResource().get();
 	VertexBuffer* nonPosBuffer = section.nonPositionBuffer->getGPUResource().get();
 	IndexBuffer* ixBuffer = section.indexBuffer->getGPUResource().get();
 
 	return GPUSceneItem{
-		.localToWorld                    = localToWorld,
-		.prevLocalToWorld                = prevLocalToWorld,
 		.localMinBounds                  = section.localBounds.minBounds,
 		.positionBufferOffset            = (uint32)posBuffer->getBufferOffsetInBytes(), // #todo-gpuscene: uint64 offset
 		.localMaxBounds                  = section.localBounds.maxBounds,
@@ -162,7 +160,7 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 
 					GPUSceneAllocCommand allocCmd{
 						.sceneItemIndex = itemIx,
-						.sceneItem      = createGPUSceneItem(section, transform.getMatrix(), prevModelMatrix, gpuSceneResidency.transformIndex),
+						.sceneItem      = createGPUSceneItem(section, gpuSceneResidency.transformIndex),
 					};
 					sceneProxy->gpuSceneAllocCommands.emplace_back(allocCmd);
 
@@ -248,7 +246,7 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 
 				GPUSceneAllocCommand allocCmd{
 					.sceneItemIndex = itemIx,
-					.sceneItem      = createGPUSceneItem(section, transform.getMatrix(), prevModelMatrix, gpuSceneResidency.transformIndex),
+					.sceneItem      = createGPUSceneItem(section, gpuSceneResidency.transformIndex),
 				};
 				sceneProxy->gpuSceneAllocCommands.emplace_back(allocCmd);
 
