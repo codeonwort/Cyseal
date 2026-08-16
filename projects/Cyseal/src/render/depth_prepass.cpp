@@ -67,6 +67,7 @@ void DepthPrepass::renderDepthPrepass(RenderCommandList* commandList, const Fram
 		ShaderParameterTable SPT{};
 		SPT.constantBuffer("sceneUniform", passInput.sceneUniformBuffer);
 		SPT.structuredBuffer("gpuSceneBuffer", passInput.gpuScene->getGPUSceneBufferSRV());
+		SPT.structuredBuffer("transformBuffer", passInput.gpuScene->getTransformBufferSRV());
 
 		uint32 requiredVolatiles = SPT.totalDescriptors();
 		passDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles);
