@@ -559,7 +559,81 @@ void GPUScene::resizeTransformCommandBuffers(const FrameInfo& frameInfo, const S
 
 void GPUScene::executeTransformCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene)
 {
-	// #wip: executeTransformCommands
+	SCOPED_DRAW_EVENT(commandList, ExecuteGPUSceneTransformCommands);
+
+	std::vector<BufferBarrierAuto> barriersBefore = {
+		{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, transformBuffer.get() }
+	};
+	Buffer* buffers[] = {
+		transformCommandBuffer.at(frameInfo.frameIndex),
+	};
+	for (size_t i = 0; i < _countof(buffers); ++i)
+	{
+		if (buffers[i] == nullptr) continue;
+		barriersBefore.push_back({ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, buffers[i] });
+	}
+	commandList->barrierAuto((uint32)barriersBefore.size(), barriersBefore.data(), 0, nullptr, 0, nullptr);
+
+	uint32 requiredVolatiles = 0;
+	requiredVolatiles += 1; // transformBuffer
+	requiredVolatiles += 1; // commandBuffer
+	transformPassDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles);
+
+	auto transformBufferUAV = this->transformBufferUAV.get();
+	auto descriptorHeap = transformPassDescriptor.getDescriptorHeap(frameInfo);
+	DescriptorIndexTracker tracker{};
+
+	auto fn = [commandList, descriptorHeap, transformBufferUAV, &tracker]<typename TCommandType>(
+		const std::vector<TCommandType>& transformCommands,
+		Buffer*                          transformCommandBuffer,
+		ShaderResourceView*              transformCommandSRV,
+		ComputePipelineState*            pipelineState,
+		const char*                      drawEventName)
+	{
+		const uint32 count = (uint32)transformCommands.size();
+		if (count > 0)
+		{
+			char eventString[128];
+			sprintf_s(eventString, "%s (count=%u)", drawEventName, count);
+			SCOPED_DRAW_EVENT_STRING(commandList, eventString);
+
+			transformCommandBuffer->singleWriteToGPU(
+				commandList,
+				(void*)transformCommands.data(),
+				(uint32)(sizeof(transformCommands[0]) * count),
+				0);
+
+			BufferBarrierAuto cpuWriteBarrier{
+				EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, transformCommandBuffer
+			};
+			commandList->barrierAuto(1, &cpuWriteBarrier, 0, nullptr, 0, nullptr);
+
+			ShaderParameterTable SPT{};
+			SPT.pushConstant("pushConstants", count);
+			SPT.rwStructuredBuffer("transformBuffer", transformBufferUAV);
+			SPT.structuredBuffer("commandBuffer", transformCommandSRV);
+
+			commandList->setComputePipelineState(pipelineState);
+			commandList->bindComputeShaderParameters(pipelineState, &SPT, descriptorHeap, &tracker);
+			commandList->dispatchCompute(count, 1, 1);
+
+			// Needed if fn() is called multiple times for different types of commands.
+			//GlobalBarrier globalBarrier{
+			//	EBarrierSync::COMPUTE_SHADING, EBarrierSync::COMPUTE_SHADING,
+			//	EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::UNORDERED_ACCESS,
+			//};
+			//commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
+		}
+	};
+
+	fn(scene->gpuSceneTransformCommands, transformCommandBuffer.at(frameInfo.frameIndex),
+		transformCommandBufferSRV.at(frameInfo.frameIndex), transformPipelineState.get(),
+		"GPUSceneUpdateTransforms");
+
+	BufferBarrierAuto barriersAfter[] = {
+		{ EBarrierSync::ALL_SHADING, EBarrierAccess::SHADER_RESOURCE, transformBuffer.get() },
+	};
+	commandList->barrierAuto(_countof(barriersAfter), barriersAfter, 0, nullptr, 0, nullptr);
 }
 
 void GPUScene::resizeMaterialBuffer(RenderCommandList* commandList, uint32 maxElements)
