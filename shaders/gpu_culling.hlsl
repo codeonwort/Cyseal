@@ -13,12 +13,13 @@ struct PushConstants
 };
 
 [[vk::push_constant]]
-ConstantBuffer<PushConstants>    pushConstants;
+ConstantBuffer<PushConstants>       pushConstants;
 
-StructuredBuffer<GPUSceneItem>   gpuSceneBuffer;
-StructuredBuffer<IDrawCommand>   drawCommandBuffer;
-RWStructuredBuffer<IDrawCommand> culledDrawCommandBuffer;
-RWBuffer<uint>                   culledDrawCounterBuffer;
+StructuredBuffer<GPUSceneItem>      gpuSceneBuffer;
+StructuredBuffer<GPUSceneTransform> transformBuffer;
+StructuredBuffer<IDrawCommand>      drawCommandBuffer;
+RWStructuredBuffer<IDrawCommand>    culledDrawCommandBuffer;
+RWBuffer<uint>                      culledDrawCounterBuffer;
 
 // ------------------------------------------------------------------------
 // Compute shader
@@ -83,6 +84,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	IDrawCommand drawCmd = drawCommandBuffer.Load(pushConstants.drawIDOffset + tid.x);
 	uint objectID = drawCmd.sceneItemIndex;
 	GPUSceneItem sceneItem = gpuSceneBuffer.Load(objectID);
+	GPUSceneTransform transform = transformBuffer.Load(sceneItem.transformIndex);
 	
 	if ((sceneItem.flags & GPU_SCENE_ITEM_FLAG_BIT_IS_VALID) == 0)
 	{
@@ -92,7 +94,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	AABB worldBounds = calculateWorldBounds(
 		sceneItem.localMinBounds,
 		sceneItem.localMaxBounds,
-		sceneItem.localToWorld);
+		transform.localToWorld);
 	
 	bool bInFrustum = hitTest_AABB_frustum(worldBounds, pushConstants.cameraFrustum);
 	
