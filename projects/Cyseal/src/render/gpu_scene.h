@@ -36,6 +36,7 @@ public:
 
 	// Might return null if no gpu scene item was allocated yet.
 	ShaderResourceView* getGPUSceneBufferSRV() const;
+	ShaderResourceView* getTransformBufferSRV() const;
 
 	MaterialDescriptorsDesc queryMaterialDescriptors() const;
 

@@ -295,6 +295,11 @@ ShaderResourceView* GPUScene::getGPUSceneBufferSRV() const
 	return gpuSceneBufferSRV.get();
 }
 
+ShaderResourceView* GPUScene::getTransformBufferSRV() const
+{
+	return transformBufferSRV.get();
+}
+
 GPUScene::MaterialDescriptorsDesc GPUScene::queryMaterialDescriptors() const
 {
 	return MaterialDescriptorsDesc{
