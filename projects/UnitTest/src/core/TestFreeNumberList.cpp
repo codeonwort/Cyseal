@@ -92,5 +92,32 @@ namespace UnitTest
 				}
 			}
 		}
+
+		TEST_METHOD(ClearIsClear)
+		{
+			FreeNumberList fn(1000);
+			fn.allocateChunk(50);
+			fn.allocate();
+			uint32 x = fn.allocateChunk(50);
+			fn.allocate();
+			fn.deallocate(x);
+
+			fn.clear();
+			Assert::IsTrue(fn.isEmpty());
+		}
+
+		TEST_METHOD(AllocateChunk)
+		{
+			FreeNumberList fn(10);
+			uint32 n1 = fn.allocate();
+			uint32 n2_chunkSize = 5;
+			uint32 n2 = fn.allocateChunk(n2_chunkSize);
+			Assert::IsTrue(fn.deallocate(n1), L"Failed to deallocate a valid number");
+			for (uint32 i = 0; i < n2_chunkSize; ++i)
+			{
+				Assert::IsTrue(fn.deallocate(n2 + i), L"Failed to deallocate a valid number");
+			}
+			// #wip: Test deallocateChunk()
+		}
 	};
 }

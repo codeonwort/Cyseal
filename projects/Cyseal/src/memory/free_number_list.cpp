@@ -24,6 +24,10 @@ void FreeNumberList::clone(const FreeNumberList& src, FreeNumberList& dst)
 
 uint32 FreeNumberList::allocate()
 {
+	// #wip: Turned out I can resue exactly same algorithm for allocateChunk(). Thanks to the past me :p
+#if 1
+	return allocateChunk(1);
+#else
 	if (head == nullptr)
 	{
 		head = new(memoryTag) Range{ 1, 1, nullptr };
@@ -55,12 +59,42 @@ uint32 FreeNumberList::allocate()
 		cand = cand->next;
 	}
 	return 0;
+#endif
 }
 
 uint32 FreeNumberList::allocateChunk(uint32 count)
 {
-	// #wip: Implement allocateChunk
-	return uint32();
+	if (head == nullptr)
+	{
+		head = new(memoryTag) Range{ 1, count, nullptr };
+		return head->a;
+	}
+	else if (head->a > count)
+	{
+		head->a -= count;
+		return head->a;
+	}
+
+	Range* cand = head;
+	while (cand != nullptr)
+	{
+		if (cand->b == maxNumber) return 0;
+		Range* next = cand->next;
+		if (next == nullptr || cand->b < next->a - count)
+		{
+			uint32 freeNumber = cand->b + 1;
+			cand->b += count;
+			if (next != nullptr && cand->b == next->a)
+			{
+				cand->b = next->b;
+				cand->next = next->next;
+				delete next;
+			}
+			return freeNumber;
+		}
+		cand = cand->next;
+	}
+	return 0;
 }
 
 bool FreeNumberList::deallocate(uint32 number)
