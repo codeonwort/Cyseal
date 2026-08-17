@@ -110,6 +110,7 @@ namespace UnitTest
 		{
 			FreeNumberList fn(10);
 			uint32 n1 = fn.allocate();
+			// Allocate chunk but deallocate one by one.
 			uint32 n2_chunkSize = 5;
 			uint32 n2 = fn.allocateChunk(n2_chunkSize);
 			Assert::IsTrue(fn.deallocate(n1), L"Failed to deallocate a valid number");
@@ -117,7 +118,18 @@ namespace UnitTest
 			{
 				Assert::IsTrue(fn.deallocate(n2 + i), L"Failed to deallocate a valid number");
 			}
-			// #wip: Test deallocateChunk()
+			// Allocate and deallocate chunk.
+			uint32 n3_chunkSize = 7;
+			uint32 n3 = fn.allocateChunk(n3_chunkSize);
+			Assert::IsTrue(fn.deallocateChunk(n3, n3_chunkSize), L"Failed to deallocate a valid number");
+		}
+
+		TEST_METHOD(DeallocateChunkOutOfBounds)
+		{
+			FreeNumberList fn(100);
+			Assert::IsFalse(fn.deallocateChunk(1, 1), L"Succeeded to deallocate an invalid chunk");
+			uint32 n = fn.allocateChunk(50);
+			Assert::IsFalse(fn.deallocateChunk(n, 70), L"Succeeded to deallocate an invalid chunk");
 		}
 	};
 }

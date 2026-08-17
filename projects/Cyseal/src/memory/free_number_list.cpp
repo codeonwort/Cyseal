@@ -99,6 +99,9 @@ uint32 FreeNumberList::allocateChunk(uint32 count)
 
 bool FreeNumberList::deallocate(uint32 number)
 {
+#if 1
+	return deallocateChunk(number, 1);
+#else
 	if (number > maxNumber) return false; // early exit
 
 	Range* candPrev = nullptr;
@@ -133,11 +136,51 @@ bool FreeNumberList::deallocate(uint32 number)
 		cand = cand->next;
 	}
 	return false;
+#endif
 }
 
 bool FreeNumberList::deallocateChunk(uint32 startNumber, uint32 count)
 {
-	// #wip: Implement deallocateChunk
+	if (startNumber > maxNumber) return false; // early exit
+
+	Range* candPrev = nullptr;
+	Range* cand = head;
+	while (cand != nullptr)
+	{
+		if (cand->a <= startNumber && startNumber + count - 1 <= cand->b)
+		{
+			bool leftMatch = cand->a == startNumber;
+			bool rightMatch = startNumber + count - 1 == cand->b;
+			if (leftMatch)
+			{
+				if (rightMatch)
+				{
+					if (cand == head) head = cand->next;
+					if (candPrev != nullptr) candPrev->next = cand->next;
+					delete cand;
+				}
+				else
+				{
+					cand->a += count;
+				}
+			}
+			else
+			{
+				if (rightMatch)
+				{
+					cand->b -= count;
+				}
+				else
+				{
+					cand->next = new(memoryTag) Range{ startNumber + count, cand->b, cand->next };
+					cand->b = startNumber - 1;
+				}
+			}
+			return true;
+		}
+		candPrev = cand;
+		cand = cand->next;
+	}
 	return false;
 }
 
