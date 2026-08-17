@@ -245,30 +245,28 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 			}
 			gpuSceneResidency.phase = EGPUResidencyPhase::Allocated;
 			break;
-		// #todo-gpuscene: Separate transform update and material update.
-		// Also, update materials smarter. Currently doing ad-hoc and causing descriptor overhead.
 		case EGPUResidencyPhase::NeedToUpdate:
-			
-			// MaterialAsset needs to hide its public fields and provide public methods for dirty flags.
-			// Same for StaticMeshSection.
-			for (size_t i = 0; i < numSections; ++i)
+			if (isMaterialDirty)
 			{
-				const StaticMeshSection& section = sections[i];
-				const uint32 itemIx = gpuSceneResidency.itemIndices[i];
+				for (size_t i = 0; i < numSections; ++i)
+				{
+					const StaticMeshSection& section = sections[i];
+					const uint32 itemIx = gpuSceneResidency.itemIndices[i];
 
-				GPUSceneEvictMaterialCommand evictMaterialCmd{
-					.sceneItemIndex = itemIx
-				};
-				GPUSceneMaterialCommand materialCmd{
-					.sceneItemIndex = itemIx,
-					.materialData   = createMaterialConstants(section.material.get(), itemIx)
-				};
-				sceneProxy->gpuSceneEvictMaterialCommands.emplace_back(evictMaterialCmd);
-				sceneProxy->gpuSceneMaterialCommands.emplace_back(materialCmd);
-				sceneProxy->gpuSceneAlbedoTextures.push_back(getAlbedoTexture(section.material));
-				sceneProxy->dirtyMaterials.push_back(section.material.get());
+					GPUSceneEvictMaterialCommand evictMaterialCmd{
+						.sceneItemIndex = itemIx
+					};
+					GPUSceneMaterialCommand materialCmd{
+						.sceneItemIndex = itemIx,
+						.materialData = createMaterialConstants(section.material.get(), itemIx)
+					};
+					sceneProxy->gpuSceneEvictMaterialCommands.emplace_back(evictMaterialCmd);
+					sceneProxy->gpuSceneMaterialCommands.emplace_back(materialCmd);
+					sceneProxy->gpuSceneAlbedoTextures.push_back(getAlbedoTexture(section.material));
+					sceneProxy->dirtyMaterials.push_back(section.material.get());
+				}
 			}
-			// Update transform.
+			if (isTransformDirty())
 			{
 				GPUSceneTransformCommand cmd{
 					.transformIndex   = gpuSceneResidency.transformIndex,
