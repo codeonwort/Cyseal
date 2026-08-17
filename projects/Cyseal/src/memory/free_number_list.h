@@ -1,41 +1,20 @@
-// Number allocator for something that requires dynamic allocation
-// and uses natural numbers as identifiers.
-
 #pragma once
 
 #include "core/int_types.h"
-#include "core/assertion.h"
 #include "memory/custom_new_delete.h"
 
 // Possible improvements
 // 1. Binary search the intervals to alloc/dealloc.
 // 2. Implement a method to allocate several numbers at once.
+
+// Dynamic allocator for positive integers.
 class FreeNumberList
 {
 	// Represent allocated numbers
 	struct Range { uint32 a, b; Range* next; }; // [a, b]
 
 public:
-	static void clone(const FreeNumberList& src, FreeNumberList& dst)
-	{
-		CHECK(dst.maxNumber >= src.maxNumber);
-
-		dst.clear();
-		Range* srcNode = src.head;
-		Range** dstNode = &dst.head;
-		Range* dstNodePrev = nullptr;
-		while (srcNode != nullptr)
-		{
-			*dstNode = new Range{ srcNode->a, srcNode->b, nullptr };
-			srcNode = srcNode->next;
-			if (dstNodePrev != nullptr)
-			{
-				dstNodePrev->next = *dstNode;
-			}
-			dstNodePrev = *dstNode;
-			dstNode = &((*dstNode)->next);
-		}
-	}
+	static void clone(const FreeNumberList& src, FreeNumberList& dst);
 
 public:
 	FreeNumberList(uint32 inMaxNumber = 0xffffffff, EMemoryTag inMemoryTag = EMemoryTag::Etc)
@@ -50,119 +29,37 @@ public:
 		clear();
 	}
 
-	// Allocate a new free number, greater than 0.
-	// It's not guaranteed that the smallest free number will be returned.
-	// @return The allocated number. 0 if failed.
-	uint32 allocate()
-	{
-		if (head == nullptr)
-		{
-			head = new(memoryTag) Range{ 1, 1, nullptr };
-			return head->a;
-		}
-		else if (head->a > 1)
-		{
-			head->a -= 1;
-			return head->a;
-		}
-
-		Range* cand = head;
-		while (cand != nullptr)
-		{
-			if (cand->b == maxNumber) return 0;
-			Range* next = cand->next;
-			if (next == nullptr || cand->b < next->a - 1)
-			{
-				cand->b += 1;
-				uint32 freeNumber = cand->b;
-				if (next != nullptr && cand->b == next->a)
-				{
-					cand->b = next->b;
-					cand->next = next->next;
-					delete next;
-				}
-				return freeNumber;
-			}
-			cand = cand->next;
-		}
-		return 0;
-	}
+	/// Allocates a new free number, greater than 0.
+	/// It's not guaranteed that the smallest free number will be returned.
+	/// @return The allocated number. 0 if failed.
+	uint32 allocate();
 	
-	//uint32 allocate(uint32 count, uint32* outNumbers);
+	/// Allocates several numbers at once. The numbers are guaranteed to be consecutive.
+	/// @param count The allocation count.
+	/// @return The start value of allocated numbers. For example, if x = allocateChunk(100), then [x, x + 100) were allocated. 0 is returned if failed.
+	uint32 allocateChunk(uint32 count);
 
-	// Put back the number to the free list.
-	// Fail if it's not a free number.
-	// @return true if successful, false otherwise.
-	bool deallocate(uint32 number)
-	{
-		if (number > maxNumber) return false; // early exit
+	/// Puts back the number to the free list.
+	/// Fail if it's not a free number.
+	/// @return true if successful, false otherwise.
+	bool deallocate(uint32 number);
 
-		Range* candPrev = nullptr;
-		Range* cand = head;
-		while (cand != nullptr)
-		{
-			if (cand->a == number || cand->b == number)
-			{
-				if (cand->a == number) cand->a += 1;
-				else cand->b -= 1;
-				if (cand->a > cand->b)
-				{
-					if (cand == head)
-					{
-						head = cand->next;
-					}
-					if (candPrev != nullptr)
-					{
-						candPrev->next = cand->next;
-					}
-					delete cand;
-				}
-				return true;
-			}
-			else if (cand->a < number && number < cand->b)
-			{
-				cand->next = new(memoryTag) Range{ number + 1, cand->b, cand->next };
-				cand->b = number - 1;
-				return true;
-			}
-			candPrev = cand;
-			cand = cand->next;
-		}
-		return false;
-	}
+	/// Deallocate several numbers at once.
+	/// Be aware that it doesn't matter whether the numbers were allocated via allocate() or allocateChunk().
+	/// If 1 was allocated via allocate() and [2, 10] were allocated via allocateChunk(), then deallocateChunk(
+	/// @param startNumber The start number to deallocate.
+	/// @param count       Total deallocation count.
+	/// @return true if successful, false otherwise. If any number in the range were not allocated, the whole operation fails.
+	bool deallocateChunk(uint32 startNumber, uint32 count);
 
 	// Returns true if can allocate further.
-	bool canAllocate() const
-	{
-		if (head == nullptr)
-		{
-			return maxNumber != 0;
-		}
-		Range* tail = head;
-		while (tail != nullptr && tail->next != nullptr)
-		{
-			if (tail->b < tail->next->a - 1) return true;
-			tail = tail->next;
-		}
-		return tail->b != maxNumber;
-	}
+	bool canAllocate() const;
 
-	void clear()
-	{
-		Range* item = head;
-		while (item != nullptr)
-		{
-			Range* temp = item;
-			item = item->next;
-			delete temp;
-		}
-		head = nullptr;
-	}
+	/// Deallocates everything and returns to the state as if it was just instantiated.
+	void clear();
 
-	bool isEmpty() const
-	{
-		return head == nullptr;
-	}
+	/// @return true if nothing was allocated, false otherwise.
+	bool isEmpty() const { return head == nullptr; }
 
 private:
 	uint32 maxNumber;
