@@ -327,81 +327,10 @@ uint32 GPUScene::getDrawcallArgumentsStride() const
 
 void GPUScene::resizeGPUSceneItemAndTransformBuffers(RenderCommandList* commandList, uint32 inMaxElements, uint32 inMaxTransformElements)
 {
-	struct RecreateInfo
-	{
-		UniquePtr<Buffer>&              buffer;
-		UniquePtr<ShaderResourceView>&  srv;
-		UniquePtr<UnorderedAccessView>& uav;
-		const wchar_t*                  bufferName;
-		const wchar_t*                  oldBufferRename;
-		uint32                          viewStride;
-		uint32                          maxElements;
-	};
-
-	auto recreateFn = [device = device, commandList](const RecreateInfo& info) {
-		Buffer* oldBuffer = nullptr;
-		if (info.buffer != nullptr)
-		{
-			oldBuffer = info.buffer.release();
-			auto oldSRV = info.srv.release();
-			auto oldUAV = info.uav.release();
-			oldBuffer->setDebugName(info.oldBufferRename);
-			commandList->enqueueDeferredDealloc(oldBuffer);
-			commandList->enqueueDeferredDealloc(oldSRV);
-			commandList->enqueueDeferredDealloc(oldUAV);
-		}
-
-		info.buffer = UniquePtr<Buffer>(device->createBuffer(
-			BufferCreateParams{
-				.sizeInBytes = info.viewStride * info.maxElements,
-				.alignment   = 0,
-				.accessFlags = EBufferAccessFlags::SRV | EBufferAccessFlags::UAV,
-			}
-		));
-		info.buffer->setDebugName(info.bufferName);
-
-		uint64 bufferSize = info.buffer->getCreateParams().sizeInBytes;
-		CYLOG(LogGPUScene, Log, L"Resize %s: count=%u, %llu bytes (%.3f MiB)",
-			info.bufferName, info.maxElements, bufferSize, (double)bufferSize / (1024.0f * 1024.0f));
-
-		if (oldBuffer != nullptr)
-		{
-			BufferBarrierAuto barriers[] = {
-				{ EBarrierSync::COPY, EBarrierAccess::COPY_SOURCE, oldBuffer },
-				{ EBarrierSync::COPY, EBarrierAccess::COPY_DEST, info.buffer.get() },
-			};
-			commandList->barrierAuto(_countof(barriers), barriers, 0, nullptr, 0, nullptr);
-
-			size_t oldSize = oldBuffer->getCreateParams().sizeInBytes;
-			size_t newSize = info.buffer->getCreateParams().sizeInBytes;
-			size_t copySize = std::min(oldSize, newSize);
-			commandList->copyBufferRegion(oldBuffer, 0, copySize, info.buffer.get(), 0);
-		}
-
-		ShaderResourceViewDesc srvDesc{};
-		srvDesc.format                     = EPixelFormat::UNKNOWN;
-		srvDesc.viewDimension              = ESRVDimension::Buffer;
-		srvDesc.buffer.firstElement        = 0;
-		srvDesc.buffer.numElements         = info.maxElements;
-		srvDesc.buffer.structureByteStride = info.viewStride;
-		srvDesc.buffer.flags               = EBufferSRVFlags::None;
-		info.srv = UniquePtr<ShaderResourceView>(device->createSRV(info.buffer.get(), srvDesc));
-	
-		UnorderedAccessViewDesc uavDesc{};
-		uavDesc.format                      = EPixelFormat::UNKNOWN;
-		uavDesc.viewDimension               = EUAVDimension::Buffer;
-		uavDesc.buffer.firstElement         = 0;
-		uavDesc.buffer.numElements          = info.maxElements;
-		uavDesc.buffer.structureByteStride  = info.viewStride;
-		uavDesc.buffer.counterOffsetInBytes = 0;
-		uavDesc.buffer.flags                = EBufferUAVFlags::None;
-		info.uav = UniquePtr<UnorderedAccessView>(device->createUAV(info.buffer.get(), uavDesc));
-	};
-
 	if (gpuSceneMaxElements < inMaxElements)
 	{
 		gpuSceneMaxElements = inMaxElements;
-		recreateFn(RecreateInfo{
+		resizeElementBufferUtil(commandList, ResizeElementBufferParams{
 			.buffer          = gpuSceneBuffer,
 			.srv             = gpuSceneBufferSRV,
 			.uav             = gpuSceneBufferUAV,
@@ -414,7 +343,7 @@ void GPUScene::resizeGPUSceneItemAndTransformBuffers(RenderCommandList* commandL
 	if (transformMaxElements < inMaxTransformElements)
 	{
 		transformMaxElements = inMaxTransformElements;
-		recreateFn(RecreateInfo{
+		resizeElementBufferUtil(commandList, ResizeElementBufferParams{
 			.buffer          = transformBuffer,
 			.srv             = transformBufferSRV,
 			.uav             = transformBufferUAV,
@@ -622,80 +551,21 @@ void GPUScene::executeTransformCommands(RenderCommandList* commandList, const Fr
 	commandList->barrierAuto(_countof(barriersAfter), barriersAfter, 0, nullptr, 0, nullptr);
 }
 
-void GPUScene::resizeMaterialBuffer(RenderCommandList* commandList, uint32 maxElements)
+void GPUScene::resizeMaterialBuffer(RenderCommandList* commandList, uint32 inMaxElements)
 {
-	if (materialBufferMaxElements >= maxElements)
+	if (materialBufferMaxElements < inMaxElements)
 	{
-		return;
+		materialBufferMaxElements = inMaxElements;
+		resizeElementBufferUtil(commandList, ResizeElementBufferParams{
+			.buffer          = materialConstantsBuffer,
+			.srv             = materialConstantsSRV,
+			.uav             = materialConstantsUAV,
+			.bufferName      = L"Buffer_MaterialConstants",
+			.oldBufferRename = L"Buffer_MaterialConstants_MarkedForDeath",
+			.viewStride      = sizeof(MaterialConstants),
+			.maxElements     = materialBufferMaxElements,
+		});
 	}
-	materialBufferMaxElements = maxElements;
-	const uint32 stride = sizeof(MaterialConstants);
-
-	Buffer* oldBuffer = nullptr;
-	if (materialConstantsBuffer != nullptr)
-	{
-		oldBuffer = materialConstantsBuffer.release();
-		auto oldSRV = materialConstantsSRV.release();
-		auto oldUAV = materialConstantsUAV.release();
-		oldBuffer->setDebugName(L"Buffer_MaterialConstants_MarkedForDeath");
-		commandList->enqueueDeferredDealloc(oldBuffer);
-		commandList->enqueueDeferredDealloc(oldSRV);
-		commandList->enqueueDeferredDealloc(oldUAV);
-	}
-
-	materialConstantsBuffer = UniquePtr<Buffer>(device->createBuffer(
-		BufferCreateParams{
-			.sizeInBytes = stride * materialBufferMaxElements,
-			.alignment   = 0,
-			.accessFlags = EBufferAccessFlags::UAV,
-		}
-	));
-	materialConstantsBuffer->setDebugName(L"Buffer_MaterialConstants");
-
-	uint64 bufferSize = materialConstantsBuffer->getCreateParams().sizeInBytes;
-	CYLOG(LogGPUScene, Log, L"Resize MaterialConstants buffer: %llu bytes (%.3f MiB)",
-		bufferSize, (double)bufferSize / (1024.0f * 1024.0f));
-
-	if (oldBuffer != nullptr)
-	{
-		BufferBarrierAuto barriers[] = {
-			{ EBarrierSync::COPY, EBarrierAccess::COPY_SOURCE, oldBuffer },
-			{ EBarrierSync::COPY, EBarrierAccess::COPY_DEST, materialConstantsBuffer.get() },
-		};
-		commandList->barrierAuto(_countof(barriers), barriers, 0, nullptr, 0, nullptr);
-
-		size_t oldSize = oldBuffer->getCreateParams().sizeInBytes;
-		size_t newSize = materialConstantsBuffer->getCreateParams().sizeInBytes;
-		size_t copySize = std::min(oldSize, newSize);
-		commandList->copyBufferRegion(oldBuffer, 0, copySize, materialConstantsBuffer.get(), 0);
-	}
-	
-	ShaderResourceViewDesc srvDesc{
-		.format        = EPixelFormat::UNKNOWN,
-		.viewDimension = ESRVDimension::Buffer,
-		.buffer        = BufferSRVDesc{
-			.firstElement        = 0,
-			.numElements         = materialBufferMaxElements,
-			.structureByteStride = stride,
-			.flags               = EBufferSRVFlags::None,
-		}
-	};
-	materialConstantsSRV = UniquePtr<ShaderResourceView>(
-		device->createSRV(materialConstantsBuffer.get(), srvDesc));
-
-	UnorderedAccessViewDesc uavDesc{
-		.format        = EPixelFormat::UNKNOWN,
-		.viewDimension = EUAVDimension::Buffer,
-		.buffer        = BufferUAVDesc{
-			.firstElement         = 0,
-			.numElements          = materialBufferMaxElements,
-			.structureByteStride  = stride,
-			.counterOffsetInBytes = 0,
-			.flags                = EBufferUAVFlags::None,
-		}
-	};
-	materialConstantsUAV = UniquePtr<UnorderedAccessView>(
-		device->createUAV(materialConstantsBuffer.get(), uavDesc));
 }
 
 void GPUScene::resizeBindlessTextures(RenderCommandList* commandList, uint32 maxElements)
@@ -1002,6 +872,73 @@ void GPUScene::resizeDrawcallBuffer(RenderCommandList* commandList, const SceneP
 		drawcallOffsetBufferSRV = UniquePtr<ShaderResourceView>(
 			device->createSRV(drawcallOffsetBuffer.get(), srvDesc));
 	}
+}
+
+void GPUScene::resizeElementBufferUtil(RenderCommandList* commandList, const ResizeElementBufferParams& params)
+{
+	Buffer* oldBuffer = nullptr;
+	if (params.buffer != nullptr)
+	{
+		oldBuffer = params.buffer.release();
+		auto oldSRV = params.srv.release();
+		auto oldUAV = params.uav.release();
+		oldBuffer->setDebugName(params.oldBufferRename);
+		commandList->enqueueDeferredDealloc(oldBuffer);
+		commandList->enqueueDeferredDealloc(oldSRV);
+		commandList->enqueueDeferredDealloc(oldUAV);
+	}
+
+	params.buffer = UniquePtr<Buffer>(device->createBuffer(
+		BufferCreateParams{
+			.sizeInBytes = params.viewStride * params.maxElements,
+			.alignment   = 0,
+			.accessFlags = EBufferAccessFlags::SRV | EBufferAccessFlags::UAV,
+		}
+	));
+	params.buffer->setDebugName(params.bufferName);
+
+	uint64 bufferSize = params.buffer->getCreateParams().sizeInBytes;
+	CYLOG(LogGPUScene, Log, L"Resize %s: count=%u, %llu bytes (%.3f MiB)",
+		params.bufferName, params.maxElements, bufferSize, (double)bufferSize / (1024.0f * 1024.0f));
+
+	if (oldBuffer != nullptr)
+	{
+		BufferBarrierAuto barriers[] = {
+			{ EBarrierSync::COPY, EBarrierAccess::COPY_SOURCE, oldBuffer },
+			{ EBarrierSync::COPY, EBarrierAccess::COPY_DEST, params.buffer.get() },
+		};
+		commandList->barrierAuto(_countof(barriers), barriers, 0, nullptr, 0, nullptr);
+
+		size_t oldSize = oldBuffer->getCreateParams().sizeInBytes;
+		size_t newSize = params.buffer->getCreateParams().sizeInBytes;
+		size_t copySize = std::min(oldSize, newSize);
+		commandList->copyBufferRegion(oldBuffer, 0, copySize, params.buffer.get(), 0);
+	}
+
+	ShaderResourceViewDesc srvDesc{
+		.format         = EPixelFormat::UNKNOWN,
+		.viewDimension  = ESRVDimension::Buffer,
+		.buffer         = BufferSRVDesc{
+			.firstElement        = 0,
+			.numElements         = params.maxElements,
+			.structureByteStride = params.viewStride,
+			.flags               = EBufferSRVFlags::None,
+		}
+	};
+	params.srv = UniquePtr<ShaderResourceView>(device->createSRV(params.buffer.get(), srvDesc));
+	
+	UnorderedAccessViewDesc uavDesc{
+		.format        = EPixelFormat::UNKNOWN,
+		.viewDimension = EUAVDimension::Buffer,
+		.buffer        = BufferUAVDesc{
+			.firstElement         = 0,
+			.numElements          = params.maxElements,
+			.structureByteStride  = params.viewStride,
+			.counterOffsetInBytes = 0,
+			.flags                = EBufferUAVFlags::None,
+		}
+	};
+	params.uav = UniquePtr<UnorderedAccessView>(device->createUAV(params.buffer.get(), uavDesc));
 }
 
 void GPUScene::resizeCommandBufferUtil(const ResizeCommandBufferParams& params)

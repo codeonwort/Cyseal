@@ -71,14 +71,27 @@ private:
 	void resizeDrawcallBuffer(RenderCommandList* commandList, const SceneProxy* scene);
 
 	// GPU scene buffer, transform buffer, material buffer, ... have the same logic.
+	struct ResizeElementBufferParams
+	{
+		UniquePtr<Buffer>&              buffer;
+		UniquePtr<ShaderResourceView>&  srv;
+		UniquePtr<UnorderedAccessView>& uav;
+		const wchar_t*                  bufferName;
+		const wchar_t*                  oldBufferRename;
+		uint32                          viewStride;
+		uint32                          maxElements;
+	};
+	void resizeElementBufferUtil(RenderCommandList* commandList, const ResizeElementBufferParams& params);
+
+	// GPU scene buffer, transform buffer, material buffer, ... have the same logic.
 	struct ResizeCommandBufferParams
 	{
-		UniquePtr<Buffer>& buffer;
-		UniquePtr<ShaderResourceView>& srv;
-		uint32 stride;
-		uint32 count;
-		const wchar_t* commandName;
-		uint32 frameIndex;
+		UniquePtr<Buffer>&              buffer;
+		UniquePtr<ShaderResourceView>&  srv;
+		uint32                          stride;
+		uint32                          count;
+		const wchar_t*                  commandName;
+		uint32                          frameIndex;
 	};
 	void resizeCommandBufferUtil(const ResizeCommandBufferParams& params);
 
@@ -93,11 +106,6 @@ private:
 	UniquePtr<ShaderResourceView>         gpuSceneBufferSRV;
 	UniquePtr<UnorderedAccessView>        gpuSceneBufferUAV;
 
-	uint32                                transformMaxElements = 0;
-	UniquePtr<Buffer>                     transformBuffer; // transformBuffer[gpuSceneItem.transformIx] = transform
-	UniquePtr<ShaderResourceView>         transformBufferSRV;
-	UniquePtr<UnorderedAccessView>        transformBufferUAV;
-
 	// ----------------------------------------------
 	// GPU scene commands
 
@@ -111,6 +119,14 @@ private:
 	BufferedUniquePtr<ShaderResourceView> gpuSceneAllocCommandBufferSRV;
 
 	// ----------------------------------------------
+	// Transform buffer
+
+	uint32                                transformMaxElements = 0;
+	UniquePtr<Buffer>                     transformBuffer; // transformBuffer[gpuSceneItem.transformIx] = transform
+	UniquePtr<ShaderResourceView>         transformBufferSRV;
+	UniquePtr<UnorderedAccessView>        transformBufferUAV;
+
+	// ----------------------------------------------
 	// Transform commands
 
 	UniquePtr<ComputePipelineState>       transformPipelineState;
@@ -120,7 +136,16 @@ private:
 	BufferedUniquePtr<ShaderResourceView> transformCommandBufferSRV;
 
 	// ----------------------------------------------
+	// #wip: Material buffer rework
+
+	uint32                                newMaterialMaxElements = 0;
+	UniquePtr<Buffer>                     newMaterialBuffer; // materialBuffer[gpuSceneItem.materialIx] = material
+	UniquePtr<ShaderResourceView>         newMaterialBufferSRV;
+	UniquePtr<UnorderedAccessView>        newMaterialBufferUAV;
+
+	// ----------------------------------------------
 	// Bindless materials
+
 	using UniqueSrvVec = std::vector<UniquePtr<ShaderResourceView>>;
 
 	uint32                                materialBufferMaxElements = 0;
