@@ -70,3 +70,12 @@ struct GPUSceneEvictMaterialCommand
 {
 	uint32            sceneItemIndex;
 };
+
+struct GPUSceneNewMaterialCommand
+{
+	uint32            materialIndex;
+	uint32            _pad0;
+	uint32            _pad1;
+	uint32            _pad2;
+	MaterialConstants materialData;
+};

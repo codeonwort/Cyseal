@@ -63,7 +63,7 @@ private:
 	void resizeTransformCommandBuffers(const FrameInfo& frameInfo, const SceneProxy* scene);
 	void executeTransformCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene);
 
-	void resizeMaterialBuffer(RenderCommandList* commandList, uint32 maxElements);
+	void resizeMaterialBuffer(RenderCommandList* commandList, uint32 maxElements, uint32 maxNewElements);
 	void resizeBindlessTextures(RenderCommandList* commandList, uint32 maxElements);
 	void resizeMaterialCommandBuffer(const FrameInfo& frameInfo, const SceneProxy* scene);
 	void executeMaterialCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene);

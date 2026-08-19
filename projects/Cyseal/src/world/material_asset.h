@@ -71,17 +71,17 @@ private:
 	void updatePipelineKey(const GraphicsPipelineKeyDesc& desc);
 
 private:
-	EMaterialId             materialID        = EMaterialId::DefaultLit;
+	EMaterialId             materialID          = EMaterialId::DefaultLit;
 	SharedPtr<TextureAsset> albedoTexture;
-	vec3                    albedoMultiplier  = vec3(1.0f, 1.0f, 1.0f);
-	float                   roughness         = 0.0f; // Linear roughness
-	float                   metalMask         = 0.0f;
-	vec3                    emission          = vec3(0.0f);
-	float                   indexOfRefraction = IoR::Air;
-	vec3                    transmittance     = vec3(0.0f);
-	bool                    bDoubleSided      = false;
+	vec3                    albedoMultiplier    = vec3(1.0f, 1.0f, 1.0f);
+	float                   roughness           = 0.0f; // Linear roughness
+	float                   metalMask           = 0.0f;
+	vec3                    emission            = vec3(0.0f);
+	float                   indexOfRefraction   = IoR::Air;
+	vec3                    transmittance       = vec3(0.0f);
+	bool                    bDoubleSided        = false;
 
 	GraphicsPipelineKey     pipelineKey;
 	uint32                  pipelineFreeNumber;
-	bool                    bDirty = true;
+	bool                    bDirty              = true;
 };

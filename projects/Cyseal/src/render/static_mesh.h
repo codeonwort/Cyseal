@@ -127,11 +127,12 @@ private:
 		Allocated        = 1,
 		NeedToEvict      = 2, // Allocated but need to evict.
 		NeedToReallocate = 3, // Allocated but need to evict and allocate again. (e.g., LOD change)
-		NeedToUpdate     = 4, // Allocated but need to update in-place. (e.g., transform change)
+		NeedToUpdate     = 4, // Allocated but need to update in-place. (e.g., transform or material change)
 	};
 	struct GPUSceneResidency
 	{
 		EGPUResidencyPhase phase = EGPUResidencyPhase::NotAllocated;
+		// #wip: FreeNumberList now provides such API. Refactor it.
 		// #todo-gpuscene: Could be just [start,end) if indices are consecutive.
 		// FreeNumberList does not provide such API yet, and it will make (max_item_ix >= element_count).
 		// Currently, residency can be sparse but at least (max_item_ix < element_count) holds.

@@ -195,14 +195,15 @@ void GPUScene::renderGPUScene(RenderCommandList* commandList, const FrameInfo& f
 
 	};
 
-	uint32 maxElements = computeMaxElements(numMeshSections, scene->gpuSceneItemMaxValidIndex);
-	uint32 maxTransformElements = computeMaxElements(numStaticMeshes, scene->gpuSceneTransformMaxValidIndex);
+	const uint32 maxElements = computeMaxElements(numMeshSections, scene->gpuSceneItemMaxValidIndex);
+	const uint32 maxTransformElements = computeMaxElements(numStaticMeshes, scene->gpuSceneTransformMaxValidIndex);
+	const uint32 maxNewMaterialElements = maxElements; // #wip: Tighten maxNewMaterialElements
 
 	resizeGPUSceneItemAndTransformBuffers(commandList, maxElements, maxTransformElements);
 	resizeGPUSceneCommandBuffers(frameInfo, scene);
 	resizeTransformCommandBuffers(frameInfo, scene);
 
-	resizeMaterialBuffer(commandList, maxElements);
+	resizeMaterialBuffer(commandList, maxElements, maxNewMaterialElements);
 	resizeBindlessTextures(commandList, maxElements);
 	resizeMaterialCommandBuffer(frameInfo, scene);
 	
@@ -551,7 +552,7 @@ void GPUScene::executeTransformCommands(RenderCommandList* commandList, const Fr
 	commandList->barrierAuto(_countof(barriersAfter), barriersAfter, 0, nullptr, 0, nullptr);
 }
 
-void GPUScene::resizeMaterialBuffer(RenderCommandList* commandList, uint32 inMaxElements)
+void GPUScene::resizeMaterialBuffer(RenderCommandList* commandList, uint32 inMaxElements, uint32 inMaxNewElements)
 {
 	if (materialBufferMaxElements < inMaxElements)
 	{
@@ -564,6 +565,19 @@ void GPUScene::resizeMaterialBuffer(RenderCommandList* commandList, uint32 inMax
 			.oldBufferRename = L"Buffer_MaterialConstants_MarkedForDeath",
 			.viewStride      = sizeof(MaterialConstants),
 			.maxElements     = materialBufferMaxElements,
+		});
+	}
+	if (newMaterialMaxElements < inMaxNewElements)
+	{
+		newMaterialMaxElements = inMaxNewElements;
+		resizeElementBufferUtil(commandList, ResizeElementBufferParams{
+			.buffer          = newMaterialBuffer,
+			.srv             = newMaterialBufferSRV,
+			.uav             = newMaterialBufferUAV,
+			.bufferName      = L"Buffer_NewMaterialBuffer", // #wip: Rename new buffer later
+			.oldBufferRename = L"Buffer_NewMaterialBuffer_MarkedForDeath",
+			.viewStride      = sizeof(MaterialConstants),
+			.maxElements     = newMaterialMaxElements,
 		});
 	}
 }

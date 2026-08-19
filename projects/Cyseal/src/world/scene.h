@@ -10,9 +10,11 @@
 
 #include <vector>
 #include <set>
+#include <map>
 
 class StaticMesh;
 class SceneProxy;
+class MaterialAsset;
 
 // Allocates linear indices for buffers in gpu scene.
 // ex) indices for gpu scene item buffer or transform buffer.
@@ -48,6 +50,65 @@ class GPUSceneAllocators
 public:
 	GPUSceneIndexAllocator itemIndexAllocator;
 	GPUSceneIndexAllocator transformIndexAllocator;
+	
+	void queryMaterial(MaterialAsset* material, uint32* outNumRef, uint32* outIndex) const
+	{
+		auto it = materialIndexMap.find(material);
+		if (it == materialIndexMap.end())
+		{
+			*outNumRef = 0;
+			*outIndex = 0xffffffff;
+		}
+		else
+		{
+			*outNumRef = it->second.numRef;
+			*outIndex = it->second.index;
+		}
+	}
+	void getOrAllocMaterial(MaterialAsset* material, uint32* outNumRef, uint32* outIndex)
+	{
+		auto it = materialIndexMap.find(material);
+		if (it == materialIndexMap.end())
+		{
+			uint32 index = materialIndexAllocator.allocate();
+			materialIndexMap.insert({ material, {1, index} });
+
+			*outNumRef = 1;
+			*outIndex = index;
+		}
+		else
+		{
+			it->second.numRef += 1;
+
+			*outNumRef = it->second.numRef;
+			*outIndex = it->second.index;
+		}
+	}
+	bool deallocMaterial(MaterialAsset* material, uint32* outNumRef, uint32* outIndex)
+	{
+		auto it = materialIndexMap.find(material);
+		if (it == materialIndexMap.end())
+		{
+			*outNumRef = 0;
+			*outIndex = 0xffffffff;
+			return false;
+		}
+
+		it->second.numRef -= 1;
+		*outNumRef = it->second.numRef;
+		*outIndex = it->second.index;
+		if (it->second.numRef == 0)
+		{
+			materialIndexAllocator.deallocate(it->second.index);
+			materialIndexMap.erase(it);
+		}
+		return true;
+	}
+
+private:
+	struct MaterialAlloc { uint32 numRef; uint32 index; };
+	std::map<MaterialAsset*, MaterialAlloc> materialIndexMap;
+	GPUSceneIndexAllocator materialIndexAllocator;
 };
 
 // Main thread version of scene representation.
