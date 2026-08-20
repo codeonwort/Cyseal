@@ -67,6 +67,7 @@ private:
 	void resizeBindlessTextures(RenderCommandList* commandList, uint32 maxElements);
 	void resizeMaterialCommandBuffer(const FrameInfo& frameInfo, const SceneProxy* scene);
 	void executeMaterialCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene);
+	void executeNewMaterialCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene);
 
 	void resizeDrawcallBuffer(RenderCommandList* commandList, const SceneProxy* scene);
 
@@ -136,14 +137,6 @@ private:
 	BufferedUniquePtr<ShaderResourceView> transformCommandBufferSRV;
 
 	// ----------------------------------------------
-	// #wip: Material buffer rework
-
-	uint32                                newMaterialMaxElements = 0;
-	UniquePtr<Buffer>                     newMaterialBuffer; // materialBuffer[gpuSceneItem.materialIx] = material
-	UniquePtr<ShaderResourceView>         newMaterialBufferSRV;
-	UniquePtr<UnorderedAccessView>        newMaterialBufferUAV;
-
-	// ----------------------------------------------
 	// Bindless materials
 
 	using UniqueSrvVec = std::vector<UniquePtr<ShaderResourceView>>;
@@ -164,6 +157,23 @@ private:
 
 	BufferedUniquePtr<Buffer>             materialCommandBuffer;
 	BufferedUniquePtr<ShaderResourceView> materialCommandSRV;
+
+	// ----------------------------------------------
+	// #wip: Material buffer rework
+
+	uint32                                newMaterialMaxElements = 0;
+	UniquePtr<Buffer>                     newMaterialBuffer; // materialBuffer[gpuSceneItem.materialIx] = material
+	UniquePtr<ShaderResourceView>         newMaterialBufferSRV;
+	UniquePtr<UnorderedAccessView>        newMaterialBufferUAV;
+
+	// ----------------------------------------------
+	// #wip: Material commands rework
+
+	// Can reuse the same pipeline.
+	VolatileDescriptorHelper              newMaterialPassDescriptor;
+
+	BufferedUniquePtr<Buffer>             newMaterialCommandBuffer;
+	BufferedUniquePtr<ShaderResourceView> newMaterialCommandSRV;
 
 	// ----------------------------------------------
 	// Drawcall generation

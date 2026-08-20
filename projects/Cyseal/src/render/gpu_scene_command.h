@@ -22,8 +22,8 @@ struct GPUSceneItem
 	uint32   indexSizeAndFormatPacked;
 
 	uint32   indexCount;
-	uint32   transformIndex; // transformBuffer[gpuSceneItem.transformIx]
-	uint32   _pad0;
+	uint32   transformIndex; // transformBuffer[gpuSceneItem.transformIndex]
+	uint32   materialIndex; // materialBuffer[gpuSceneItem.materialIndex]
 	FlagBits flags;
 };
 ENUM_CLASS_FLAGS(GPUSceneItem::FlagBits);

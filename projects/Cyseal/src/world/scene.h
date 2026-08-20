@@ -104,6 +104,8 @@ public:
 		}
 		return true;
 	}
+	uint32 getMaterialMinValidIndex() const { return materialIndexAllocator.getMinValidIndex(); }
+	uint32 getMaterialMaxValidIndex() const { return materialIndexAllocator.getMaxValidIndex(); }
 
 private:
 	struct MaterialAlloc { uint32 numRef; uint32 index; };

@@ -87,6 +87,8 @@ SceneProxy* Scene::createProxy()
 	proxy->gpuSceneItemMaxValidIndex      = gpuSceneAllocators.itemIndexAllocator.getMaxValidIndex();
 	proxy->gpuSceneTransformMinValidIndex = gpuSceneAllocators.transformIndexAllocator.getMinValidIndex();
 	proxy->gpuSceneTransformMaxValidIndex = gpuSceneAllocators.transformIndexAllocator.getMaxValidIndex();
+	proxy->gpuSceneMaterialMinValidIndex  = gpuSceneAllocators.getMaterialMinValidIndex();
+	proxy->gpuSceneMaterialMaxValidIndex  = gpuSceneAllocators.getMaterialMaxValidIndex();
 
 	// Clear flags
 	bRebuildGPUScene = false;

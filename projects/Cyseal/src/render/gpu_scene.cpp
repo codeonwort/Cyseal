@@ -136,6 +136,10 @@ void GPUScene::initializeMaterialBufferPipeline()
 	materialCommandBuffer.initialize(maxFramesInFlight);
 	materialCommandSRV.initialize(maxFramesInFlight);
 
+	newMaterialPassDescriptor.initialize(L"GPUSceneNewMaterial", maxFramesInFlight, 0);
+	newMaterialCommandBuffer.initialize(maxFramesInFlight);
+	newMaterialCommandSRV.initialize(maxFramesInFlight);
+
 	{
 		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "GPUSceneMaterialUpdateCS");
 		shader->declarePushConstants({ { "pushConstants", 1} });
@@ -192,12 +196,11 @@ void GPUScene::renderGPUScene(RenderCommandList* commandList, const FrameInfo& f
 			return allocatorMaxIndex + 1;
 		}
 		return actualCount;
-
 	};
 
 	const uint32 maxElements = computeMaxElements(numMeshSections, scene->gpuSceneItemMaxValidIndex);
 	const uint32 maxTransformElements = computeMaxElements(numStaticMeshes, scene->gpuSceneTransformMaxValidIndex);
-	const uint32 maxNewMaterialElements = maxElements; // #wip: Tighten maxNewMaterialElements
+	const uint32 maxNewMaterialElements = computeMaxElements(1, scene->gpuSceneMaterialMaxValidIndex);
 
 	resizeGPUSceneItemAndTransformBuffers(commandList, maxElements, maxTransformElements);
 	resizeGPUSceneCommandBuffers(frameInfo, scene);
@@ -210,6 +213,7 @@ void GPUScene::renderGPUScene(RenderCommandList* commandList, const FrameInfo& f
 	executeGPUSceneCommands(commandList, frameInfo, scene);
 	executeTransformCommands(commandList, frameInfo, scene);
 	executeMaterialCommands(commandList, frameInfo, scene);
+	executeNewMaterialCommands(commandList, frameInfo, scene);
 }
 
 void GPUScene::generateDrawcalls(RenderCommandList* commandList, const FrameInfo& frameInfo, const GPUSceneInput& passInput)
@@ -630,6 +634,14 @@ void GPUScene::resizeMaterialCommandBuffer(const FrameInfo& frameInfo, const Sce
 		.commandName = L"GPUSceneMaterialCommand",
 		.frameIndex  = frameInfo.frameIndex,
 	});
+	resizeCommandBufferUtil(ResizeCommandBufferParams{
+		.buffer      = newMaterialCommandBuffer[frameInfo.frameIndex],
+		.srv         = newMaterialCommandSRV[frameInfo.frameIndex],
+		.stride      = (uint32)sizeof(GPUSceneNewMaterialCommand),
+		.count       = (uint32)scene->gpuSceneNewMaterialCommands.size(),
+		.commandName = L"GPUSceneNewMaterialCommand",
+		.frameIndex  = frameInfo.frameIndex,
+	});
 }
 
 void GPUScene::executeMaterialCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene)
@@ -659,7 +671,7 @@ void GPUScene::executeMaterialCommands(RenderCommandList* commandList, const Fra
 		bindlessSRVs[itemIx].reset();
 	}
 
-	// Deep copy to modify albedoTextureIndex... Wastful, but don't wanna break constness for now.
+	// Deep copy to modify albedoTextureIndex... Wasteful, but don't wanna break constness for now.
 	std::vector<GPUSceneMaterialCommand> materialCommands = scene->gpuSceneMaterialCommands;
 
 	// Update albedo SRVs.
@@ -753,6 +765,90 @@ void GPUScene::executeMaterialCommands(RenderCommandList* commandList, const Fra
 
 	BufferBarrierAuto barriersAfter[] = {
 		{ EBarrierSync::ALL_SHADING, EBarrierAccess::SHADER_RESOURCE, materialConstantsBuffer.get() },
+	};
+	commandList->barrierAuto(_countof(barriersAfter), barriersAfter, 0, nullptr, 0, nullptr);
+}
+
+void GPUScene::executeNewMaterialCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene)
+{
+	SCOPED_DRAW_EVENT(commandList, ExecuteGPUSceneNewMaterialCommands);
+
+	std::vector<BufferBarrierAuto> barriersBefore = {
+		{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, newMaterialBuffer.get() },
+	};
+	Buffer* buffers[] = {
+		newMaterialCommandBuffer.at(frameInfo.frameIndex),
+	};
+	for (size_t i = 0; i < _countof(buffers); ++i)
+	{
+		if (buffers[i] == nullptr) continue;
+		barriersBefore.push_back({ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, buffers[i] });
+	}
+	commandList->barrierAuto((uint32)barriersBefore.size(), barriersBefore.data(), 0, nullptr, 0, nullptr);
+
+	// ---------------------------------------------------------------------
+	// Update material buffer.
+
+	{
+		uint32 requiredVolatiles = 0;
+		requiredVolatiles += 1; // material buffer
+		requiredVolatiles += 1; // command buffer
+		newMaterialPassDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles);
+	}
+
+	auto materialBufferUAV = newMaterialBufferUAV.get();
+	auto descriptorHeap = newMaterialPassDescriptor.getDescriptorHeap(frameInfo);
+
+	auto fn = [commandList, descriptorHeap, materialBufferUAV]<typename TCommandType>(
+		const std::vector<TCommandType>& sceneCommands,
+		Buffer*                          sceneCommandBuffer,
+		ShaderResourceView*              sceneCommandSRV,
+		ComputePipelineState*            pipelineState,
+		const char*                      drawEventName)
+	{
+		const uint32 count = (uint32)sceneCommands.size();
+		if (count > 0)
+		{
+			char eventString[128];
+			sprintf_s(eventString, "%s (count=%u)", drawEventName, count);
+			SCOPED_DRAW_EVENT_STRING(commandList, eventString);
+
+			sceneCommandBuffer->singleWriteToGPU(
+				commandList,
+				(void*)sceneCommands.data(),
+				(uint32)(sizeof(sceneCommands[0]) * count),
+				0);
+
+			BufferBarrierAuto cpuWriteBarrier{
+				EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, sceneCommandBuffer
+			};
+			commandList->barrierAuto(1, &cpuWriteBarrier, 0, nullptr, 0, nullptr);
+
+			ShaderParameterTable SPT{};
+			SPT.pushConstant("pushConstants", count);
+			SPT.rwStructuredBuffer("materialBuffer", materialBufferUAV);
+			SPT.structuredBuffer("commandBuffer", sceneCommandSRV);
+
+			commandList->setComputePipelineState(pipelineState);
+			commandList->bindComputeShaderParameters(pipelineState, &SPT, descriptorHeap);
+			commandList->dispatchCompute(count, 1, 1);
+
+			// Needed if fn() is called multiple times for different types of commands.
+			//GlobalBarrier globalBarrier{
+			//	EBarrierSync::COMPUTE_SHADING, EBarrierSync::COMPUTE_SHADING,
+			//	EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::UNORDERED_ACCESS,
+			//};
+			//commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
+		}
+	};
+
+	// #wip: Need to fill albedoTextureIndex.
+	fn(scene->gpuSceneNewMaterialCommands, newMaterialCommandBuffer.at(frameInfo.frameIndex),
+		materialCommandSRV.at(frameInfo.frameIndex), materialPipelineState.get(),
+		"GPUSceneUpdateNewMaterials");
+
+	BufferBarrierAuto barriersAfter[] = {
+		{ EBarrierSync::ALL_SHADING, EBarrierAccess::SHADER_RESOURCE, newMaterialBuffer.get() },
 	};
 	commandList->barrierAuto(_countof(barriersAfter), barriersAfter, 0, nullptr, 0, nullptr);
 }
