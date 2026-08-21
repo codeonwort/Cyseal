@@ -414,6 +414,9 @@
     <ClInclude Include="src\core\high_freq_counter.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="src\world\gpu_scene_allocators.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\memory\mem_alloc.cpp">
