@@ -168,7 +168,7 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 					sceneProxy->gpuSceneAlbedoTextures.push_back(getAlbedoTexture(materialAsset));
 
 					uint32 newMaterialNumRef, newMaterialIndex;
-					gpuSceneAllocators->getOrAllocMaterial(materialAsset, &newMaterialNumRef, &newMaterialIndex);
+					gpuSceneAllocators->materialIndexAllocator.getOrAllocAsset(materialAsset, &newMaterialNumRef, &newMaterialIndex);
 					GPUSceneNewMaterialCommand newMaterialCmd{
 						.materialIndex = newMaterialIndex,
 						.materialData  = createMaterialConstants(materialAsset, itemIx),
@@ -206,7 +206,7 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 				sceneProxy->gpuSceneEvictMaterialCommands.emplace_back(materialCmd);
 
 				uint32 materialNumRef, materialIndex;
-				gpuSceneAllocators->deallocMaterial(sections[i].material.get(), &materialNumRef, &materialIndex);
+				gpuSceneAllocators->materialIndexAllocator.deallocAsset(sections[i].material.get(), &materialNumRef, &materialIndex);
 			}
 			// Deallocate transform.
 			{
@@ -234,7 +234,7 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 				sceneProxy->gpuSceneEvictMaterialCommands.emplace_back(materialCmd);
 
 				uint32 materialNumRef, materialIndex;
-				gpuSceneAllocators->deallocMaterial(sections[i].material.get(), &materialNumRef, &materialIndex);
+				gpuSceneAllocators->materialIndexAllocator.deallocAsset(sections[i].material.get(), &materialNumRef, &materialIndex);
 			}
 
 			// Each transform index is unique for each static mesh, so no need to reallocate. //
@@ -256,7 +256,7 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 				sceneProxy->gpuSceneAlbedoTextures.push_back(getAlbedoTexture(materialAsset));
 
 				uint32 newMaterialNumRef, newMaterialIndex;
-				gpuSceneAllocators->getOrAllocMaterial(materialAsset, &newMaterialNumRef, &newMaterialIndex);
+				gpuSceneAllocators->materialIndexAllocator.getOrAllocAsset(materialAsset, &newMaterialNumRef, &newMaterialIndex);
 				GPUSceneNewMaterialCommand newMaterialCmd{
 					.materialIndex = newMaterialIndex,
 					.materialData = createMaterialConstants(materialAsset, itemIx),
@@ -293,7 +293,7 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 					sceneProxy->gpuSceneAlbedoTextures.push_back(getAlbedoTexture(materialAsset));
 
 					uint32 newMaterialNumRef, newMaterialIndex;
-					gpuSceneAllocators->queryMaterial(materialAsset, &newMaterialNumRef, &newMaterialIndex);
+					gpuSceneAllocators->materialIndexAllocator.queryAsset(materialAsset, &newMaterialNumRef, &newMaterialIndex);
 					CHECK(newMaterialNumRef != 0);
 					GPUSceneNewMaterialCommand newMaterialCmd{
 						.materialIndex = newMaterialIndex,

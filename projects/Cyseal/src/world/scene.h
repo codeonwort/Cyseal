@@ -21,8 +21,10 @@ class MaterialAsset;
 class GPUSceneIndexAllocator
 {
 public:
+	static const uint32 INVALID_INDEX = 0xffffffff;
+
 	GPUSceneIndexAllocator()
-		: allocator(0xffffffff, EMemoryTag::World)
+		: allocator(INVALID_INDEX, EMemoryTag::World)
 	{}
 
 	inline uint32 allocate()
@@ -37,27 +39,25 @@ public:
 		return allocator.deallocate(n + 1);
 	}
 
-	inline uint32 getMinValidIndex() const { return (allocatedNumbers.size() > 0) ? *(allocatedNumbers.begin()) : 0xffffffff; }
-	inline uint32 getMaxValidIndex() const { return (allocatedNumbers.size() > 0) ? *(allocatedNumbers.rbegin()) : 0xffffffff; }
+	inline uint32 getMinValidIndex() const { return (allocatedNumbers.size() > 0) ? *(allocatedNumbers.begin()) : INVALID_INDEX; }
+	inline uint32 getMaxValidIndex() const { return (allocatedNumbers.size() > 0) ? *(allocatedNumbers.rbegin()) : INVALID_INDEX; }
 
 private:
 	FreeNumberList allocator;
-	std::set<uint32> allocatedNumbers;
+	std::set<uint32> allocatedNumbers; // #todo-gpuscene: I don't need this if FreeNumberList internally tracks min/max indices.
 };
 
-class GPUSceneAllocators
+template<typename TAsset>
+class GPUSceneAssetIndexAllocator
 {
 public:
-	GPUSceneIndexAllocator itemIndexAllocator;
-	GPUSceneIndexAllocator transformIndexAllocator;
-	
-	void queryMaterial(MaterialAsset* material, uint32* outNumRef, uint32* outIndex) const
+	void queryAsset(TAsset* asset, uint32* outNumRef, uint32* outIndex) const
 	{
-		auto it = materialIndexMap.find(material);
-		if (it == materialIndexMap.end())
+		auto it = assetIndexMap.find(asset);
+		if (it == assetIndexMap.end())
 		{
 			*outNumRef = 0;
-			*outIndex = 0xffffffff;
+			*outIndex = GPUSceneIndexAllocator::INVALID_INDEX;
 		}
 		else
 		{
@@ -65,13 +65,13 @@ public:
 			*outIndex = it->second.index;
 		}
 	}
-	void getOrAllocMaterial(MaterialAsset* material, uint32* outNumRef, uint32* outIndex)
+	void getOrAllocAsset(TAsset* asset, uint32* outNumRef, uint32* outIndex)
 	{
-		auto it = materialIndexMap.find(material);
-		if (it == materialIndexMap.end())
+		auto it = assetIndexMap.find(asset);
+		if (it == assetIndexMap.end())
 		{
-			uint32 index = materialIndexAllocator.allocate();
-			materialIndexMap.insert({ material, {1, index} });
+			uint32 index = assetIndexAllocator.allocate();
+			assetIndexMap.insert({ asset, {1, index} });
 
 			*outNumRef = 1;
 			*outIndex = index;
@@ -84,13 +84,13 @@ public:
 			*outIndex = it->second.index;
 		}
 	}
-	bool deallocMaterial(MaterialAsset* material, uint32* outNumRef, uint32* outIndex)
+	bool deallocAsset(TAsset* asset, uint32* outNumRef, uint32* outIndex)
 	{
-		auto it = materialIndexMap.find(material);
-		if (it == materialIndexMap.end())
+		auto it = assetIndexMap.find(asset);
+		if (it == assetIndexMap.end())
 		{
 			*outNumRef = 0;
-			*outIndex = 0xffffffff;
+			*outIndex = GPUSceneIndexAllocator::INVALID_INDEX;
 			return false;
 		}
 
@@ -99,18 +99,26 @@ public:
 		*outIndex = it->second.index;
 		if (it->second.numRef == 0)
 		{
-			materialIndexAllocator.deallocate(it->second.index);
-			materialIndexMap.erase(it);
+			assetIndexAllocator.deallocate(it->second.index);
+			assetIndexMap.erase(it);
 		}
 		return true;
 	}
-	uint32 getMaterialMinValidIndex() const { return materialIndexAllocator.getMinValidIndex(); }
-	uint32 getMaterialMaxValidIndex() const { return materialIndexAllocator.getMaxValidIndex(); }
+	uint32 getMinValidIndex() const { return assetIndexAllocator.getMinValidIndex(); }
+	uint32 getMaxValidIndex() const { return assetIndexAllocator.getMaxValidIndex(); }
 
 private:
-	struct MaterialAlloc { uint32 numRef; uint32 index; };
-	std::map<MaterialAsset*, MaterialAlloc> materialIndexMap;
-	GPUSceneIndexAllocator materialIndexAllocator;
+	struct AssetAlloc { uint32 numRef; uint32 index; };
+	std::map<TAsset*, AssetAlloc> assetIndexMap;
+	GPUSceneIndexAllocator assetIndexAllocator;
+};
+
+class GPUSceneAllocators
+{
+public:
+	GPUSceneIndexAllocator itemIndexAllocator;
+	GPUSceneIndexAllocator transformIndexAllocator;
+	GPUSceneAssetIndexAllocator<MaterialAsset> materialIndexAllocator;
 };
 
 // Main thread version of scene representation.
