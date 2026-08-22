@@ -235,7 +235,8 @@ void mainCS(uint3 tid: SV_DispatchThreadID)
 	
 	// #todo-visibility: Redundant with base_pass.hlsl
 	// Material properties
-	Material material = materialBuffer.Load(visUnpacked.objectID);
+	GPUSceneItem gpuSceneItem = gpuSceneBuffer.Load(visUnpacked.objectID);
+	Material material = materialBuffer.Load(gpuSceneItem.materialIndex);
 	Texture2D albedoTex = albedoTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
 	float3 albedo = albedoTex.SampleLevel(albedoSampler, hitResult.texcoord, 0.0).rgb;
 	albedo *= material.albedoMultiplier.rgb;

@@ -487,7 +487,7 @@ void MainClosestHit(inout RayPayload payload, in IntersectionAttributes attr)
 	hwrt::PrimitiveHitResult hitResult = hwrt::onPrimitiveHit(
 		PrimitiveIndex(), attr.barycentrics, sceneItem, transform, gVertexBuffer, gIndexBuffer);
 
-	Material material = materials[objectID];
+	Material material = materials.Load(sceneItem.materialIndex);
 	Texture2D albedoTex = albedoTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
 	float3 albedo = albedoTex.SampleLevel(albedoSampler, hitResult.texcoord, 0.0).rgb * material.albedoMultiplier.rgb;
 	

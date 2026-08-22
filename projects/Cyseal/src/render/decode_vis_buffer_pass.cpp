@@ -78,7 +78,7 @@ void DecodeVisBufferPass::decodeVisBuffer(
 	SPT.byteAddressBuffer("gVertexBuffer", gVertexBufferPool->getByteAddressBufferView());
 	SPT.structuredBuffer("gpuSceneBuffer", passInput.gpuScene->getGPUSceneBufferSRV());
 	SPT.structuredBuffer("transformBuffer", passInput.gpuScene->getTransformBufferSRV());
-	SPT.structuredBuffer("materialBuffer", materialDesc.constantsBufferSRV);
+	SPT.structuredBuffer("materialBuffer", materialDesc.materialBufferSRV);
 	SPT.texture("sceneDepthTexture", passInput.sceneDepthSRV);
 	SPT.texture("visBufferTexture", passInput.visBufferSRV);
 	SPT.texture("albedoTextures", materialDesc.srvHeap, 0, materialDesc.srvCount);

@@ -132,10 +132,7 @@ private:
 	struct GPUSceneResidency
 	{
 		EGPUResidencyPhase phase = EGPUResidencyPhase::NotAllocated;
-		// #todo-gpuscene: Could be just [start,end) if indices are consecutive.
-		// FreeNumberList does not provide such API yet, and it will make (max_item_ix >= element_count).
-		// Currently, residency can be sparse but at least (max_item_ix < element_count) holds.
-		std::vector<uint32> itemIndices;
+		uint32 itemIndexStart = 0xffffffff, itemIndexCount = 0;
 		uint32 transformIndex = 0xffffffff; // All items in this static mesh share the same transform.
 	};
 	GPUSceneResidency gpuSceneResidency;

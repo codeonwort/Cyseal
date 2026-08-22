@@ -32,6 +32,8 @@ public:
 	uint32 gpuSceneItemMaxValidIndex = 0xffffffff;
 	uint32 gpuSceneTransformMinValidIndex = 0xffffffff;
 	uint32 gpuSceneTransformMaxValidIndex = 0xffffffff;
+	uint32 gpuSceneMaterialMinValidIndex = 0xffffffff;
+	uint32 gpuSceneMaterialMaxValidIndex = 0xffffffff;
 
 	StackAllocator* staticMeshProxyAllocator;
 
@@ -41,18 +43,16 @@ public:
 		return gpuSceneEvictCommands.size() > 0
 			|| gpuSceneAllocCommands.size() > 0
 			|| gpuSceneTransformCommands.size() > 0
-			|| gpuSceneEvictMaterialCommands.size() > 0
-			|| gpuSceneMaterialCommands.size() > 0;
+			|| gpuSceneMaterialCommands.size() > 0
+			;
 	}
 
-	std::vector<GPUSceneEvictCommand>           gpuSceneEvictCommands;
-	std::vector<GPUSceneAllocCommand>           gpuSceneAllocCommands;
+	std::vector<GPUSceneEvictCommand>                   gpuSceneEvictCommands;
+	std::vector<GPUSceneAllocCommand>                   gpuSceneAllocCommands;
 
-	std::vector<GPUSceneTransformCommand>       gpuSceneTransformCommands;
+	std::vector<GPUSceneTransformCommand>               gpuSceneTransformCommands;
 
-	std::vector<GPUSceneEvictMaterialCommand>   gpuSceneEvictMaterialCommands;
-	std::vector<GPUSceneMaterialCommand>        gpuSceneMaterialCommands;
-	std::vector<Texture*>                       gpuSceneAlbedoTextures; // For each material command
-
-	std::vector<class MaterialAsset*>           dirtyMaterials; // Duplicate items might exist
+	// #todo-gpuscene: Need to modify MaterialConstants in GPUScene pass. Is there a way to avoid mutable? :(
+	mutable std::vector<GPUSceneMaterialCommand>        gpuSceneMaterialCommands;
+	std::vector<GPUSceneTexturesCommand>                gpuSceneTexturesCommands; // For each material command
 };

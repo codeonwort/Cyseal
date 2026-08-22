@@ -22,8 +22,8 @@ struct GPUSceneItem
 	uint32   indexSizeAndFormatPacked;
 
 	uint32   indexCount;
-	uint32   transformIndex; // transformBuffer[gpuSceneItem.transformIx]
-	uint32   _pad0;
+	uint32   transformIndex; // transformBuffer[gpuSceneItem.transformIndex]
+	uint32   materialIndex; // materialBuffer[gpuSceneItem.materialIndex]
 	FlagBits flags;
 };
 ENUM_CLASS_FLAGS(GPUSceneItem::FlagBits);
@@ -60,13 +60,15 @@ struct GPUSceneTransformCommand
 
 struct GPUSceneMaterialCommand
 {
-	uint32            sceneItemIndex;
+	uint32            materialIndex;
 	uint32            _pad0;
 	uint32            _pad1;
 	uint32            _pad2;
 	MaterialConstants materialData;
 };
-struct GPUSceneEvictMaterialCommand
+
+// Meta command; not uploaded to GPU.
+struct GPUSceneTexturesCommand
 {
-	uint32            sceneItemIndex;
+	WeakPtr<TextureAsset> albedo;
 };

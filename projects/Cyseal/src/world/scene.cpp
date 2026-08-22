@@ -17,6 +17,35 @@ static uint32 calculateLOD(const StaticMesh* mesh, const Camera& camera)
 	return lod;
 }
 
+static MaterialConstants createMaterialConstants(MaterialAsset* material)
+{
+	MaterialConstants constants{};
+	if (material != nullptr)
+	{
+		constants.albedoMultiplier   = material->getAlbedoMultiplier();
+		constants.roughness          = material->getRoughness();
+		constants.emission           = material->getEmission();
+		constants.metalMask          = material->getMetalMask();
+		constants.materialID         = (uint32)material->getMaterialID();
+		constants.indexOfRefraction  = material->getIndexOfRefraction();
+		constants.pipelineFreeNumber = material->getPipelineFreeNumber();
+		constants.transmittance      = material->getTransmittance();
+		constants.pipelineKey        = material->getPipelineKey();
+	}
+	// Filled by GPUScene when processing gpu scene commands.
+	constants.albedoTextureIndex    = 0xffffffff;
+
+	return constants;
+}
+static WeakPtr<TextureAsset> getAlbedoTextureAssetWeakPtr(const MaterialAsset* material)
+{
+	if (material != nullptr && material->getAlbedoTexture() != nullptr)
+	{
+		return WeakPtr<TextureAsset>(material->getAlbedoTexture());
+	}
+	return WeakPtr<TextureAsset>();
+}
+
 Scene::~Scene()
 {
 	CHECK(staticMeshes.size() == 0);
@@ -40,19 +69,64 @@ SceneProxy* Scene::createProxy()
 {
 	SceneProxy* proxy = new(EMemoryTag::World) SceneProxy;
 
+	// Collect stats for materials and static meshes.
+
 	size_t totalActiveMeshSections = 0;
 	std::vector<uint32> sceneItemsPerPipeline(GraphicsPipelineKeyDesc::numPipelineKeyDescs(), 0);
+	std::vector<MaterialAsset*> materialsToUpdate;
+	std::vector<WeakPtr<MaterialAsset>> materialPtrsToUpdate;
+
 	for (StaticMesh* sm : staticMeshes)
 	{
 		const std::vector<StaticMeshSection>& sections = sm->getSections(sm->getActiveLOD());
+
 		totalActiveMeshSections += sections.size();
-		for (const StaticMeshSection section : sections)
+		for (const StaticMeshSection& section : sections)
 		{
-			uint32 pipelineKey = section.material->getPipelineKey();
-			uint32 pipelineFN = section.material->getPipelineFreeNumber();
+			MaterialAsset* material = section.material.get();
+			WeakPtr<MaterialAsset> materialPtr = WeakPtr<MaterialAsset>(section.material);
+
+			uint32 pipelineKey = material->getPipelineKey();
+			uint32 pipelineFN = material->getPipelineFreeNumber();
 			sceneItemsPerPipeline[pipelineFN] += 1;
+
+			uint32 materialIndex;
+			gpuSceneAllocators.materialIndexAllocator.queryAsset(materialPtr, &materialIndex);
+			if (material->isDirty() || materialIndex == GPUSceneIndexAllocator::INVALID_INDEX)
+			{
+				material->setDirtyFlag();
+				materialsToUpdate.push_back(material);
+				materialPtrsToUpdate.push_back(materialPtr);
+			}
 		}
 	}
+
+	// Update materials.
+
+	for (size_t i = 0; i < materialsToUpdate.size(); ++i)
+	{
+		MaterialAsset* materialAsset = materialsToUpdate[i];
+		const auto& materialPtr = materialPtrsToUpdate[i];
+		if (materialAsset->isDirty())
+		{
+			uint32 index;
+			gpuSceneAllocators.materialIndexAllocator.getOrAllocAsset(materialPtr, &index);
+
+			GPUSceneMaterialCommand materialCmd{
+				.materialIndex = index,
+				.materialData  = createMaterialConstants(materialAsset),
+			};
+			GPUSceneTexturesCommand texturesCmd{
+				.albedo        = getAlbedoTextureAssetWeakPtr(materialAsset),
+			};
+			proxy->gpuSceneMaterialCommands.emplace_back(materialCmd);
+			proxy->gpuSceneTexturesCommands.emplace_back(texturesCmd);
+
+			materialAsset->clearDirtyFlag();
+		}
+	}
+
+	// Update static meshes.
 
 	const uint32 stackAllocatorSize = (uint32)(totalActiveMeshSections * sizeof(StaticMeshProxy));
 	proxy->staticMeshProxyAllocator = new(EMemoryTag::Renderer) StackAllocator(stackAllocatorSize);
@@ -76,6 +150,7 @@ SceneProxy* Scene::createProxy()
 		sm->savePrevTransform();
 	}
 
+	// Finalize proxy.
 	proxy->sun                            = sun;
 	proxy->skyboxTexture                  = skyboxTexture ? skyboxTexture->getGPUResource() : nullptr;
 	proxy->staticMeshes                   = std::move(staticMeshProxyList);
@@ -87,18 +162,20 @@ SceneProxy* Scene::createProxy()
 	proxy->gpuSceneItemMaxValidIndex      = gpuSceneAllocators.itemIndexAllocator.getMaxValidIndex();
 	proxy->gpuSceneTransformMinValidIndex = gpuSceneAllocators.transformIndexAllocator.getMinValidIndex();
 	proxy->gpuSceneTransformMaxValidIndex = gpuSceneAllocators.transformIndexAllocator.getMaxValidIndex();
+	proxy->gpuSceneMaterialMinValidIndex  = gpuSceneAllocators.materialIndexAllocator.getMinValidIndex();
+	proxy->gpuSceneMaterialMaxValidIndex  = gpuSceneAllocators.materialIndexAllocator.getMaxValidIndex();
 
-	// Clear flags
+	// Clear flags.
 	bRebuildGPUScene = false;
 	bRebuildRaytracingScene = false;
 	for (StaticMesh* sm : staticMeshes)
 	{
 		sm->clearDirtyFlags();
 	}
-	for (MaterialAsset* mat : proxy->dirtyMaterials)
-	{
-		mat->clearDirtyFlag();
-	}
+
+	// Garbage collect material index allocator.
+	uint32 numDeletedMaterials;
+	gpuSceneAllocators.materialIndexAllocator.garbageCollect(&numDeletedMaterials, nullptr);
 
 	return proxy;
 }

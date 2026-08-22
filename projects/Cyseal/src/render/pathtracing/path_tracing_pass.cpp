@@ -390,7 +390,7 @@ void PathTracingPass::executeMegaKernel(RenderCommandList* commandList, const Fr
 		SPT.byteAddressBuffer("gVertexBuffer", gVertexBufferPool->getByteAddressBufferView());
 		SPT.structuredBuffer("gpuSceneBuffer", passInput.gpuScene->getGPUSceneBufferSRV());
 		SPT.structuredBuffer("transformBuffer", passInput.gpuScene->getTransformBufferSRV());
-		SPT.structuredBuffer("materials", gpuSceneDesc.constantsBufferSRV);
+		SPT.structuredBuffer("materials", gpuSceneDesc.materialBufferSRV);
 		SPT.texture("skybox", passInput.skyboxSRV);
 		SPT.texture("sceneDepthTexture", passInput.sceneDepthSRV);
 		SPT.rwTexture("rwRaytracingTexture0", raytracingUAVs[0].get());

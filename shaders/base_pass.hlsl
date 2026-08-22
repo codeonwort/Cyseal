@@ -46,7 +46,12 @@ GPUSceneTransform getGPUSceneTransform(GPUSceneItem item) { return transformBuff
 Texture2D albedoTextures[TEMP_MAX_SRVS]       : register(t0, space1); // bindless in another space
 SamplerState albedoSampler                    : register(s0);
 
-Material getMaterial() { return materials[getObjectId()]; }
+Material getMaterial()
+{
+	GPUSceneItem sceneItem = getGPUSceneItem();
+	Material material = materials.Load(sceneItem.materialIndex);
+	return material;
+}
 #endif
 
 // ------------------------------------------------------------------------
