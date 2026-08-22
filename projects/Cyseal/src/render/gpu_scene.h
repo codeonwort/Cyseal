@@ -142,7 +142,6 @@ private:
 	// ----------------------------------------------
 	// Material buffer
 
-	// #todo-gpuscene: Texture or TextureAsset? which is proper?
 	using UniqueSrvVec = std::vector<UniquePtr<ShaderResourceView>>;
 	using BindlessTextureIndexAllocator = GPUSceneAssetIndexAllocator<TextureAsset>;
 
