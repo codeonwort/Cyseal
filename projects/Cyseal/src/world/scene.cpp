@@ -69,50 +69,39 @@ SceneProxy* Scene::createProxy()
 {
 	SceneProxy* proxy = new(EMemoryTag::World) SceneProxy;
 
+	// Collect stats for materials and static meshes.
+
 	size_t totalActiveMeshSections = 0;
 	std::vector<uint32> sceneItemsPerPipeline(GraphicsPipelineKeyDesc::numPipelineKeyDescs(), 0);
+	std::vector<MaterialAsset*> materialsToUpdate;
+
 	for (StaticMesh* sm : staticMeshes)
 	{
 		const std::vector<StaticMeshSection>& sections = sm->getSections(sm->getActiveLOD());
+
 		totalActiveMeshSections += sections.size();
 		for (const StaticMeshSection section : sections)
 		{
-			uint32 pipelineKey = section.material->getPipelineKey();
-			uint32 pipelineFN = section.material->getPipelineFreeNumber();
+			MaterialAsset* material = section.material.get();
+
+			uint32 pipelineKey = material->getPipelineKey();
+			uint32 pipelineFN = material->getPipelineFreeNumber();
 			sceneItemsPerPipeline[pipelineFN] += 1;
-		}
-	}
 
-	const uint32 stackAllocatorSize = (uint32)(totalActiveMeshSections * sizeof(StaticMeshProxy));
-	proxy->staticMeshProxyAllocator = new(EMemoryTag::Renderer) StackAllocator(stackAllocatorSize);
-
-	for (StaticMesh* sm : staticMeshesToRemove)
-	{
-		CHECK(sm->isMarkedToBeEvictedFromGPUScene());
-		sm->updateGPUSceneResidency(proxy, &gpuSceneAllocators);
-	}
-	staticMeshesToRemove.clear();
-
-	// #wip: Update materials first
-#if 1
-	std::vector<SharedPtr<MaterialAsset>> materialsToUpdate;
-	for (StaticMesh* sm : staticMeshes)
-	{
-		for (const auto& section : sm->getSections(sm->getActiveLOD()))
-		{
-			uint32 numRef, index;
-			gpuSceneAllocators.materialIndexAllocator.queryAsset(section.material.get(), &numRef, &index);
-
-			if (section.material->isDirty() || numRef == 0)
+			uint32 materialNumRef, materialIndex;
+			gpuSceneAllocators.materialIndexAllocator.queryAsset(material, &materialNumRef, &materialIndex);
+			if (material->isDirty() || materialNumRef == 0)
 			{
-				section.material->prepareTempDirty();
-				materialsToUpdate.push_back(section.material);
+				material->prepareTempDirty();
+				materialsToUpdate.push_back(material);
 			}
 		}
 	}
-	for (const SharedPtr<MaterialAsset>& sMaterialAsset : materialsToUpdate)
+
+	// Update materials.
+
+	for (MaterialAsset* materialAsset : materialsToUpdate)
 	{
-		MaterialAsset* const materialAsset = sMaterialAsset.get();
 		if (materialAsset->isTempDirty())
 		{
 			uint32 numRef, index;
@@ -131,7 +120,18 @@ SceneProxy* Scene::createProxy()
 			materialAsset->clearTempDirty();
 		}
 	}
-#endif
+
+	// Update static meshes.
+
+	const uint32 stackAllocatorSize = (uint32)(totalActiveMeshSections * sizeof(StaticMeshProxy));
+	proxy->staticMeshProxyAllocator = new(EMemoryTag::Renderer) StackAllocator(stackAllocatorSize);
+
+	for (StaticMesh* sm : staticMeshesToRemove)
+	{
+		CHECK(sm->isMarkedToBeEvictedFromGPUScene());
+		sm->updateGPUSceneResidency(proxy, &gpuSceneAllocators);
+	}
+	staticMeshesToRemove.clear();
 
 	std::vector<StaticMeshProxy*> staticMeshProxyList;
 	uint32 totalMeshSectionsLOD0 = 0;
@@ -145,6 +145,7 @@ SceneProxy* Scene::createProxy()
 		sm->savePrevTransform();
 	}
 
+	// Finalize proxy.
 	proxy->sun                            = sun;
 	proxy->skyboxTexture                  = skyboxTexture ? skyboxTexture->getGPUResource() : nullptr;
 	proxy->staticMeshes                   = std::move(staticMeshProxyList);
@@ -159,7 +160,7 @@ SceneProxy* Scene::createProxy()
 	proxy->gpuSceneMaterialMinValidIndex  = gpuSceneAllocators.materialIndexAllocator.getMinValidIndex();
 	proxy->gpuSceneMaterialMaxValidIndex  = gpuSceneAllocators.materialIndexAllocator.getMaxValidIndex();
 
-	// Clear flags
+	// Clear flags.
 	bRebuildGPUScene = false;
 	bRebuildRaytracingScene = false;
 	for (StaticMesh* sm : staticMeshes)

@@ -54,23 +54,13 @@ void BasePass::renderBasePass(RenderCommandList* commandList, const FrameInfo& f
 		auto key = GraphicsPipelineKeyDesc::assemblePipelineKey(GraphicsPipelineKeyDesc::kDefaultPipelineKeyDesc);
 		auto defaultPipeline = pipelinePermutation.findPipeline(key).pipelineState;
 
-#define NEW_MATERIAL_BUFFER 1
-
 		ShaderParameterTable SPT{};
 		SPT.constantBuffer("sceneUniform", passInput.sceneUniformBuffer);
 		SPT.structuredBuffer("gpuSceneBuffer", gpuScene->getGPUSceneBufferSRV());
 		SPT.structuredBuffer("transformBuffer", gpuScene->getTransformBufferSRV());
-#if NEW_MATERIAL_BUFFER
 		SPT.structuredBuffer("materials", gpuSceneDesc.newMaterialBufferSRV);
-#else
-		SPT.structuredBuffer("materials", gpuSceneDesc.constantsBufferSRV);
-#endif
 		SPT.texture("shadowMask", passInput.shadowMaskSRV);
-#if NEW_MATERIAL_BUFFER
 		SPT.texture("albedoTextures", gpuSceneDesc.newSrvHeap, 0, gpuSceneDesc.newSrvCount);
-#else
-		SPT.texture("albedoTextures", gpuSceneDesc.srvHeap, 0, gpuSceneDesc.srvCount);
-#endif
 
 		uint32 requiredVolatiles = SPT.totalDescriptors();
 		DescriptorHeap* volatileHeap = passDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles);
