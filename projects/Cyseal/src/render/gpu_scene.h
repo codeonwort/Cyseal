@@ -22,10 +22,6 @@ class GPUScene final : public SceneRenderPass
 public:
 	struct MaterialDescriptorsDesc
 	{
-		ShaderResourceView* constantsBufferSRV; // Structured buffer that contains all material constants per mesh section.
-		DescriptorHeap*     srvHeap;            // Descriptor heap that contains all material textures.
-		uint32              srvCount;           // Total material texture count.
-
 		ShaderResourceView* newMaterialBufferSRV; // Structured buffer that contains all material constants per mesh section.
 		DescriptorHeap*     newSrvHeap;           // Descriptor heap that contains all material textures.
 		uint32              newSrvCount;          // Total material texture count.
@@ -68,11 +64,9 @@ private:
 	void resizeTransformCommandBuffers(const FrameInfo& frameInfo, const SceneProxy* scene);
 	void executeTransformCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene);
 
-	void resizeMaterialBuffer(RenderCommandList* commandList, uint32 maxElements, uint32 maxNewElements);
-	void resizeBindlessTextures(RenderCommandList* commandList, uint32 maxElements);
+	void resizeMaterialBuffer(RenderCommandList* commandList, uint32 maxNewElements);
 	void resizeNewBindlessTextures(RenderCommandList* commandList, uint32 maxElements);
 	void resizeMaterialCommandBuffer(const FrameInfo& frameInfo, const SceneProxy* scene);
-	void executeMaterialCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene);
 	void executeNewMaterialCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene);
 
 	void resizeDrawcallBuffer(RenderCommandList* commandList, const SceneProxy* scene);
@@ -143,31 +137,10 @@ private:
 	BufferedUniquePtr<ShaderResourceView> transformCommandBufferSRV;
 
 	// ----------------------------------------------
-	// Bindless materials
-
-	using UniqueSrvVec = std::vector<UniquePtr<ShaderResourceView>>;
-
-	uint32                                materialBufferMaxElements = 0;
-	UniquePtr<Buffer>                     materialConstantsBuffer;
-	UniquePtr<ShaderResourceView>         materialConstantsSRV;
-	UniquePtr<UnorderedAccessView>        materialConstantsUAV;
-
-	UniquePtr<DescriptorHeap>             bindlessTextureHeap;
-	UniqueSrvVec                          bindlessSRVs;
-
-	// ----------------------------------------------
-	// Bindless material commands
-
-	UniquePtr<ComputePipelineState>       materialPipelineState;
-	VolatileDescriptorHelper              materialPassDescriptor;
-
-	BufferedUniquePtr<Buffer>             materialCommandBuffer;
-	BufferedUniquePtr<ShaderResourceView> materialCommandSRV;
-
-	// ----------------------------------------------
 	// #wip: Material buffer rework
 
 	// #todo-gpuscene: Texture or TextureAsset? which is proper?
+	using UniqueSrvVec = std::vector<UniquePtr<ShaderResourceView>>;
 	using BindlessTextureIndexAllocator = GPUSceneAssetIndexAllocator<WeakPtr<Texture>, std::owner_less<std::weak_ptr<Texture>>>;
 
 	uint32                                newMaterialMaxElements = 0;
@@ -183,6 +156,7 @@ private:
 	// #wip: Material commands rework
 
 	// Can reuse the same pipeline.
+	UniquePtr<ComputePipelineState>       materialPipelineState;
 	VolatileDescriptorHelper              newMaterialPassDescriptor;
 
 	BufferedUniquePtr<Buffer>             newMaterialCommandBuffer;
