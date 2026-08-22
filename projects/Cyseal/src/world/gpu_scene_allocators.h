@@ -26,10 +26,32 @@ public:
 		allocatedNumbers.insert(n);
 		return n;
 	}
+	inline uint32 allocateChunk(uint32 count)
+	{
+		uint32 n = allocator.allocateChunk(count) - 1;
+		for (uint32 i = 0; i < count; ++i)
+		{
+			allocatedNumbers.insert(n + i);
+		}
+		return n;
+	}
 	inline bool deallocate(uint32 n)
 	{
 		allocatedNumbers.erase(n + 1);
 		return allocator.deallocate(n + 1);
+	}
+	inline bool deallocateChunk(uint32 startNumber, uint32 count)
+	{
+		bool valid = allocator.deallocateChunk(startNumber + 1, count);
+		if (valid)
+		{
+			for (uint32 i = 0; i < count; ++i)
+			{
+				allocatedNumbers.erase(startNumber + 1 + i);
+			}
+		}
+		CHECK(valid);
+		return valid;
 	}
 
 	inline uint32 getMinValidIndex() const { return (allocatedNumbers.size() > 0) ? *(allocatedNumbers.begin()) : INVALID_INDEX; }

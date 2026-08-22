@@ -116,22 +116,20 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 					sceneProxy->gpuSceneTransformCommands.emplace_back(cmd);
 				}
 				// Allocate things per section.
-				gpuSceneResidency.itemIndices.resize(numSections);
+				gpuSceneResidency.itemIndexStart = gpuSceneAllocators->itemIndexAllocator.allocateChunk((uint32)numSections);
+				gpuSceneResidency.itemIndexCount = (uint32)numSections;
 				for (size_t i = 0; i < numSections; ++i)
 				{
 					const StaticMeshSection& section = sections[i];
 					MaterialAsset* const materialAsset = section.material.get();
 					WeakPtr<MaterialAsset> materialAssetPtr = WeakPtr<MaterialAsset>(section.material);
 
-					const uint32 itemIx = gpuSceneAllocators->itemIndexAllocator.allocate();
-					gpuSceneResidency.itemIndices[i] = itemIx;
-
 					uint32 materialIndex;
 					gpuSceneAllocators->materialIndexAllocator.queryAsset(materialAssetPtr, &materialIndex);
 					CHECK(materialIndex != GPUSceneIndexAllocator::INVALID_INDEX);
 
 					GPUSceneAllocCommand allocCmd{
-						.sceneItemIndex = itemIx,
+						.sceneItemIndex = gpuSceneResidency.itemIndexStart + (uint32)i,
 						.sceneItem      = createGPUSceneItem(section, gpuSceneResidency.transformIndex, materialIndex),
 					};
 					sceneProxy->gpuSceneAllocCommands.emplace_back(allocCmd);
@@ -146,54 +144,52 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 			// Deallocate things per section.
 			for (size_t i = 0; i < numSections; ++i)
 			{
-				const uint32 itemIx = gpuSceneResidency.itemIndices[i];
-				gpuSceneAllocators->itemIndexAllocator.deallocate(itemIx);
-
+				const uint32 itemIx = gpuSceneResidency.itemIndexStart + (uint32)i;
+				
 				GPUSceneEvictCommand cmd{
 					.sceneItemIndex = itemIx
 				};
 				sceneProxy->gpuSceneEvictCommands.emplace_back(cmd);
 			}
-			// Deallocate transform.
-			{
-				gpuSceneAllocators->transformIndexAllocator.deallocate(gpuSceneResidency.transformIndex);
-			}
+
+			gpuSceneAllocators->itemIndexAllocator.deallocateChunk(gpuSceneResidency.itemIndexStart, gpuSceneResidency.itemIndexCount);
+			gpuSceneAllocators->transformIndexAllocator.deallocate(gpuSceneResidency.transformIndex);
+
 			gpuSceneResidency.phase = EGPUResidencyPhase::NotAllocated;
-			gpuSceneResidency.itemIndices.clear();
+			gpuSceneResidency.itemIndexStart = 0xffffffff;
+			gpuSceneResidency.itemIndexCount = 0;
 			gpuSceneResidency.transformIndex = 0xffffffff;
 			break;
 		case EGPUResidencyPhase::NeedToReallocate:
 			// Deallocate things per section.
-			for (size_t i = 0; i < gpuSceneResidency.itemIndices.size(); ++i)
+			for (size_t i = 0; i < gpuSceneResidency.itemIndexCount; ++i)
 			{
-				const uint32 itemIx = gpuSceneResidency.itemIndices[i];
-				gpuSceneAllocators->itemIndexAllocator.deallocate(itemIx);
+				const uint32 itemIx = gpuSceneResidency.itemIndexStart + (uint32)i;
 
 				GPUSceneEvictCommand cmd{
 					.sceneItemIndex = itemIx
 				};
 				sceneProxy->gpuSceneEvictCommands.emplace_back(cmd);
 			}
+			gpuSceneAllocators->itemIndexAllocator.deallocateChunk(gpuSceneResidency.itemIndexStart, gpuSceneResidency.itemIndexCount);
 
 			// Each transform index is unique for each static mesh, so no need to reallocate. //
 			
 			// Allocate things per section.
-			gpuSceneResidency.itemIndices.resize(numSections);
+			gpuSceneResidency.itemIndexStart = gpuSceneAllocators->itemIndexAllocator.allocateChunk((uint32)numSections);
+			gpuSceneResidency.itemIndexCount = (uint32)numSections;
 			for (size_t i = 0; i < numSections; ++i)
 			{
 				const StaticMeshSection& section = sections[i];
 				MaterialAsset* const materialAsset = section.material.get();
 				WeakPtr<MaterialAsset> materialAssetPtr = WeakPtr<MaterialAsset>(section.material);
 
-				const uint32 itemIx = gpuSceneAllocators->itemIndexAllocator.allocate();
-				gpuSceneResidency.itemIndices[i] = itemIx;
-
 				uint32 materialIndex;
 				gpuSceneAllocators->materialIndexAllocator.queryAsset(materialAssetPtr, &materialIndex);
 				CHECK(materialIndex != GPUSceneIndexAllocator::INVALID_INDEX);
 
 				GPUSceneAllocCommand allocCmd{
-					.sceneItemIndex = itemIx,
+					.sceneItemIndex = gpuSceneResidency.itemIndexStart + (uint32)i,
 					.sceneItem      = createGPUSceneItem(section, gpuSceneResidency.transformIndex, materialIndex),
 				};
 				sceneProxy->gpuSceneAllocCommands.emplace_back(allocCmd);
