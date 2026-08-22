@@ -49,17 +49,18 @@ public:
 			;
 	}
 
-	std::vector<GPUSceneEvictCommand>           gpuSceneEvictCommands;
-	std::vector<GPUSceneAllocCommand>           gpuSceneAllocCommands;
+	std::vector<GPUSceneEvictCommand>                   gpuSceneEvictCommands;
+	std::vector<GPUSceneAllocCommand>                   gpuSceneAllocCommands;
 
-	std::vector<GPUSceneTransformCommand>       gpuSceneTransformCommands;
+	std::vector<GPUSceneTransformCommand>               gpuSceneTransformCommands;
 
-	std::vector<GPUSceneEvictMaterialCommand>   gpuSceneEvictMaterialCommands;
-	std::vector<GPUSceneMaterialCommand>        gpuSceneMaterialCommands;
-	std::vector<Texture*>                       gpuSceneAlbedoTextures; // For each material command
+	std::vector<GPUSceneEvictMaterialCommand>           gpuSceneEvictMaterialCommands;
+	std::vector<GPUSceneMaterialCommand>                gpuSceneMaterialCommands;
+	std::vector<Texture*>                               gpuSceneAlbedoTextures; // For each material command
 
-	std::vector<GPUSceneNewMaterialCommand>     gpuSceneNewMaterialCommands;
-	std::vector<Texture*>                       gpuSceneNewAlbedoTextures; // For each material command
+	// #wip: Need to modify MaterialConstants in GPUScene pass. Is there a way to avoid mutable? :(
+	mutable std::vector<GPUSceneNewMaterialCommand>     gpuSceneNewMaterialCommands;
+	std::vector<GPUSceneNewTexturesCommand>             gpuSceneNewTexturesCommands; // For each material command
 
-	std::vector<class MaterialAsset*>           dirtyMaterials; // Duplicate items might exist
+	std::vector<class MaterialAsset*>                   dirtyMaterials; // Duplicate items might exist
 };

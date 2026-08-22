@@ -58,6 +58,8 @@ struct GPUSceneTransformCommand
 	Float4x4     prevLocalToWorld;
 };
 
+// #wip: Remove this
+#if 1
 struct GPUSceneMaterialCommand
 {
 	uint32            sceneItemIndex;
@@ -70,6 +72,7 @@ struct GPUSceneEvictMaterialCommand
 {
 	uint32            sceneItemIndex;
 };
+#endif
 
 struct GPUSceneNewMaterialCommand
 {
@@ -78,4 +81,10 @@ struct GPUSceneNewMaterialCommand
 	uint32            _pad1;
 	uint32            _pad2;
 	MaterialConstants materialData;
+};
+
+// Meta command; not uploaded to GPU.
+struct GPUSceneNewTexturesCommand
+{
+	WeakPtr<Texture>  albedo;
 };

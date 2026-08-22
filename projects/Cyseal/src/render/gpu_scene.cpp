@@ -624,6 +624,45 @@ void GPUScene::resizeBindlessTextures(RenderCommandList* commandList, uint32 max
 	}
 }
 
+void GPUScene::resizeNewBindlessTextures(RenderCommandList* commandList, uint32 maxElements)
+{
+	CHECK(maxElements > 0);
+	if (newBindlessTextureHeap == nullptr
+		|| newBindlessTextureHeap->getCreateParams().numDescriptors < maxElements)
+	{
+		DescriptorHeap* oldHeap = newBindlessTextureHeap.release();
+		std::vector<UniquePtr<ShaderResourceView>> oldSRVs = std::move(newBindlessSRVs);
+
+		newBindlessTextureHeap = UniquePtr<DescriptorHeap>(device->createDescriptorHeap(
+			DescriptorHeapDesc{
+				.type           = EDescriptorHeapType::SRV,
+				.numDescriptors = maxElements,
+				.flags          = EDescriptorHeapFlags::None,
+				.nodeMask       = 0,
+				.purpose        = EDescriptorHeapPurpose::Volatile,
+			}
+		));
+		newBindlessSRVs = std::vector<UniquePtr<ShaderResourceView>>(maxElements);
+
+		if (oldHeap != nullptr)
+		{
+			const uint32 oldDescCount = oldHeap->getCreateParams().numDescriptors;
+			device->copyDescriptors(oldDescCount, newBindlessTextureHeap.get(), 0, oldHeap, 0);
+			newBindlessTextureHeap->internal_copyAllDescriptorIndicesFrom(oldHeap);
+
+			CHECK(oldSRVs.size() == oldDescCount);
+			for (size_t i = 0; i < oldDescCount; ++i)
+			{
+				ShaderResourceView* oldSRV = oldSRVs[i].release();
+				if (oldSRV == nullptr) continue;
+				newBindlessSRVs[i] = UniquePtr<ShaderResourceView>(device->internal_cloneSRVWithDifferentHeap(oldSRV, newBindlessTextureHeap.get()));
+				commandList->enqueueDeferredDealloc(oldSRV);
+			}
+			commandList->enqueueDeferredDealloc(oldHeap);
+		}
+	}
+}
+
 void GPUScene::resizeMaterialCommandBuffer(const FrameInfo& frameInfo, const SceneProxy* scene)
 {
 	resizeCommandBufferUtil(ResizeCommandBufferParams{
@@ -787,6 +826,63 @@ void GPUScene::executeNewMaterialCommands(RenderCommandList* commandList, const 
 	commandList->barrierAuto((uint32)barriersBefore.size(), barriersBefore.data(), 0, nullptr, 0, nullptr);
 
 	// ---------------------------------------------------------------------
+	// Update bindless textures.
+
+	// Precompute new max size of texture heap.
+	uint32 newTextures = 0;
+	for (size_t i = 0; i < scene->gpuSceneNewMaterialCommands.size(); ++i)
+	{
+		const GPUSceneNewTexturesCommand& texturesCmd = scene->gpuSceneNewTexturesCommands[i];
+
+		uint32 texNumRef, texIndex;
+		bindlessTextureIndexAllocator.getOrAllocAsset(texturesCmd.albedo, &texNumRef, &texIndex);
+	}
+	uint32 requiredMaxDescriptors = bindlessTextureIndexAllocator.getMaxValidIndex() + 1;
+	if (requiredMaxDescriptors == 0) requiredMaxDescriptors = 1;
+	resizeNewBindlessTextures(commandList, requiredMaxDescriptors);
+
+	Texture* fallbackTexture = gTextureManager->getSystemTextureGrey2D()->getGPUResource().get();
+	DescriptorHeap* textureHeap = newBindlessTextureHeap.get();
+
+	for (size_t i = 0; i < scene->gpuSceneNewMaterialCommands.size(); ++i)
+	{
+		GPUSceneNewMaterialCommand& materialCmd = scene->gpuSceneNewMaterialCommands[i]; // mutable vector so no const
+		const GPUSceneNewTexturesCommand& texturesCmd = scene->gpuSceneNewTexturesCommands[i];
+
+		WeakPtr<Texture> albedoTexture = texturesCmd.albedo;
+		// #wip: texIndex is not an index in descriptor heap. So convoluted :(
+		uint32 texNumRef, texIndex;
+		bindlessTextureIndexAllocator.queryAsset(albedoTexture, &texNumRef, &texIndex); // getOrAllocAsset() already above, safe to just query
+
+		ShaderResourceView* srv = newBindlessSRVs[texIndex].get();
+		// Due to precomputation with getOrAllocAsset(), numRef > 0 is possible when there's no srv. Just null check srv.
+		if (srv == nullptr)
+		{
+			Texture* texture = albedoTexture.lock().get();
+			if (texture == nullptr) texture = fallbackTexture;
+
+			ShaderResourceViewDesc srvDesc{
+				.format              = texture->getCreateParams().format,
+				.viewDimension       = ESRVDimension::Texture2D,
+				.texture2D           = Texture2DSRVDesc{
+					.mostDetailedMip = 0,
+					.mipLevels       = texture->getCreateParams().mipLevels,
+					.planeSlice      = 0,
+					.minLODClamp     = 0.0f,
+				}
+			};
+			srv = device->createSRV(texture, textureHeap, srvDesc);
+			newBindlessSRVs[texIndex] = UniquePtr<ShaderResourceView>(srv);
+		}
+		materialCmd.materialData.albedoTextureIndex = srv->getDescriptorIndexInHeap();
+	}
+
+	// #wip: Need to deallocate unused/destroyed textures from the texture heap.
+	// It's not easy to track texture changes in material assets...
+	// Rather than tracking all alloc/dealloc of textures maybe just sweep the allocator
+	// and remove all SRVs whose corresponding weak ptr is null?
+
+	// ---------------------------------------------------------------------
 	// Update material buffer.
 
 	{
@@ -842,7 +938,6 @@ void GPUScene::executeNewMaterialCommands(RenderCommandList* commandList, const 
 		}
 	};
 
-	// #wip: Need to fill albedoTextureIndex.
 	fn(scene->gpuSceneNewMaterialCommands, newMaterialCommandBuffer.at(frameInfo.frameIndex),
 		materialCommandSRV.at(frameInfo.frameIndex), materialPipelineState.get(),
 		"GPUSceneUpdateNewMaterials");

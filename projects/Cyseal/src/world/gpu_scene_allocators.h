@@ -16,7 +16,7 @@ public:
 	static const uint32 INVALID_INDEX = 0xffffffff;
 
 	GPUSceneIndexAllocator()
-		: allocator(INVALID_INDEX, EMemoryTag::World)
+		: allocator(0xffffffff, EMemoryTag::World)
 	{}
 
 	inline uint32 allocate()
@@ -43,12 +43,12 @@ private:
 /// - gpuSceneBuffer will access materialBuffer with materialBuffer[gpuSceneItem.materialIndex] where multiple items might access the same material.
 /// - When decoding material, bindless texture heap will be accessed with bindlessTextures[materialData.someTextureIndex]
 ///   where multiple materials might access the same texture.
-template<typename TAsset>
+template<typename TAssetPtr, typename TComparer = std::less<TAssetPtr>>
 class GPUSceneAssetIndexAllocator
 {
 public:
 	/// Returns an asset's reference count and linear index. If not allocated, 0 and GPUSceneIndexAllocator::INVALID_INDEX are returned.
-	void queryAsset(TAsset* asset, uint32* outNumRef, uint32* outIndex) const
+	void queryAsset(TAssetPtr asset, uint32* outNumRef, uint32* outIndex) const
 	{
 		auto it = assetIndexMap.find(asset);
 		if (it == assetIndexMap.end())
@@ -66,7 +66,7 @@ public:
 	/// @param asset     An asset to allocate.
 	/// @param outNumRef Reference count of the asset. 1 if just allocated. Increases whenever this function is called with the given asset.
 	/// @param outIndex  Linear index of the asset.
-	void getOrAllocAsset(TAsset* asset, uint32* outNumRef, uint32* outIndex)
+	void getOrAllocAsset(TAssetPtr asset, uint32* outNumRef, uint32* outIndex)
 	{
 		auto it = assetIndexMap.find(asset);
 		if (it == assetIndexMap.end())
@@ -90,7 +90,7 @@ public:
 	/// @param outNumRef Reference count of the asset. 0 if the asset just lost all its reference count.
 	/// @param outIndex  Linear index of the asset. If the asset was totally deallocated, this index could be reused for future getOrAllocAsset() calls.
 	/// @return true if the asset was allocated when this function was called. false otherwise.
-	bool deallocAsset(TAsset* asset, uint32* outNumRef, uint32* outIndex)
+	bool deallocAsset(TAssetPtr asset, uint32* outNumRef, uint32* outIndex)
 	{
 		auto it = assetIndexMap.find(asset);
 		if (it == assetIndexMap.end())
@@ -115,7 +115,7 @@ public:
 
 private:
 	struct AssetAlloc { uint32 numRef; uint32 index; };
-	std::map<TAsset*, AssetAlloc> assetIndexMap;
+	std::map<TAssetPtr, AssetAlloc, TComparer> assetIndexMap;
 	GPUSceneIndexAllocator assetIndexAllocator;
 };
 
@@ -124,5 +124,5 @@ class GPUSceneAllocators
 public:
 	GPUSceneIndexAllocator itemIndexAllocator;
 	GPUSceneIndexAllocator transformIndexAllocator;
-	GPUSceneAssetIndexAllocator<MaterialAsset> materialIndexAllocator;
+	GPUSceneAssetIndexAllocator<MaterialAsset*> materialIndexAllocator;
 };

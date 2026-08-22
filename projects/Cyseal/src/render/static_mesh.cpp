@@ -79,6 +79,15 @@ static Texture* getAlbedoTexture(const MaterialAsset* material)
 	return nullptr;
 }
 
+static WeakPtr<Texture> getAlbedoTextureWeakPtr(const MaterialAsset* material)
+{
+	if (material != nullptr && material->getAlbedoTexture() != nullptr)
+	{
+		return WeakPtr<Texture>(material->getAlbedoTexture()->getGPUResource());
+	}
+	return WeakPtr<Texture>();
+}
+
 StaticMesh::~StaticMesh()
 {
 	// Just wanna rely on auto destruction but something funky happens :(
@@ -174,7 +183,10 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 						.materialData  = createMaterialConstants(materialAsset, itemIx),
 					};
 					sceneProxy->gpuSceneNewMaterialCommands.emplace_back(newMaterialCmd);
-					sceneProxy->gpuSceneNewAlbedoTextures.push_back(getAlbedoTexture(materialAsset));
+					GPUSceneNewTexturesCommand newTexturesCmd{
+						.albedo = getAlbedoTextureWeakPtr(materialAsset),
+					};
+					sceneProxy->gpuSceneNewTexturesCommands.emplace_back(newTexturesCmd);
 
 					GPUSceneAllocCommand allocCmd{
 						.sceneItemIndex = itemIx,
@@ -262,7 +274,10 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 					.materialData = createMaterialConstants(materialAsset, itemIx),
 				};
 				sceneProxy->gpuSceneNewMaterialCommands.emplace_back(newMaterialCmd);
-				sceneProxy->gpuSceneNewAlbedoTextures.push_back(getAlbedoTexture(materialAsset));
+				GPUSceneNewTexturesCommand newTexturesCmd{
+					.albedo = getAlbedoTextureWeakPtr(materialAsset),
+				};
+				sceneProxy->gpuSceneNewTexturesCommands.emplace_back(newTexturesCmd);
 
 				GPUSceneAllocCommand allocCmd{
 					.sceneItemIndex = itemIx,
@@ -300,7 +315,10 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 						.materialData = createMaterialConstants(materialAsset, itemIx),
 					};
 					sceneProxy->gpuSceneNewMaterialCommands.emplace_back(newMaterialCmd);
-					sceneProxy->gpuSceneNewAlbedoTextures.push_back(getAlbedoTexture(materialAsset));
+					GPUSceneNewTexturesCommand newTexturesCmd{
+						.albedo = getAlbedoTextureWeakPtr(materialAsset),
+					};
+					sceneProxy->gpuSceneNewTexturesCommands.emplace_back(newTexturesCmd);
 
 					sceneProxy->dirtyMaterials.push_back(materialAsset);
 				}

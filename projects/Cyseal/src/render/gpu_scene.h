@@ -6,6 +6,7 @@
 #include "rhi/rhi_forward.h"
 #include "rhi/gpu_resource_view.h"
 #include "util/volatile_descriptor.h"
+#include "world/gpu_scene_allocators.h"
 
 class SceneProxy;
 class Camera;
@@ -65,6 +66,7 @@ private:
 
 	void resizeMaterialBuffer(RenderCommandList* commandList, uint32 maxElements, uint32 maxNewElements);
 	void resizeBindlessTextures(RenderCommandList* commandList, uint32 maxElements);
+	void resizeNewBindlessTextures(RenderCommandList* commandList, uint32 maxElements);
 	void resizeMaterialCommandBuffer(const FrameInfo& frameInfo, const SceneProxy* scene);
 	void executeMaterialCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene);
 	void executeNewMaterialCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene);
@@ -161,10 +163,17 @@ private:
 	// ----------------------------------------------
 	// #wip: Material buffer rework
 
+	// #todo-gpuscene: Texture or TextureAsset? which is proper?
+	using BindlessTextureIndexAllocator = GPUSceneAssetIndexAllocator<WeakPtr<Texture>, std::owner_less<std::weak_ptr<Texture>>>;
+
 	uint32                                newMaterialMaxElements = 0;
 	UniquePtr<Buffer>                     newMaterialBuffer; // materialBuffer[gpuSceneItem.materialIx] = material
 	UniquePtr<ShaderResourceView>         newMaterialBufferSRV;
 	UniquePtr<UnorderedAccessView>        newMaterialBufferUAV;
+
+	BindlessTextureIndexAllocator         bindlessTextureIndexAllocator;
+	UniquePtr<DescriptorHeap>             newBindlessTextureHeap;
+	UniqueSrvVec                          newBindlessSRVs;
 
 	// ----------------------------------------------
 	// #wip: Material commands rework
