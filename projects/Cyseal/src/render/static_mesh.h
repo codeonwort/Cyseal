@@ -127,7 +127,7 @@ private:
 		Allocated        = 1,
 		NeedToEvict      = 2, // Allocated but need to evict.
 		NeedToReallocate = 3, // Allocated but need to evict and allocate again. (e.g., LOD change)
-		NeedToUpdate     = 4, // Allocated but need to update in-place. (e.g., transform or material change)
+		NeedToUpdate     = 4, // Allocated but need to update in-place. (e.g., transform change)
 	};
 	struct GPUSceneResidency
 	{
