@@ -58,22 +58,6 @@ struct GPUSceneTransformCommand
 	Float4x4     prevLocalToWorld;
 };
 
-// #wip: Remove this
-#if 1
-struct GPUSceneMaterialCommand
-{
-	uint32            sceneItemIndex;
-	uint32            _pad0;
-	uint32            _pad1;
-	uint32            _pad2;
-	MaterialConstants materialData;
-};
-struct GPUSceneEvictMaterialCommand
-{
-	uint32            sceneItemIndex;
-};
-#endif
-
 struct GPUSceneNewMaterialCommand
 {
 	uint32            materialIndex;

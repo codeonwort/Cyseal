@@ -43,8 +43,6 @@ public:
 		return gpuSceneEvictCommands.size() > 0
 			|| gpuSceneAllocCommands.size() > 0
 			|| gpuSceneTransformCommands.size() > 0
-			|| gpuSceneEvictMaterialCommands.size() > 0
-			|| gpuSceneMaterialCommands.size() > 0
 			|| gpuSceneNewMaterialCommands.size() > 0
 			;
 	}
@@ -53,10 +51,6 @@ public:
 	std::vector<GPUSceneAllocCommand>                   gpuSceneAllocCommands;
 
 	std::vector<GPUSceneTransformCommand>               gpuSceneTransformCommands;
-
-	std::vector<GPUSceneEvictMaterialCommand>           gpuSceneEvictMaterialCommands;
-	std::vector<GPUSceneMaterialCommand>                gpuSceneMaterialCommands;
-	std::vector<Texture*>                               gpuSceneAlbedoTextures; // For each material command
 
 	// #wip: Need to modify MaterialConstants in GPUScene pass. Is there a way to avoid mutable? :(
 	mutable std::vector<GPUSceneNewMaterialCommand>     gpuSceneNewMaterialCommands;

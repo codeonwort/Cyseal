@@ -49,37 +49,6 @@ static GPUSceneItem createGPUSceneItem(const StaticMeshSection& section, uint32 
 	};
 }
 
-// #wip: Redundant
-static MaterialConstants createMaterialConstants(MaterialAsset* material)
-{
-	MaterialConstants constants{};
-	if (material != nullptr)
-	{
-		constants.albedoMultiplier   = material->getAlbedoMultiplier();
-		constants.roughness          = material->getRoughness();
-		constants.emission           = material->getEmission();
-		constants.metalMask          = material->getMetalMask();
-		constants.materialID         = (uint32)material->getMaterialID();
-		constants.indexOfRefraction  = material->getIndexOfRefraction();
-		constants.pipelineFreeNumber = material->getPipelineFreeNumber();
-		constants.transmittance      = material->getTransmittance();
-		constants.pipelineKey        = material->getPipelineKey();
-	}
-	// Filled by GPUScene when processing gpu scene commands.
-	constants.albedoTextureIndex    = 0xffffffff;
-
-	return constants;
-}
-
-static Texture* getAlbedoTexture(const MaterialAsset* material)
-{
-	if (material != nullptr && material->getAlbedoTexture() != nullptr)
-	{
-		return material->getAlbedoTexture()->getGPUResource().get();
-	}
-	return nullptr;
-}
-
 StaticMesh::~StaticMesh()
 {
 	// Just wanna rely on auto destruction but something funky happens :(
@@ -157,16 +126,10 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 				for (size_t i = 0; i < numSections; ++i)
 				{
 					const StaticMeshSection& section = sections[i];
+					MaterialAsset* const materialAsset = section.material.get();
+
 					const uint32 itemIx = gpuSceneAllocators->itemIndexAllocator.allocate();
 					gpuSceneResidency.itemIndices[i] = itemIx;
-
-					MaterialAsset* const materialAsset = section.material.get();
-					GPUSceneMaterialCommand materialCmd{
-						.sceneItemIndex = itemIx,
-						.materialData   = createMaterialConstants(materialAsset),
-					};
-					sceneProxy->gpuSceneMaterialCommands.emplace_back(materialCmd);
-					sceneProxy->gpuSceneAlbedoTextures.push_back(getAlbedoTexture(materialAsset));
 
 					uint32 newMaterialNumRef, newMaterialIndex;
 					gpuSceneAllocators->materialIndexAllocator.queryAsset(materialAsset, &newMaterialNumRef, &newMaterialIndex);
@@ -195,11 +158,6 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 					.sceneItemIndex = itemIx
 				};
 				sceneProxy->gpuSceneEvictCommands.emplace_back(cmd);
-
-				GPUSceneEvictMaterialCommand materialCmd{
-					.sceneItemIndex = itemIx
-				};
-				sceneProxy->gpuSceneEvictMaterialCommands.emplace_back(materialCmd);
 			}
 			// Deallocate transform.
 			{
@@ -220,11 +178,6 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 					.sceneItemIndex = itemIx
 				};
 				sceneProxy->gpuSceneEvictCommands.emplace_back(cmd);
-
-				GPUSceneEvictMaterialCommand materialCmd{
-					.sceneItemIndex = itemIx
-				};
-				sceneProxy->gpuSceneEvictMaterialCommands.emplace_back(materialCmd);
 			}
 
 			// Each transform index is unique for each static mesh, so no need to reallocate. //
@@ -234,16 +187,10 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 			for (size_t i = 0; i < numSections; ++i)
 			{
 				const StaticMeshSection& section = sections[i];
+				MaterialAsset* const materialAsset = section.material.get();
+
 				const uint32 itemIx = gpuSceneAllocators->itemIndexAllocator.allocate();
 				gpuSceneResidency.itemIndices[i] = itemIx;
-
-				MaterialAsset* const materialAsset = section.material.get();
-				GPUSceneMaterialCommand materialCmd{
-					.sceneItemIndex = itemIx,
-					.materialData   = createMaterialConstants(materialAsset)
-				};
-				sceneProxy->gpuSceneMaterialCommands.emplace_back(materialCmd);
-				sceneProxy->gpuSceneAlbedoTextures.push_back(getAlbedoTexture(materialAsset));
 
 				uint32 newMaterialNumRef, newMaterialIndex;
 				gpuSceneAllocators->materialIndexAllocator.queryAsset(materialAsset, &newMaterialNumRef, &newMaterialIndex);
@@ -258,28 +205,6 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 			gpuSceneResidency.phase = EGPUResidencyPhase::Allocated;
 			break;
 		case EGPUResidencyPhase::NeedToUpdate:
-			if (isMaterialDirty)
-			{
-				for (size_t i = 0; i < numSections; ++i)
-				{
-					const StaticMeshSection& section = sections[i];
-					const uint32 itemIx = gpuSceneResidency.itemIndices[i];
-
-					GPUSceneEvictMaterialCommand evictMaterialCmd{
-						.sceneItemIndex = itemIx
-					};
-					MaterialAsset* const materialAsset = section.material.get();
-					GPUSceneMaterialCommand materialCmd{
-						.sceneItemIndex = itemIx,
-						.materialData = createMaterialConstants(materialAsset)
-					};
-					sceneProxy->gpuSceneEvictMaterialCommands.emplace_back(evictMaterialCmd);
-					sceneProxy->gpuSceneMaterialCommands.emplace_back(materialCmd);
-					sceneProxy->gpuSceneAlbedoTextures.push_back(getAlbedoTexture(materialAsset));
-
-					sceneProxy->dirtyMaterials.push_back(materialAsset);
-				}
-			}
 			if (isTransformDirty())
 			{
 				GPUSceneTransformCommand cmd{
