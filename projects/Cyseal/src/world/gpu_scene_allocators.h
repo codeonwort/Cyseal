@@ -113,7 +113,7 @@ public:
 	}
 
 	/// @brief Delete nullified keys. Corresponding indices are also deallocated.
-	/// @param outIndices Array of indices related to deleted keys. You must prepare an array whose length is at least (getMaxValidIndex() + 1).
+	/// @param outIndices Array of indices related to deleted keys. Nothing is written if null, otherwise you must prepare an array whose length is at least (getMaxValidIndex() + 1).
 	void garbageCollect(uint32* outCount, uint32* outIndices)
 	{
 		uint32 p = 0;
@@ -123,7 +123,7 @@ public:
 			{
 				uint32 index = it->second.index;
 				assetIndexAllocator.deallocate(index);
-				outIndices[p++] = index;
+				if (outIndices != nullptr) outIndices[p++] = index;
 				it = assetIndexMap.erase(it);
 			}
 			else

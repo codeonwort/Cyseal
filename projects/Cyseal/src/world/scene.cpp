@@ -173,6 +173,10 @@ SceneProxy* Scene::createProxy()
 		sm->clearDirtyFlags();
 	}
 
+	// Garbage collect material index allocator.
+	uint32 numDeletedMaterials;
+	gpuSceneAllocators.materialIndexAllocator.garbageCollect(&numDeletedMaterials, nullptr);
+
 	return proxy;
 }
 
