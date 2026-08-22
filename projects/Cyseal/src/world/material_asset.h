@@ -15,6 +15,11 @@ public:
 	inline bool isDirty() const { return bDirty; }
 	inline void clearDirtyFlag() { bDirty = false; }
 
+	// #wip: Temp dirty flags
+	inline void prepareTempDirty() { bTempDirty = true; }
+	inline bool isTempDirty() const { return bTempDirty; }
+	inline void clearTempDirty() { bTempDirty = false; }
+
 	SharedPtr<MaterialAsset> clone()
 	{
 		SharedPtr<MaterialAsset> inst = makeShared<MaterialAsset>();
@@ -84,4 +89,6 @@ private:
 	GraphicsPipelineKey     pipelineKey;
 	uint32                  pipelineFreeNumber;
 	bool                    bDirty              = true;
+
+	bool bTempDirty; // #wip: Replace bDirty with this
 };

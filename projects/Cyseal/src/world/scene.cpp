@@ -17,6 +17,35 @@ static uint32 calculateLOD(const StaticMesh* mesh, const Camera& camera)
 	return lod;
 }
 
+static MaterialConstants createMaterialConstants(MaterialAsset* material)
+{
+	MaterialConstants constants{};
+	if (material != nullptr)
+	{
+		constants.albedoMultiplier   = material->getAlbedoMultiplier();
+		constants.roughness          = material->getRoughness();
+		constants.emission           = material->getEmission();
+		constants.metalMask          = material->getMetalMask();
+		constants.materialID         = (uint32)material->getMaterialID();
+		constants.indexOfRefraction  = material->getIndexOfRefraction();
+		constants.pipelineFreeNumber = material->getPipelineFreeNumber();
+		constants.transmittance      = material->getTransmittance();
+		constants.pipelineKey        = material->getPipelineKey();
+	}
+	// Filled by GPUScene when processing gpu scene commands.
+	constants.albedoTextureIndex    = 0xffffffff;
+
+	return constants;
+}
+static WeakPtr<Texture> getAlbedoTextureWeakPtr(const MaterialAsset* material)
+{
+	if (material != nullptr && material->getAlbedoTexture() != nullptr)
+	{
+		return WeakPtr<Texture>(material->getAlbedoTexture()->getGPUResource());
+	}
+	return WeakPtr<Texture>();
+}
+
 Scene::~Scene()
 {
 	CHECK(staticMeshes.size() == 0);
@@ -63,6 +92,46 @@ SceneProxy* Scene::createProxy()
 		sm->updateGPUSceneResidency(proxy, &gpuSceneAllocators);
 	}
 	staticMeshesToRemove.clear();
+
+	// #wip: Update materials first
+#if 1
+	std::vector<SharedPtr<MaterialAsset>> materialsToUpdate;
+	for (StaticMesh* sm : staticMeshes)
+	{
+		for (const auto& section : sm->getSections(sm->getActiveLOD()))
+		{
+			uint32 numRef, index;
+			gpuSceneAllocators.materialIndexAllocator.queryAsset(section.material.get(), &numRef, &index);
+
+			if (section.material->isDirty() || numRef == 0)
+			{
+				section.material->prepareTempDirty();
+				materialsToUpdate.push_back(section.material);
+			}
+		}
+	}
+	for (const SharedPtr<MaterialAsset>& sMaterialAsset : materialsToUpdate)
+	{
+		MaterialAsset* const materialAsset = sMaterialAsset.get();
+		if (materialAsset->isTempDirty())
+		{
+			uint32 numRef, index;
+			gpuSceneAllocators.materialIndexAllocator.getOrAllocAsset(materialAsset, &numRef, &index);
+
+			GPUSceneNewMaterialCommand newMaterialCmd{
+				.materialIndex = index,
+				.materialData  = createMaterialConstants(materialAsset),
+			};
+			GPUSceneNewTexturesCommand newTexturesCmd{
+				.albedo        = getAlbedoTextureWeakPtr(materialAsset),
+			};
+			proxy->gpuSceneNewMaterialCommands.emplace_back(newMaterialCmd);
+			proxy->gpuSceneNewTexturesCommands.emplace_back(newTexturesCmd);
+
+			materialAsset->clearTempDirty();
+		}
+	}
+#endif
 
 	std::vector<StaticMeshProxy*> staticMeshProxyList;
 	uint32 totalMeshSectionsLOD0 = 0;

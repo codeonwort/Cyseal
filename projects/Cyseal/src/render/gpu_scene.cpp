@@ -832,6 +832,7 @@ void GPUScene::executeNewMaterialCommands(RenderCommandList* commandList, const 
 	// Update bindless textures.
 
 	// Precompute new max size of texture heap.
+	// To do so, preallocate all texture indices before creating SRVs.
 	WeakPtr<Texture> fallback = gTextureManager->getSystemTextureGrey2D()->getGPUResource();
 	{
 		uint32 texNumRef, texIndex;
@@ -844,6 +845,7 @@ void GPUScene::executeNewMaterialCommands(RenderCommandList* commandList, const 
 	for (size_t i = 0; i < scene->gpuSceneNewMaterialCommands.size(); ++i)
 	{
 		const GPUSceneNewTexturesCommand& texturesCmd = scene->gpuSceneNewTexturesCommands[i];
+		if (texturesCmd.albedo.lock() == nullptr) continue;
 
 		uint32 texNumRef, texIndex;
 		bindlessTextureIndexAllocator.getOrAllocAsset(texturesCmd.albedo, &texNumRef, &texIndex);
@@ -851,8 +853,6 @@ void GPUScene::executeNewMaterialCommands(RenderCommandList* commandList, const 
 	uint32 requiredMaxDescriptors = bindlessTextureIndexAllocator.getMaxValidIndex() + 1;
 	if (requiredMaxDescriptors == 0) requiredMaxDescriptors = 1;
 	resizeNewBindlessTextures(commandList, requiredMaxDescriptors);
-
-	DescriptorHeap* textureHeap = newBindlessTextureHeap.get();
 
 	for (size_t i = 0; i < scene->gpuSceneNewMaterialCommands.size(); ++i)
 	{
@@ -882,7 +882,7 @@ void GPUScene::executeNewMaterialCommands(RenderCommandList* commandList, const 
 					.minLODClamp     = 0.0f,
 				}
 			};
-			srv = device->createSRV(texture, textureHeap, srvDesc);
+			srv = device->createSRV(texture, newBindlessTextureHeap.get(), srvDesc);
 			newBindlessSRVs[texIndex] = UniquePtr<ShaderResourceView>(srv);
 		}
 		materialCmd.materialData.albedoTextureIndex = srv->getDescriptorIndexInHeap();
@@ -950,7 +950,7 @@ void GPUScene::executeNewMaterialCommands(RenderCommandList* commandList, const 
 	};
 
 	fn(scene->gpuSceneNewMaterialCommands, newMaterialCommandBuffer.at(frameInfo.frameIndex),
-		materialCommandSRV.at(frameInfo.frameIndex), materialPipelineState.get(),
+		newMaterialCommandSRV.at(frameInfo.frameIndex), materialPipelineState.get(),
 		"GPUSceneUpdateNewMaterials");
 
 	BufferBarrierAuto barriersAfter[] = {

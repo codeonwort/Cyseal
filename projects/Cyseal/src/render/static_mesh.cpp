@@ -49,7 +49,8 @@ static GPUSceneItem createGPUSceneItem(const StaticMeshSection& section, uint32 
 	};
 }
 
-static MaterialConstants createMaterialConstants(MaterialAsset* material, uint32 gpuSceneItemIx)
+// #wip: Redundant
+static MaterialConstants createMaterialConstants(MaterialAsset* material)
 {
 	MaterialConstants constants{};
 	if (material != nullptr)
@@ -171,22 +172,30 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 					MaterialAsset* const materialAsset = section.material.get();
 					GPUSceneMaterialCommand materialCmd{
 						.sceneItemIndex = itemIx,
-						.materialData   = createMaterialConstants(materialAsset, itemIx),
+						.materialData   = createMaterialConstants(materialAsset),
 					};
 					sceneProxy->gpuSceneMaterialCommands.emplace_back(materialCmd);
 					sceneProxy->gpuSceneAlbedoTextures.push_back(getAlbedoTexture(materialAsset));
 
 					uint32 newMaterialNumRef, newMaterialIndex;
+#if 1
+					gpuSceneAllocators->materialIndexAllocator.queryAsset(materialAsset, &newMaterialNumRef, &newMaterialIndex);
+					CHECK(newMaterialNumRef > 0);
+#else
 					gpuSceneAllocators->materialIndexAllocator.getOrAllocAsset(materialAsset, &newMaterialNumRef, &newMaterialIndex);
-					GPUSceneNewMaterialCommand newMaterialCmd{
-						.materialIndex = newMaterialIndex,
-						.materialData  = createMaterialConstants(materialAsset, itemIx),
-					};
-					sceneProxy->gpuSceneNewMaterialCommands.emplace_back(newMaterialCmd);
-					GPUSceneNewTexturesCommand newTexturesCmd{
-						.albedo = getAlbedoTextureWeakPtr(materialAsset),
-					};
-					sceneProxy->gpuSceneNewTexturesCommands.emplace_back(newTexturesCmd);
+					if (newMaterialNumRef == 0)
+					{
+						GPUSceneNewMaterialCommand newMaterialCmd{
+							.materialIndex = newMaterialIndex,
+							.materialData = createMaterialConstants(materialAsset),
+						};
+						sceneProxy->gpuSceneNewMaterialCommands.emplace_back(newMaterialCmd);
+						GPUSceneNewTexturesCommand newTexturesCmd{
+							.albedo = getAlbedoTextureWeakPtr(materialAsset),
+						};
+						sceneProxy->gpuSceneNewTexturesCommands.emplace_back(newTexturesCmd);
+					}
+#endif
 
 					GPUSceneAllocCommand allocCmd{
 						.sceneItemIndex = itemIx,
@@ -217,8 +226,10 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 				};
 				sceneProxy->gpuSceneEvictMaterialCommands.emplace_back(materialCmd);
 
+#if 0
 				uint32 materialNumRef, materialIndex;
 				gpuSceneAllocators->materialIndexAllocator.deallocAsset(sections[i].material.get(), &materialNumRef, &materialIndex);
+#endif
 			}
 			// Deallocate transform.
 			{
@@ -245,8 +256,10 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 				};
 				sceneProxy->gpuSceneEvictMaterialCommands.emplace_back(materialCmd);
 
+#if 0
 				uint32 materialNumRef, materialIndex;
 				gpuSceneAllocators->materialIndexAllocator.deallocAsset(sections[i].material.get(), &materialNumRef, &materialIndex);
+#endif
 			}
 
 			// Each transform index is unique for each static mesh, so no need to reallocate. //
@@ -262,22 +275,30 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 				MaterialAsset* const materialAsset = section.material.get();
 				GPUSceneMaterialCommand materialCmd{
 					.sceneItemIndex = itemIx,
-					.materialData   = createMaterialConstants(materialAsset, itemIx)
+					.materialData   = createMaterialConstants(materialAsset)
 				};
 				sceneProxy->gpuSceneMaterialCommands.emplace_back(materialCmd);
 				sceneProxy->gpuSceneAlbedoTextures.push_back(getAlbedoTexture(materialAsset));
 
 				uint32 newMaterialNumRef, newMaterialIndex;
+#if 1
+				gpuSceneAllocators->materialIndexAllocator.queryAsset(materialAsset, &newMaterialNumRef, &newMaterialIndex);
+				CHECK(newMaterialNumRef > 0);
+#else
 				gpuSceneAllocators->materialIndexAllocator.getOrAllocAsset(materialAsset, &newMaterialNumRef, &newMaterialIndex);
-				GPUSceneNewMaterialCommand newMaterialCmd{
-					.materialIndex = newMaterialIndex,
-					.materialData = createMaterialConstants(materialAsset, itemIx),
-				};
-				sceneProxy->gpuSceneNewMaterialCommands.emplace_back(newMaterialCmd);
-				GPUSceneNewTexturesCommand newTexturesCmd{
-					.albedo = getAlbedoTextureWeakPtr(materialAsset),
-				};
-				sceneProxy->gpuSceneNewTexturesCommands.emplace_back(newTexturesCmd);
+				if (newMaterialNumRef == 0)
+				{
+					GPUSceneNewMaterialCommand newMaterialCmd{
+						.materialIndex = newMaterialIndex,
+						.materialData = createMaterialConstants(materialAsset),
+					};
+					sceneProxy->gpuSceneNewMaterialCommands.emplace_back(newMaterialCmd);
+					GPUSceneNewTexturesCommand newTexturesCmd{
+						.albedo = getAlbedoTextureWeakPtr(materialAsset),
+					};
+					sceneProxy->gpuSceneNewTexturesCommands.emplace_back(newTexturesCmd);
+				}
+#endif
 
 				GPUSceneAllocCommand allocCmd{
 					.sceneItemIndex = itemIx,
@@ -301,7 +322,7 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 					MaterialAsset* const materialAsset = section.material.get();
 					GPUSceneMaterialCommand materialCmd{
 						.sceneItemIndex = itemIx,
-						.materialData = createMaterialConstants(materialAsset, itemIx)
+						.materialData = createMaterialConstants(materialAsset)
 					};
 					sceneProxy->gpuSceneEvictMaterialCommands.emplace_back(evictMaterialCmd);
 					sceneProxy->gpuSceneMaterialCommands.emplace_back(materialCmd);
@@ -310,15 +331,22 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 					uint32 newMaterialNumRef, newMaterialIndex;
 					gpuSceneAllocators->materialIndexAllocator.queryAsset(materialAsset, &newMaterialNumRef, &newMaterialIndex);
 					CHECK(newMaterialNumRef != 0);
-					GPUSceneNewMaterialCommand newMaterialCmd{
-						.materialIndex = newMaterialIndex,
-						.materialData = createMaterialConstants(materialAsset, itemIx),
-					};
-					sceneProxy->gpuSceneNewMaterialCommands.emplace_back(newMaterialCmd);
-					GPUSceneNewTexturesCommand newTexturesCmd{
-						.albedo = getAlbedoTextureWeakPtr(materialAsset),
-					};
-					sceneProxy->gpuSceneNewTexturesCommands.emplace_back(newTexturesCmd);
+#if 0
+					if (materialAsset->isTempDirty())
+					{
+						GPUSceneNewMaterialCommand newMaterialCmd{
+							.materialIndex = newMaterialIndex,
+							.materialData = createMaterialConstants(materialAsset),
+						};
+						sceneProxy->gpuSceneNewMaterialCommands.emplace_back(newMaterialCmd);
+						GPUSceneNewTexturesCommand newTexturesCmd{
+							.albedo = getAlbedoTextureWeakPtr(materialAsset),
+						};
+						sceneProxy->gpuSceneNewTexturesCommands.emplace_back(newTexturesCmd);
+
+						materialAsset->clearTempDirty();
+					}
+#endif
 
 					sceneProxy->dirtyMaterials.push_back(materialAsset);
 				}
