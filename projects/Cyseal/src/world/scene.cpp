@@ -107,15 +107,15 @@ SceneProxy* Scene::createProxy()
 			uint32 numRef, index;
 			gpuSceneAllocators.materialIndexAllocator.getOrAllocAsset(materialAsset, &numRef, &index);
 
-			GPUSceneNewMaterialCommand newMaterialCmd{
+			GPUSceneMaterialCommand materialCmd{
 				.materialIndex = index,
 				.materialData  = createMaterialConstants(materialAsset),
 			};
 			GPUSceneNewTexturesCommand newTexturesCmd{
 				.albedo        = getAlbedoTextureWeakPtr(materialAsset),
 			};
-			proxy->gpuSceneNewMaterialCommands.emplace_back(newMaterialCmd);
-			proxy->gpuSceneNewTexturesCommands.emplace_back(newTexturesCmd);
+			proxy->gpuSceneMaterialCommands.emplace_back(materialCmd);
+			proxy->gpuSceneTexturesCommands.emplace_back(newTexturesCmd);
 
 			materialAsset->clearTempDirty();
 		}

@@ -131,13 +131,13 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 					const uint32 itemIx = gpuSceneAllocators->itemIndexAllocator.allocate();
 					gpuSceneResidency.itemIndices[i] = itemIx;
 
-					uint32 newMaterialNumRef, newMaterialIndex;
-					gpuSceneAllocators->materialIndexAllocator.queryAsset(materialAsset, &newMaterialNumRef, &newMaterialIndex);
-					CHECK(newMaterialNumRef > 0);
+					uint32 materialNumRef, materialIndex;
+					gpuSceneAllocators->materialIndexAllocator.queryAsset(materialAsset, &materialNumRef, &materialIndex);
+					CHECK(materialNumRef > 0);
 
 					GPUSceneAllocCommand allocCmd{
 						.sceneItemIndex = itemIx,
-						.sceneItem      = createGPUSceneItem(section, gpuSceneResidency.transformIndex, newMaterialIndex),
+						.sceneItem      = createGPUSceneItem(section, gpuSceneResidency.transformIndex, materialIndex),
 					};
 					sceneProxy->gpuSceneAllocCommands.emplace_back(allocCmd);
 				}
@@ -192,13 +192,13 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 				const uint32 itemIx = gpuSceneAllocators->itemIndexAllocator.allocate();
 				gpuSceneResidency.itemIndices[i] = itemIx;
 
-				uint32 newMaterialNumRef, newMaterialIndex;
-				gpuSceneAllocators->materialIndexAllocator.queryAsset(materialAsset, &newMaterialNumRef, &newMaterialIndex);
-				CHECK(newMaterialNumRef > 0);
+				uint32 materialNumRef, materialIndex;
+				gpuSceneAllocators->materialIndexAllocator.queryAsset(materialAsset, &materialNumRef, &materialIndex);
+				CHECK(materialNumRef > 0);
 
 				GPUSceneAllocCommand allocCmd{
 					.sceneItemIndex = itemIx,
-					.sceneItem      = createGPUSceneItem(section, gpuSceneResidency.transformIndex, newMaterialIndex),
+					.sceneItem      = createGPUSceneItem(section, gpuSceneResidency.transformIndex, materialIndex),
 				};
 				sceneProxy->gpuSceneAllocCommands.emplace_back(allocCmd);
 			}

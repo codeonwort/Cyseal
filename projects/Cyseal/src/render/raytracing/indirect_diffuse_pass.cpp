@@ -434,7 +434,7 @@ void IndirectDiffusePass::raytracingPhase(RenderCommandList* commandList, const 
 		SPT.byteAddressBuffer("gVertexBuffer", gVertexBufferPool->getByteAddressBufferView());
 		SPT.structuredBuffer("gpuSceneBuffer", passInput.gpuScene->getGPUSceneBufferSRV());
 		SPT.structuredBuffer("transformBuffer", passInput.gpuScene->getTransformBufferSRV());
-		SPT.structuredBuffer("materials", gpuSceneDesc.newMaterialBufferSRV);
+		SPT.structuredBuffer("materials", gpuSceneDesc.materialBufferSRV);
 		SPT.texture("skybox", passInput.skyboxSRV);
 		SPT.texture("stbnTexture", stbnSRV.get());
 		SPT.texture("gbuffer0", passInput.gbufferSRVs[0]);
@@ -443,7 +443,7 @@ void IndirectDiffusePass::raytracingPhase(RenderCommandList* commandList, const 
 		SPT.texture("sceneDepthTexture", passInput.sceneDepthSRV);
 		SPT.rwTexture("raytracingTexture", raytracingUAV.get());
 		// Bindless
-		SPT.texture("albedoTextures", gpuSceneDesc.newSrvHeap, 0, gpuSceneDesc.newSrvCount);
+		SPT.texture("albedoTextures", gpuSceneDesc.srvHeap, 0, gpuSceneDesc.srvCount);
 
 		uint32 requiredVolatiles = SPT.totalDescriptors();
 		DescriptorHeap* volatileHeap = rayPassDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);

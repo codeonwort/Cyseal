@@ -58,7 +58,7 @@ struct GPUSceneTransformCommand
 	Float4x4     prevLocalToWorld;
 };
 
-struct GPUSceneNewMaterialCommand
+struct GPUSceneMaterialCommand
 {
 	uint32            materialIndex;
 	uint32            _pad0;

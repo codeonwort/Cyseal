@@ -58,9 +58,9 @@ void BasePass::renderBasePass(RenderCommandList* commandList, const FrameInfo& f
 		SPT.constantBuffer("sceneUniform", passInput.sceneUniformBuffer);
 		SPT.structuredBuffer("gpuSceneBuffer", gpuScene->getGPUSceneBufferSRV());
 		SPT.structuredBuffer("transformBuffer", gpuScene->getTransformBufferSRV());
-		SPT.structuredBuffer("materials", gpuSceneDesc.newMaterialBufferSRV);
+		SPT.structuredBuffer("materials", gpuSceneDesc.materialBufferSRV);
 		SPT.texture("shadowMask", passInput.shadowMaskSRV);
-		SPT.texture("albedoTextures", gpuSceneDesc.newSrvHeap, 0, gpuSceneDesc.newSrvCount);
+		SPT.texture("albedoTextures", gpuSceneDesc.srvHeap, 0, gpuSceneDesc.srvCount);
 
 		uint32 requiredVolatiles = SPT.totalDescriptors();
 		DescriptorHeap* volatileHeap = passDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles);

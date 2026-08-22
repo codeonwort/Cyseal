@@ -132,9 +132,9 @@ void GPUScene::initializeMaterialBufferPipeline()
 {
 	const uint32 maxFramesInFlight = device->maxFramesInFlight();
 
-	newMaterialPassDescriptor.initialize(L"GPUSceneNewMaterial", maxFramesInFlight, 0);
-	newMaterialCommandBuffer.initialize(maxFramesInFlight);
-	newMaterialCommandSRV.initialize(maxFramesInFlight);
+	materialPassDescriptor.initialize(L"GPUSceneMaterial", maxFramesInFlight, 0);
+	materialCommandBuffer.initialize(maxFramesInFlight);
+	materialCommandSRV.initialize(maxFramesInFlight);
 
 	{
 		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "GPUSceneMaterialUpdateCS");
@@ -196,18 +196,18 @@ void GPUScene::renderGPUScene(RenderCommandList* commandList, const FrameInfo& f
 
 	const uint32 maxElements = computeMaxElements(numMeshSections, scene->gpuSceneItemMaxValidIndex);
 	const uint32 maxTransformElements = computeMaxElements(numStaticMeshes, scene->gpuSceneTransformMaxValidIndex);
-	const uint32 maxNewMaterialElements = computeMaxElements(1, scene->gpuSceneMaterialMaxValidIndex);
+	const uint32 maxMaterialElements = computeMaxElements(1, scene->gpuSceneMaterialMaxValidIndex);
 
 	resizeGPUSceneItemAndTransformBuffers(commandList, maxElements, maxTransformElements);
 	resizeGPUSceneCommandBuffers(frameInfo, scene);
 	resizeTransformCommandBuffers(frameInfo, scene);
 
-	resizeMaterialBuffer(commandList, maxNewMaterialElements);
+	resizeMaterialBuffer(commandList, maxMaterialElements);
 	resizeMaterialCommandBuffer(frameInfo, scene);
 	
 	executeGPUSceneCommands(commandList, frameInfo, scene);
 	executeTransformCommands(commandList, frameInfo, scene);
-	executeNewMaterialCommands(commandList, frameInfo, scene);
+	executeMaterialCommands(commandList, frameInfo, scene);
 }
 
 void GPUScene::generateDrawcalls(RenderCommandList* commandList, const FrameInfo& frameInfo, const GPUSceneInput& passInput)
@@ -260,7 +260,7 @@ void GPUScene::generateDrawcalls(RenderCommandList* commandList, const FrameInfo
 	ShaderParameterTable SPT{};
 	SPT.constantBuffer("passUniform", passUniformCBV);
 	SPT.structuredBuffer("gpuSceneBuffer", gpuSceneBufferSRV.get());
-	SPT.structuredBuffer("materialBuffer", newMaterialBufferSRV.get());
+	SPT.structuredBuffer("materialBuffer", materialBufferSRV.get());
 	SPT.structuredBuffer("drawOffsetBuffer", drawcallOffsetBufferSRV.get());
 	SPT.rwStructuredBuffer("drawCommandBuffer", drawcallBufferUAV.get());
 	SPT.rwStructuredBuffer("drawCounterBuffer", drawcallCounterBufferUAV.get());
@@ -293,9 +293,9 @@ ShaderResourceView* GPUScene::getTransformBufferSRV() const
 GPUScene::MaterialDescriptorsDesc GPUScene::queryMaterialDescriptors() const
 {
 	return MaterialDescriptorsDesc{
-		.newMaterialBufferSRV = newMaterialBufferSRV.get(),
-		.newSrvHeap           = newBindlessTextureHeap.get(),
-		.newSrvCount          = newBindlessTextureHeap ? newBindlessTextureHeap->getCreateParams().numDescriptors : 0,
+		.materialBufferSRV = materialBufferSRV.get(),
+		.srvHeap           = bindlessTextureHeap.get(),
+		.srvCount          = bindlessTextureHeap ? bindlessTextureHeap->getCreateParams().numDescriptors : 0,
 	};
 }
 
@@ -550,19 +550,19 @@ void GPUScene::executeTransformCommands(RenderCommandList* commandList, const Fr
 	commandList->barrierAuto(_countof(barriersAfter), barriersAfter, 0, nullptr, 0, nullptr);
 }
 
-void GPUScene::resizeMaterialBuffer(RenderCommandList* commandList, uint32 inMaxNewElements)
+void GPUScene::resizeMaterialBuffer(RenderCommandList* commandList, uint32 inMaxElements)
 {
-	if (newMaterialMaxElements < inMaxNewElements)
+	if (materialMaxElements < inMaxElements)
 	{
-		newMaterialMaxElements = inMaxNewElements;
+		materialMaxElements = inMaxElements;
 		resizeElementBufferUtil(commandList, ResizeElementBufferParams{
-			.buffer          = newMaterialBuffer,
-			.srv             = newMaterialBufferSRV,
-			.uav             = newMaterialBufferUAV,
-			.bufferName      = L"Buffer_NewMaterialBuffer", // #wip: Rename new buffer later
-			.oldBufferRename = L"Buffer_NewMaterialBuffer_MarkedForDeath",
+			.buffer          = materialBuffer,
+			.srv             = materialBufferSRV,
+			.uav             = materialBufferUAV,
+			.bufferName      = L"Buffer_MaterialBuffer",
+			.oldBufferRename = L"Buffer_MaterialBuffer_MarkedForDeath",
 			.viewStride      = sizeof(MaterialConstants),
-			.maxElements     = newMaterialMaxElements,
+			.maxElements     = materialMaxElements,
 		});
 	}
 }
@@ -570,13 +570,13 @@ void GPUScene::resizeMaterialBuffer(RenderCommandList* commandList, uint32 inMax
 void GPUScene::resizeNewBindlessTextures(RenderCommandList* commandList, uint32 maxElements)
 {
 	CHECK(maxElements > 0);
-	if (newBindlessTextureHeap == nullptr
-		|| newBindlessTextureHeap->getCreateParams().numDescriptors < maxElements)
+	if (bindlessTextureHeap == nullptr
+		|| bindlessTextureHeap->getCreateParams().numDescriptors < maxElements)
 	{
-		DescriptorHeap* oldHeap = newBindlessTextureHeap.release();
-		std::vector<UniquePtr<ShaderResourceView>> oldSRVs = std::move(newBindlessSRVs);
+		DescriptorHeap* oldHeap = bindlessTextureHeap.release();
+		std::vector<UniquePtr<ShaderResourceView>> oldSRVs = std::move(bindlessSRVs);
 
-		newBindlessTextureHeap = UniquePtr<DescriptorHeap>(device->createDescriptorHeap(
+		bindlessTextureHeap = UniquePtr<DescriptorHeap>(device->createDescriptorHeap(
 			DescriptorHeapDesc{
 				.type           = EDescriptorHeapType::SRV,
 				.numDescriptors = maxElements,
@@ -585,20 +585,20 @@ void GPUScene::resizeNewBindlessTextures(RenderCommandList* commandList, uint32 
 				.purpose        = EDescriptorHeapPurpose::Volatile,
 			}
 		));
-		newBindlessSRVs = std::vector<UniquePtr<ShaderResourceView>>(maxElements);
+		bindlessSRVs = std::vector<UniquePtr<ShaderResourceView>>(maxElements);
 
 		if (oldHeap != nullptr)
 		{
 			const uint32 oldDescCount = oldHeap->getCreateParams().numDescriptors;
-			device->copyDescriptors(oldDescCount, newBindlessTextureHeap.get(), 0, oldHeap, 0);
-			newBindlessTextureHeap->internal_copyAllDescriptorIndicesFrom(oldHeap);
+			device->copyDescriptors(oldDescCount, bindlessTextureHeap.get(), 0, oldHeap, 0);
+			bindlessTextureHeap->internal_copyAllDescriptorIndicesFrom(oldHeap);
 
 			CHECK(oldSRVs.size() == oldDescCount);
 			for (size_t i = 0; i < oldDescCount; ++i)
 			{
 				ShaderResourceView* oldSRV = oldSRVs[i].release();
 				if (oldSRV == nullptr) continue;
-				newBindlessSRVs[i] = UniquePtr<ShaderResourceView>(device->internal_cloneSRVWithDifferentHeap(oldSRV, newBindlessTextureHeap.get()));
+				bindlessSRVs[i] = UniquePtr<ShaderResourceView>(device->internal_cloneSRVWithDifferentHeap(oldSRV, bindlessTextureHeap.get()));
 				commandList->enqueueDeferredDealloc(oldSRV);
 			}
 			commandList->enqueueDeferredDealloc(oldHeap);
@@ -609,24 +609,24 @@ void GPUScene::resizeNewBindlessTextures(RenderCommandList* commandList, uint32 
 void GPUScene::resizeMaterialCommandBuffer(const FrameInfo& frameInfo, const SceneProxy* scene)
 {
 	resizeCommandBufferUtil(ResizeCommandBufferParams{
-		.buffer      = newMaterialCommandBuffer[frameInfo.frameIndex],
-		.srv         = newMaterialCommandSRV[frameInfo.frameIndex],
-		.stride      = (uint32)sizeof(GPUSceneNewMaterialCommand),
-		.count       = (uint32)scene->gpuSceneNewMaterialCommands.size(),
-		.commandName = L"GPUSceneNewMaterialCommand",
+		.buffer      = materialCommandBuffer[frameInfo.frameIndex],
+		.srv         = materialCommandSRV[frameInfo.frameIndex],
+		.stride      = (uint32)sizeof(GPUSceneMaterialCommand),
+		.count       = (uint32)scene->gpuSceneMaterialCommands.size(),
+		.commandName = L"GPUSceneMaterialCommand",
 		.frameIndex  = frameInfo.frameIndex,
 	});
 }
 
-void GPUScene::executeNewMaterialCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene)
+void GPUScene::executeMaterialCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene)
 {
-	SCOPED_DRAW_EVENT(commandList, ExecuteGPUSceneNewMaterialCommands);
+	SCOPED_DRAW_EVENT(commandList, ExecuteGPUSceneMaterialCommands);
 
 	std::vector<BufferBarrierAuto> barriersBefore = {
-		{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, newMaterialBuffer.get() },
+		{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, materialBuffer.get() },
 	};
 	Buffer* buffers[] = {
-		newMaterialCommandBuffer.at(frameInfo.frameIndex),
+		materialCommandBuffer.at(frameInfo.frameIndex),
 	};
 	for (size_t i = 0; i < _countof(buffers); ++i)
 	{
@@ -649,9 +649,9 @@ void GPUScene::executeNewMaterialCommands(RenderCommandList* commandList, const 
 			bindlessTextureIndexAllocator.getOrAllocAsset(fallback, &texNumRef, &texIndex);
 		}
 	}
-	for (size_t i = 0; i < scene->gpuSceneNewMaterialCommands.size(); ++i)
+	for (size_t i = 0; i < scene->gpuSceneMaterialCommands.size(); ++i)
 	{
-		const GPUSceneNewTexturesCommand& texturesCmd = scene->gpuSceneNewTexturesCommands[i];
+		const GPUSceneNewTexturesCommand& texturesCmd = scene->gpuSceneTexturesCommands[i];
 		if (texturesCmd.albedo.lock() == nullptr) continue;
 
 		uint32 texNumRef, texIndex;
@@ -661,10 +661,10 @@ void GPUScene::executeNewMaterialCommands(RenderCommandList* commandList, const 
 	if (requiredMaxDescriptors == 0) requiredMaxDescriptors = 1;
 	resizeNewBindlessTextures(commandList, requiredMaxDescriptors);
 
-	for (size_t i = 0; i < scene->gpuSceneNewMaterialCommands.size(); ++i)
+	for (size_t i = 0; i < scene->gpuSceneMaterialCommands.size(); ++i)
 	{
-		GPUSceneNewMaterialCommand& materialCmd = scene->gpuSceneNewMaterialCommands[i]; // mutable vector so no const
-		const GPUSceneNewTexturesCommand& texturesCmd = scene->gpuSceneNewTexturesCommands[i];
+		GPUSceneMaterialCommand& materialCmd = scene->gpuSceneMaterialCommands[i]; // mutable vector so no const
+		const GPUSceneNewTexturesCommand& texturesCmd = scene->gpuSceneTexturesCommands[i];
 
 		WeakPtr<Texture> albedoTexture = texturesCmd.albedo;
 		if (albedoTexture.lock() == nullptr) albedoTexture = fallback;
@@ -673,7 +673,7 @@ void GPUScene::executeNewMaterialCommands(RenderCommandList* commandList, const 
 		uint32 texNumRef, texIndex;
 		bindlessTextureIndexAllocator.queryAsset(albedoTexture, &texNumRef, &texIndex); // getOrAllocAsset() already above, safe to just query
 
-		ShaderResourceView* srv = newBindlessSRVs[texIndex].get();
+		ShaderResourceView* srv = bindlessSRVs[texIndex].get();
 		// Due to precomputation with getOrAllocAsset(), numRef > 0 is possible when there's no srv. Just null check srv.
 		if (srv == nullptr)
 		{
@@ -689,8 +689,8 @@ void GPUScene::executeNewMaterialCommands(RenderCommandList* commandList, const 
 					.minLODClamp     = 0.0f,
 				}
 			};
-			srv = device->createSRV(texture, newBindlessTextureHeap.get(), srvDesc);
-			newBindlessSRVs[texIndex] = UniquePtr<ShaderResourceView>(srv);
+			srv = device->createSRV(texture, bindlessTextureHeap.get(), srvDesc);
+			bindlessSRVs[texIndex] = UniquePtr<ShaderResourceView>(srv);
 		}
 		materialCmd.materialData.albedoTextureIndex = srv->getDescriptorIndexInHeap();
 	}
@@ -707,11 +707,11 @@ void GPUScene::executeNewMaterialCommands(RenderCommandList* commandList, const 
 		uint32 requiredVolatiles = 0;
 		requiredVolatiles += 1; // material buffer
 		requiredVolatiles += 1; // command buffer
-		newMaterialPassDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles);
+		materialPassDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles);
 	}
 
-	auto materialBufferUAV = newMaterialBufferUAV.get();
-	auto descriptorHeap = newMaterialPassDescriptor.getDescriptorHeap(frameInfo);
+	auto materialBufferUAV = this->materialBufferUAV.get();
+	auto descriptorHeap = materialPassDescriptor.getDescriptorHeap(frameInfo);
 
 	auto fn = [commandList, descriptorHeap, materialBufferUAV]<typename TCommandType>(
 		const std::vector<TCommandType>& sceneCommands,
@@ -756,12 +756,12 @@ void GPUScene::executeNewMaterialCommands(RenderCommandList* commandList, const 
 		}
 	};
 
-	fn(scene->gpuSceneNewMaterialCommands, newMaterialCommandBuffer.at(frameInfo.frameIndex),
-		newMaterialCommandSRV.at(frameInfo.frameIndex), materialPipelineState.get(),
-		"GPUSceneUpdateNewMaterials");
+	fn(scene->gpuSceneMaterialCommands, materialCommandBuffer.at(frameInfo.frameIndex),
+		materialCommandSRV.at(frameInfo.frameIndex), materialPipelineState.get(),
+		"GPUSceneUpdateMaterials");
 
 	BufferBarrierAuto barriersAfter[] = {
-		{ EBarrierSync::ALL_SHADING, EBarrierAccess::SHADER_RESOURCE, newMaterialBuffer.get() },
+		{ EBarrierSync::ALL_SHADING, EBarrierAccess::SHADER_RESOURCE, materialBuffer.get() },
 	};
 	commandList->barrierAuto(_countof(barriersAfter), barriersAfter, 0, nullptr, 0, nullptr);
 }

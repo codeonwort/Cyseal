@@ -22,9 +22,9 @@ class GPUScene final : public SceneRenderPass
 public:
 	struct MaterialDescriptorsDesc
 	{
-		ShaderResourceView* newMaterialBufferSRV; // Structured buffer that contains all material constants per mesh section.
-		DescriptorHeap*     newSrvHeap;           // Descriptor heap that contains all material textures.
-		uint32              newSrvCount;          // Total material texture count.
+		ShaderResourceView* materialBufferSRV; // Structured buffer that contains all material constants per mesh section.
+		DescriptorHeap*     srvHeap;           // Descriptor heap that contains all material textures.
+		uint32              srvCount;          // Total material texture count.
 	};
 
 public:
@@ -67,7 +67,7 @@ private:
 	void resizeMaterialBuffer(RenderCommandList* commandList, uint32 maxNewElements);
 	void resizeNewBindlessTextures(RenderCommandList* commandList, uint32 maxElements);
 	void resizeMaterialCommandBuffer(const FrameInfo& frameInfo, const SceneProxy* scene);
-	void executeNewMaterialCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene);
+	void executeMaterialCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene);
 
 	void resizeDrawcallBuffer(RenderCommandList* commandList, const SceneProxy* scene);
 
@@ -137,30 +137,30 @@ private:
 	BufferedUniquePtr<ShaderResourceView> transformCommandBufferSRV;
 
 	// ----------------------------------------------
-	// #wip: Material buffer rework
+	// Material buffer
 
 	// #todo-gpuscene: Texture or TextureAsset? which is proper?
 	using UniqueSrvVec = std::vector<UniquePtr<ShaderResourceView>>;
 	using BindlessTextureIndexAllocator = GPUSceneAssetIndexAllocator<WeakPtr<Texture>, std::owner_less<std::weak_ptr<Texture>>>;
 
-	uint32                                newMaterialMaxElements = 0;
-	UniquePtr<Buffer>                     newMaterialBuffer; // materialBuffer[gpuSceneItem.materialIx] = material
-	UniquePtr<ShaderResourceView>         newMaterialBufferSRV;
-	UniquePtr<UnorderedAccessView>        newMaterialBufferUAV;
+	uint32                                materialMaxElements = 0;
+	UniquePtr<Buffer>                     materialBuffer; // materialBuffer[gpuSceneItem.materialIx] = material
+	UniquePtr<ShaderResourceView>         materialBufferSRV;
+	UniquePtr<UnorderedAccessView>        materialBufferUAV;
 
 	BindlessTextureIndexAllocator         bindlessTextureIndexAllocator;
-	UniquePtr<DescriptorHeap>             newBindlessTextureHeap;
-	UniqueSrvVec                          newBindlessSRVs;
+	UniquePtr<DescriptorHeap>             bindlessTextureHeap;
+	UniqueSrvVec                          bindlessSRVs;
 
 	// ----------------------------------------------
-	// #wip: Material commands rework
+	// Material commands
 
 	// Can reuse the same pipeline.
 	UniquePtr<ComputePipelineState>       materialPipelineState;
-	VolatileDescriptorHelper              newMaterialPassDescriptor;
+	VolatileDescriptorHelper              materialPassDescriptor;
 
-	BufferedUniquePtr<Buffer>             newMaterialCommandBuffer;
-	BufferedUniquePtr<ShaderResourceView> newMaterialCommandSRV;
+	BufferedUniquePtr<Buffer>             materialCommandBuffer;
+	BufferedUniquePtr<ShaderResourceView> materialCommandSRV;
 
 	// ----------------------------------------------
 	// Drawcall generation
