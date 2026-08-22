@@ -54,7 +54,5 @@ public:
 
 	// #wip: Need to modify MaterialConstants in GPUScene pass. Is there a way to avoid mutable? :(
 	mutable std::vector<GPUSceneMaterialCommand>        gpuSceneMaterialCommands;
-	std::vector<GPUSceneNewTexturesCommand>             gpuSceneTexturesCommands; // For each material command
-
-	std::vector<class MaterialAsset*>                   dirtyMaterials; // Duplicate items might exist
+	std::vector<GPUSceneTexturesCommand>                gpuSceneTexturesCommands; // For each material command
 };

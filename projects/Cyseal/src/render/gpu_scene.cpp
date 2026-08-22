@@ -640,7 +640,7 @@ void GPUScene::executeMaterialCommands(RenderCommandList* commandList, const Fra
 
 	// Precompute new max size of texture heap.
 	// To do so, preallocate all texture indices before creating SRVs.
-	WeakPtr<Texture> fallback = gTextureManager->getSystemTextureGrey2D()->getGPUResource();
+	WeakPtr<TextureAsset> fallback = gTextureManager->getSystemTextureGrey2D();
 	{
 		uint32 texNumRef, texIndex;
 		bindlessTextureIndexAllocator.queryAsset(fallback, &texNumRef, &texIndex);
@@ -651,7 +651,7 @@ void GPUScene::executeMaterialCommands(RenderCommandList* commandList, const Fra
 	}
 	for (size_t i = 0; i < scene->gpuSceneMaterialCommands.size(); ++i)
 	{
-		const GPUSceneNewTexturesCommand& texturesCmd = scene->gpuSceneTexturesCommands[i];
+		const GPUSceneTexturesCommand& texturesCmd = scene->gpuSceneTexturesCommands[i];
 		if (texturesCmd.albedo.lock() == nullptr) continue;
 
 		uint32 texNumRef, texIndex;
@@ -664,9 +664,9 @@ void GPUScene::executeMaterialCommands(RenderCommandList* commandList, const Fra
 	for (size_t i = 0; i < scene->gpuSceneMaterialCommands.size(); ++i)
 	{
 		GPUSceneMaterialCommand& materialCmd = scene->gpuSceneMaterialCommands[i]; // mutable vector so no const
-		const GPUSceneNewTexturesCommand& texturesCmd = scene->gpuSceneTexturesCommands[i];
+		const GPUSceneTexturesCommand& texturesCmd = scene->gpuSceneTexturesCommands[i];
 
-		WeakPtr<Texture> albedoTexture = texturesCmd.albedo;
+		WeakPtr<TextureAsset> albedoTexture = texturesCmd.albedo;
 		if (albedoTexture.lock() == nullptr) albedoTexture = fallback;
 
 		// #wip: texIndex is not an index in descriptor heap. So convoluted :(
@@ -677,7 +677,7 @@ void GPUScene::executeMaterialCommands(RenderCommandList* commandList, const Fra
 		// Due to precomputation with getOrAllocAsset(), numRef > 0 is possible when there's no srv. Just null check srv.
 		if (srv == nullptr)
 		{
-			Texture* texture = albedoTexture.lock().get();
+			Texture* texture = albedoTexture.lock()->getGPUResource().get();
 
 			ShaderResourceViewDesc srvDesc{
 				.format              = texture->getCreateParams().format,

@@ -6,6 +6,7 @@
 #include "rhi/rhi_forward.h"
 #include "rhi/gpu_resource_view.h"
 #include "util/volatile_descriptor.h"
+#include "world/gpu_resource_asset.h"
 #include "world/gpu_scene_allocators.h"
 
 class SceneProxy;
@@ -141,7 +142,7 @@ private:
 
 	// #todo-gpuscene: Texture or TextureAsset? which is proper?
 	using UniqueSrvVec = std::vector<UniquePtr<ShaderResourceView>>;
-	using BindlessTextureIndexAllocator = GPUSceneAssetIndexAllocator<WeakPtr<Texture>, std::owner_less<std::weak_ptr<Texture>>>;
+	using BindlessTextureIndexAllocator = GPUSceneAssetIndexAllocator<WeakPtr<TextureAsset>, std::owner_less<std::weak_ptr<TextureAsset>>>;
 
 	uint32                                materialMaxElements = 0;
 	UniquePtr<Buffer>                     materialBuffer; // materialBuffer[gpuSceneItem.materialIx] = material

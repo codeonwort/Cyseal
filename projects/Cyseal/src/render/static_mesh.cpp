@@ -71,19 +71,13 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 	const std::vector<StaticMeshSection>& sections = LODs[activeLOD].sections;
 	const size_t numSections = sections.size();
 
-	bool isMaterialDirty = false;
-	for (const auto& section : sections)
-	{
-		isMaterialDirty = isMaterialDirty || section.material->isDirty();
-	}
-
 	if (gpuSceneResidency.phase == EGPUResidencyPhase::Allocated)
 	{
 		if (bLodDirty)
 		{
 			gpuSceneResidency.phase = EGPUResidencyPhase::NeedToReallocate;
 		}
-		else if (isTransformDirty() || isMaterialDirty)
+		else if (isTransformDirty())
 		{
 			gpuSceneResidency.phase = EGPUResidencyPhase::NeedToUpdate;
 		}

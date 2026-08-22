@@ -68,7 +68,7 @@ struct GPUSceneMaterialCommand
 };
 
 // Meta command; not uploaded to GPU.
-struct GPUSceneNewTexturesCommand
+struct GPUSceneTexturesCommand
 {
-	WeakPtr<Texture>  albedo;
+	WeakPtr<TextureAsset> albedo;
 };

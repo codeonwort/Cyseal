@@ -37,13 +37,13 @@ static MaterialConstants createMaterialConstants(MaterialAsset* material)
 
 	return constants;
 }
-static WeakPtr<Texture> getAlbedoTextureWeakPtr(const MaterialAsset* material)
+static WeakPtr<TextureAsset> getAlbedoTextureAssetWeakPtr(const MaterialAsset* material)
 {
 	if (material != nullptr && material->getAlbedoTexture() != nullptr)
 	{
-		return WeakPtr<Texture>(material->getAlbedoTexture()->getGPUResource());
+		return WeakPtr<TextureAsset>(material->getAlbedoTexture());
 	}
-	return WeakPtr<Texture>();
+	return WeakPtr<TextureAsset>();
 }
 
 Scene::~Scene()
@@ -80,7 +80,7 @@ SceneProxy* Scene::createProxy()
 		const std::vector<StaticMeshSection>& sections = sm->getSections(sm->getActiveLOD());
 
 		totalActiveMeshSections += sections.size();
-		for (const StaticMeshSection section : sections)
+		for (const StaticMeshSection& section : sections)
 		{
 			MaterialAsset* material = section.material.get();
 
@@ -92,7 +92,7 @@ SceneProxy* Scene::createProxy()
 			gpuSceneAllocators.materialIndexAllocator.queryAsset(material, &materialNumRef, &materialIndex);
 			if (material->isDirty() || materialNumRef == 0)
 			{
-				material->prepareTempDirty();
+				material->setDirtyFlag();
 				materialsToUpdate.push_back(material);
 			}
 		}
@@ -102,7 +102,7 @@ SceneProxy* Scene::createProxy()
 
 	for (MaterialAsset* materialAsset : materialsToUpdate)
 	{
-		if (materialAsset->isTempDirty())
+		if (materialAsset->isDirty())
 		{
 			uint32 numRef, index;
 			gpuSceneAllocators.materialIndexAllocator.getOrAllocAsset(materialAsset, &numRef, &index);
@@ -111,13 +111,13 @@ SceneProxy* Scene::createProxy()
 				.materialIndex = index,
 				.materialData  = createMaterialConstants(materialAsset),
 			};
-			GPUSceneNewTexturesCommand newTexturesCmd{
-				.albedo        = getAlbedoTextureWeakPtr(materialAsset),
+			GPUSceneTexturesCommand texturesCmd{
+				.albedo        = getAlbedoTextureAssetWeakPtr(materialAsset),
 			};
 			proxy->gpuSceneMaterialCommands.emplace_back(materialCmd);
-			proxy->gpuSceneTexturesCommands.emplace_back(newTexturesCmd);
+			proxy->gpuSceneTexturesCommands.emplace_back(texturesCmd);
 
-			materialAsset->clearTempDirty();
+			materialAsset->clearDirtyFlag();
 		}
 	}
 
@@ -166,10 +166,6 @@ SceneProxy* Scene::createProxy()
 	for (StaticMesh* sm : staticMeshes)
 	{
 		sm->clearDirtyFlags();
-	}
-	for (MaterialAsset* mat : proxy->dirtyMaterials)
-	{
-		mat->clearDirtyFlag();
 	}
 
 	return proxy;
