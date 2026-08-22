@@ -162,7 +162,7 @@ struct GPUSceneItem
 	uint     indexSizeAndFormatPacked;
 	uint     indexCount;
 	uint     transformIndex;
-	uint     _pad0;
+	uint     materialIndex;
 	uint     flags; // Bitflags of GPU_SCENE_ITEM_FLAG_BIT_...
 };
 struct GPUSceneTransform

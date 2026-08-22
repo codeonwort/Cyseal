@@ -25,6 +25,10 @@ public:
 		ShaderResourceView* constantsBufferSRV; // Structured buffer that contains all material constants per mesh section.
 		DescriptorHeap*     srvHeap;            // Descriptor heap that contains all material textures.
 		uint32              srvCount;           // Total material texture count.
+
+		ShaderResourceView* newMaterialBufferSRV; // Structured buffer that contains all material constants per mesh section.
+		DescriptorHeap*     newSrvHeap;           // Descriptor heap that contains all material textures.
+		uint32              newSrvCount;          // Total material texture count.
 	};
 
 public:

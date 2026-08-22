@@ -299,9 +299,12 @@ ShaderResourceView* GPUScene::getTransformBufferSRV() const
 GPUScene::MaterialDescriptorsDesc GPUScene::queryMaterialDescriptors() const
 {
 	return MaterialDescriptorsDesc{
-		.constantsBufferSRV = materialConstantsSRV.get(),
-		.srvHeap            = bindlessTextureHeap.get(),
-		.srvCount           = bindlessTextureHeap ? bindlessTextureHeap->getCreateParams().numDescriptors : 0,
+		.constantsBufferSRV   = materialConstantsSRV.get(),
+		.srvHeap              = bindlessTextureHeap.get(),
+		.srvCount             = bindlessTextureHeap ? bindlessTextureHeap->getCreateParams().numDescriptors : 0,
+		.newMaterialBufferSRV = newMaterialBufferSRV.get(),
+		.newSrvHeap           = newBindlessTextureHeap.get(),
+		.newSrvCount          = newBindlessTextureHeap ? newBindlessTextureHeap->getCreateParams().numDescriptors : 0,
 	};
 }
 
@@ -829,7 +832,15 @@ void GPUScene::executeNewMaterialCommands(RenderCommandList* commandList, const 
 	// Update bindless textures.
 
 	// Precompute new max size of texture heap.
-	uint32 newTextures = 0;
+	WeakPtr<Texture> fallback = gTextureManager->getSystemTextureGrey2D()->getGPUResource();
+	{
+		uint32 texNumRef, texIndex;
+		bindlessTextureIndexAllocator.queryAsset(fallback, &texNumRef, &texIndex);
+		if (texNumRef == 0)
+		{
+			bindlessTextureIndexAllocator.getOrAllocAsset(fallback, &texNumRef, &texIndex);
+		}
+	}
 	for (size_t i = 0; i < scene->gpuSceneNewMaterialCommands.size(); ++i)
 	{
 		const GPUSceneNewTexturesCommand& texturesCmd = scene->gpuSceneNewTexturesCommands[i];
@@ -841,7 +852,6 @@ void GPUScene::executeNewMaterialCommands(RenderCommandList* commandList, const 
 	if (requiredMaxDescriptors == 0) requiredMaxDescriptors = 1;
 	resizeNewBindlessTextures(commandList, requiredMaxDescriptors);
 
-	Texture* fallbackTexture = gTextureManager->getSystemTextureGrey2D()->getGPUResource().get();
 	DescriptorHeap* textureHeap = newBindlessTextureHeap.get();
 
 	for (size_t i = 0; i < scene->gpuSceneNewMaterialCommands.size(); ++i)
@@ -850,6 +860,8 @@ void GPUScene::executeNewMaterialCommands(RenderCommandList* commandList, const 
 		const GPUSceneNewTexturesCommand& texturesCmd = scene->gpuSceneNewTexturesCommands[i];
 
 		WeakPtr<Texture> albedoTexture = texturesCmd.albedo;
+		if (albedoTexture.lock() == nullptr) albedoTexture = fallback;
+
 		// #wip: texIndex is not an index in descriptor heap. So convoluted :(
 		uint32 texNumRef, texIndex;
 		bindlessTextureIndexAllocator.queryAsset(albedoTexture, &texNumRef, &texIndex); // getOrAllocAsset() already above, safe to just query
@@ -859,7 +871,6 @@ void GPUScene::executeNewMaterialCommands(RenderCommandList* commandList, const 
 		if (srv == nullptr)
 		{
 			Texture* texture = albedoTexture.lock().get();
-			if (texture == nullptr) texture = fallbackTexture;
 
 			ShaderResourceViewDesc srvDesc{
 				.format              = texture->getCreateParams().format,

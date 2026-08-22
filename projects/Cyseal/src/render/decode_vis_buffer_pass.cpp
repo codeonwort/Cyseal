@@ -71,6 +71,8 @@ void DecodeVisBufferPass::decodeVisBuffer(
 	const uint32 packedSize = Cymath::packUint16x2(passInput.textureWidth, passInput.textureHeight);
 	GPUScene::MaterialDescriptorsDesc materialDesc = passInput.gpuScene->queryMaterialDescriptors();
 
+#define NEW_MATERIAL_BUFFER 0
+
 	ShaderParameterTable SPT{};
 	SPT.pushConstant("pushConstants", packedSize);
 	SPT.constantBuffer("sceneUniform", passInput.sceneUniformBuffer);
@@ -78,10 +80,18 @@ void DecodeVisBufferPass::decodeVisBuffer(
 	SPT.byteAddressBuffer("gVertexBuffer", gVertexBufferPool->getByteAddressBufferView());
 	SPT.structuredBuffer("gpuSceneBuffer", passInput.gpuScene->getGPUSceneBufferSRV());
 	SPT.structuredBuffer("transformBuffer", passInput.gpuScene->getTransformBufferSRV());
+#if NEW_MATERIAL_BUFFER
+	SPT.structuredBuffer("materialBuffer", materialDesc.newMaterialBufferSRV);
+#else
 	SPT.structuredBuffer("materialBuffer", materialDesc.constantsBufferSRV);
+#endif
 	SPT.texture("sceneDepthTexture", passInput.sceneDepthSRV);
 	SPT.texture("visBufferTexture", passInput.visBufferSRV);
+#if NEW_MATERIAL_BUFFER
+	SPT.texture("albedoTextures", materialDesc.newSrvHeap, 0, materialDesc.newSrvCount);
+#else
 	SPT.texture("albedoTextures", materialDesc.srvHeap, 0, materialDesc.srvCount);
+#endif
 	SPT.rwTexture("rwBarycentricTexture", passInput.barycentricUAV);
 	SPT.rwTexture("rwVisGBuffer0Texture", passInput.visGBufferUAVs[0]);
 	SPT.rwTexture("rwVisGBuffer1Texture", passInput.visGBufferUAVs[1]);
