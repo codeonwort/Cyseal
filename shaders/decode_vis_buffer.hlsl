@@ -235,7 +235,7 @@ void mainCS(uint3 tid: SV_DispatchThreadID)
 	
 	// #todo-visibility: Redundant with base_pass.hlsl
 	// Material properties
-#define NEW_MATERIAL_BUFFER 0
+#define NEW_MATERIAL_BUFFER 1
 #if NEW_MATERIAL_BUFFER
 	GPUSceneItem gpuSceneItem = gpuSceneBuffer.Load(visUnpacked.objectID);
 	Material material = materialBuffer.Load(gpuSceneItem.materialIndex);

@@ -71,7 +71,7 @@ void DecodeVisBufferPass::decodeVisBuffer(
 	const uint32 packedSize = Cymath::packUint16x2(passInput.textureWidth, passInput.textureHeight);
 	GPUScene::MaterialDescriptorsDesc materialDesc = passInput.gpuScene->queryMaterialDescriptors();
 
-#define NEW_MATERIAL_BUFFER 0
+#define NEW_MATERIAL_BUFFER 1
 
 	ShaderParameterTable SPT{};
 	SPT.pushConstant("pushConstants", packedSize);
