@@ -208,6 +208,8 @@ void GPUScene::renderGPUScene(RenderCommandList* commandList, const FrameInfo& f
 	executeGPUSceneCommands(commandList, frameInfo, scene);
 	executeTransformCommands(commandList, frameInfo, scene);
 	executeMaterialCommands(commandList, frameInfo, scene);
+
+	garbageCollectBindlessTextures();
 }
 
 void GPUScene::generateDrawcalls(RenderCommandList* commandList, const FrameInfo& frameInfo, const GPUSceneInput& passInput)
@@ -669,7 +671,8 @@ void GPUScene::executeMaterialCommands(RenderCommandList* commandList, const Fra
 		WeakPtr<TextureAsset> albedoTexture = texturesCmd.albedo;
 		if (albedoTexture.lock() == nullptr) albedoTexture = fallback;
 
-		// #wip: texIndex is not an index in descriptor heap. So convoluted :(
+		// #todo-gpuscene: texIndex is not an index in descriptor heap, but just a random index
+		// to identify a SRV related to a texture asset. Is this best data structure?
 		uint32 texNumRef, texIndex;
 		bindlessTextureIndexAllocator.queryAsset(albedoTexture, &texNumRef, &texIndex); // getOrAllocAsset() already above, safe to just query
 
@@ -764,6 +767,18 @@ void GPUScene::executeMaterialCommands(RenderCommandList* commandList, const Fra
 		{ EBarrierSync::ALL_SHADING, EBarrierAccess::SHADER_RESOURCE, materialBuffer.get() },
 	};
 	commandList->barrierAuto(_countof(barriersAfter), barriersAfter, 0, nullptr, 0, nullptr);
+}
+
+void GPUScene::garbageCollectBindlessTextures()
+{
+	uint32 count;
+	std::vector<uint32> indices(bindlessTextureIndexAllocator.getMaxValidIndex() + 1);
+	bindlessTextureIndexAllocator.garbageCollect(&count, indices.data());
+
+	for (uint32 i = 0; i < count; ++i)
+	{
+		bindlessSRVs[indices[i]].reset();
+	}
 }
 
 void GPUScene::resizeDrawcallBuffer(RenderCommandList* commandList, const SceneProxy* scene)

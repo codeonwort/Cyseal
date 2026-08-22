@@ -70,6 +70,8 @@ private:
 	void resizeMaterialCommandBuffer(const FrameInfo& frameInfo, const SceneProxy* scene);
 	void executeMaterialCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene);
 
+	void garbageCollectBindlessTextures();
+
 	void resizeDrawcallBuffer(RenderCommandList* commandList, const SceneProxy* scene);
 
 	// GPU scene buffer, transform buffer, material buffer, ... have the same logic.
@@ -142,7 +144,7 @@ private:
 
 	// #todo-gpuscene: Texture or TextureAsset? which is proper?
 	using UniqueSrvVec = std::vector<UniquePtr<ShaderResourceView>>;
-	using BindlessTextureIndexAllocator = GPUSceneAssetIndexAllocator<WeakPtr<TextureAsset>, std::owner_less<std::weak_ptr<TextureAsset>>>;
+	using BindlessTextureIndexAllocator = GPUSceneAssetIndexAllocator<TextureAsset>;
 
 	uint32                                materialMaxElements = 0;
 	UniquePtr<Buffer>                     materialBuffer; // materialBuffer[gpuSceneItem.materialIx] = material

@@ -74,6 +74,7 @@ SceneProxy* Scene::createProxy()
 	size_t totalActiveMeshSections = 0;
 	std::vector<uint32> sceneItemsPerPipeline(GraphicsPipelineKeyDesc::numPipelineKeyDescs(), 0);
 	std::vector<MaterialAsset*> materialsToUpdate;
+	std::vector<WeakPtr<MaterialAsset>> materialPtrsToUpdate;
 
 	for (StaticMesh* sm : staticMeshes)
 	{
@@ -83,29 +84,33 @@ SceneProxy* Scene::createProxy()
 		for (const StaticMeshSection& section : sections)
 		{
 			MaterialAsset* material = section.material.get();
+			WeakPtr<MaterialAsset> materialPtr = WeakPtr<MaterialAsset>(section.material);
 
 			uint32 pipelineKey = material->getPipelineKey();
 			uint32 pipelineFN = material->getPipelineFreeNumber();
 			sceneItemsPerPipeline[pipelineFN] += 1;
 
 			uint32 materialNumRef, materialIndex;
-			gpuSceneAllocators.materialIndexAllocator.queryAsset(material, &materialNumRef, &materialIndex);
+			gpuSceneAllocators.materialIndexAllocator.queryAsset(materialPtr, &materialNumRef, &materialIndex);
 			if (material->isDirty() || materialNumRef == 0)
 			{
 				material->setDirtyFlag();
 				materialsToUpdate.push_back(material);
+				materialPtrsToUpdate.push_back(materialPtr);
 			}
 		}
 	}
 
 	// Update materials.
 
-	for (MaterialAsset* materialAsset : materialsToUpdate)
+	for (size_t i = 0; i < materialsToUpdate.size(); ++i)
 	{
+		MaterialAsset* materialAsset = materialsToUpdate[i];
+		const auto& materialPtr = materialPtrsToUpdate[i];
 		if (materialAsset->isDirty())
 		{
 			uint32 numRef, index;
-			gpuSceneAllocators.materialIndexAllocator.getOrAllocAsset(materialAsset, &numRef, &index);
+			gpuSceneAllocators.materialIndexAllocator.getOrAllocAsset(materialPtr, &numRef, &index);
 
 			GPUSceneMaterialCommand materialCmd{
 				.materialIndex = index,

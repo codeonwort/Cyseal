@@ -52,7 +52,7 @@ public:
 
 	std::vector<GPUSceneTransformCommand>               gpuSceneTransformCommands;
 
-	// #wip: Need to modify MaterialConstants in GPUScene pass. Is there a way to avoid mutable? :(
+	// #todo-gpuscene: Need to modify MaterialConstants in GPUScene pass. Is there a way to avoid mutable? :(
 	mutable std::vector<GPUSceneMaterialCommand>        gpuSceneMaterialCommands;
 	std::vector<GPUSceneTexturesCommand>                gpuSceneTexturesCommands; // For each material command
 };
