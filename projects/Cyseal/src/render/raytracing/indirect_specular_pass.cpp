@@ -904,7 +904,7 @@ void IndirecSpecularPass::raytracingPhase(RenderCommandList* commandList, const 
 		SPT.byteAddressBuffer("gVertexBuffer", gVertexBufferPool->getByteAddressBufferView());
 		SPT.structuredBuffer("gpuSceneBuffer", passInput.gpuScene->getGPUSceneBufferSRV());
 		SPT.structuredBuffer("transformBuffer", passInput.gpuScene->getTransformBufferSRV());
-		SPT.structuredBuffer("materials", gpuSceneDesc.constantsBufferSRV);
+		SPT.structuredBuffer("materials", gpuSceneDesc.newMaterialBufferSRV);
 		SPT.texture("skybox", passInput.skyboxSRV);
 		SPT.texture("gbuffer0", passInput.gbufferSRVs[0]);
 		SPT.texture("gbuffer1", passInput.gbufferSRVs[1]);
@@ -917,7 +917,7 @@ void IndirecSpecularPass::raytracingPhase(RenderCommandList* commandList, const 
 		SPT.rwBuffer("rwTileCoordBuffer", passInput.tileCoordBufferUAV);
 #endif
 		// Bindless
-		SPT.texture("albedoTextures", gpuSceneDesc.srvHeap, 0, gpuSceneDesc.srvCount);
+		SPT.texture("albedoTextures", gpuSceneDesc.newSrvHeap, 0, gpuSceneDesc.newSrvCount);
 
 		// Resize volatile heaps if needed.
 		uint32 requiredVolatiles = SPT.totalDescriptors();

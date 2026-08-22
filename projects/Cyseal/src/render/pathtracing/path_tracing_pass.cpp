@@ -390,13 +390,13 @@ void PathTracingPass::executeMegaKernel(RenderCommandList* commandList, const Fr
 		SPT.byteAddressBuffer("gVertexBuffer", gVertexBufferPool->getByteAddressBufferView());
 		SPT.structuredBuffer("gpuSceneBuffer", passInput.gpuScene->getGPUSceneBufferSRV());
 		SPT.structuredBuffer("transformBuffer", passInput.gpuScene->getTransformBufferSRV());
-		SPT.structuredBuffer("materials", gpuSceneDesc.constantsBufferSRV);
+		SPT.structuredBuffer("materials", gpuSceneDesc.newMaterialBufferSRV);
 		SPT.texture("skybox", passInput.skyboxSRV);
 		SPT.texture("sceneDepthTexture", passInput.sceneDepthSRV);
 		SPT.rwTexture("rwRaytracingTexture0", raytracingUAVs[0].get());
 		SPT.rwTexture("rwRaytracingTexture1", raytracingUAVs[1].get());
 		// Bindless
-		SPT.texture("albedoTextures", gpuSceneDesc.srvHeap, 0, gpuSceneDesc.srvCount);
+		SPT.texture("albedoTextures", gpuSceneDesc.newSrvHeap, 0, gpuSceneDesc.newSrvCount);
 
 		uint32 requiredVolatiles = SPT.totalDescriptors();
 		DescriptorHeap* volatileHeap = rayPassDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);
