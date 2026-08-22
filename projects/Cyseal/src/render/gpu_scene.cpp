@@ -644,20 +644,16 @@ void GPUScene::executeMaterialCommands(RenderCommandList* commandList, const Fra
 	// To do so, preallocate all texture indices before creating SRVs.
 	WeakPtr<TextureAsset> fallback = gTextureManager->getSystemTextureGrey2D();
 	{
-		uint32 texNumRef, texIndex;
-		bindlessTextureIndexAllocator.queryAsset(fallback, &texNumRef, &texIndex);
-		if (texNumRef == 0)
-		{
-			bindlessTextureIndexAllocator.getOrAllocAsset(fallback, &texNumRef, &texIndex);
-		}
+		uint32 texIndex;
+		bindlessTextureIndexAllocator.getOrAllocAsset(fallback, &texIndex);
 	}
 	for (size_t i = 0; i < scene->gpuSceneMaterialCommands.size(); ++i)
 	{
 		const GPUSceneTexturesCommand& texturesCmd = scene->gpuSceneTexturesCommands[i];
 		if (texturesCmd.albedo.lock() == nullptr) continue;
 
-		uint32 texNumRef, texIndex;
-		bindlessTextureIndexAllocator.getOrAllocAsset(texturesCmd.albedo, &texNumRef, &texIndex);
+		uint32 texIndex;
+		bindlessTextureIndexAllocator.getOrAllocAsset(texturesCmd.albedo, &texIndex);
 	}
 	uint32 requiredMaxDescriptors = bindlessTextureIndexAllocator.getMaxValidIndex() + 1;
 	if (requiredMaxDescriptors == 0) requiredMaxDescriptors = 1;
@@ -673,8 +669,8 @@ void GPUScene::executeMaterialCommands(RenderCommandList* commandList, const Fra
 
 		// #todo-gpuscene: texIndex is not an index in descriptor heap, but just a random index
 		// to identify a SRV related to a texture asset. Is this best data structure?
-		uint32 texNumRef, texIndex;
-		bindlessTextureIndexAllocator.queryAsset(albedoTexture, &texNumRef, &texIndex); // getOrAllocAsset() already above, safe to just query
+		uint32 texIndex;
+		bindlessTextureIndexAllocator.queryAsset(albedoTexture, &texIndex); // getOrAllocAsset() already above, safe to just query
 
 		ShaderResourceView* srv = bindlessSRVs[texIndex].get();
 		// Due to precomputation with getOrAllocAsset(), numRef > 0 is possible when there's no srv. Just null check srv.
@@ -697,11 +693,6 @@ void GPUScene::executeMaterialCommands(RenderCommandList* commandList, const Fra
 		}
 		materialCmd.materialData.albedoTextureIndex = srv->getDescriptorIndexInHeap();
 	}
-
-	// #wip: Need to deallocate unused/destroyed textures from the texture heap.
-	// It's not easy to track texture changes in material assets...
-	// Rather than tracking all alloc/dealloc of textures maybe just sweep the allocator
-	// and remove all SRVs whose corresponding weak ptr is null?
 
 	// ---------------------------------------------------------------------
 	// Update material buffer.

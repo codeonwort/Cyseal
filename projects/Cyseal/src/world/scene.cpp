@@ -90,9 +90,9 @@ SceneProxy* Scene::createProxy()
 			uint32 pipelineFN = material->getPipelineFreeNumber();
 			sceneItemsPerPipeline[pipelineFN] += 1;
 
-			uint32 materialNumRef, materialIndex;
-			gpuSceneAllocators.materialIndexAllocator.queryAsset(materialPtr, &materialNumRef, &materialIndex);
-			if (material->isDirty() || materialNumRef == 0)
+			uint32 materialIndex;
+			gpuSceneAllocators.materialIndexAllocator.queryAsset(materialPtr, &materialIndex);
+			if (material->isDirty() || materialIndex == GPUSceneIndexAllocator::INVALID_INDEX)
 			{
 				material->setDirtyFlag();
 				materialsToUpdate.push_back(material);
@@ -109,8 +109,8 @@ SceneProxy* Scene::createProxy()
 		const auto& materialPtr = materialPtrsToUpdate[i];
 		if (materialAsset->isDirty())
 		{
-			uint32 numRef, index;
-			gpuSceneAllocators.materialIndexAllocator.getOrAllocAsset(materialPtr, &numRef, &index);
+			uint32 index;
+			gpuSceneAllocators.materialIndexAllocator.getOrAllocAsset(materialPtr, &index);
 
 			GPUSceneMaterialCommand materialCmd{
 				.materialIndex = index,

@@ -120,6 +120,8 @@ bool TestApplication::onInitialize()
 
 	resetSceneAndCamera();
 
+	appState.rendererOptions.bGenerateFrame = false;
+
 	world = createWorldInstance((EWorldIndex)appState.currentWorldIndex);
 	world->preinitialize(&scene, &camera, &appState);
 	world->onInitialize();
