@@ -47,11 +47,8 @@ class StaticMesh
 public:
 	virtual ~StaticMesh();
 
-	void updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocators* gpuSceneAllocators);
-	void markToEvictFromGPUScene();
-	inline bool isMarkedToBeEvictedFromGPUScene() const { return gpuSceneResidency.phase == EGPUResidencyPhase::NeedToEvict; }
-	StaticMeshProxy* createStaticMeshProxy(StackAllocator* allocator) const;
-
+// Mesh data management
+public:
 	void addSection(
 		uint32 lod,
 		SharedPtr<VertexBufferAsset> positionBuffer,
@@ -111,6 +108,16 @@ public:
 		bLodDirty = false;
 	}
 
+// GPU driven rendering
+public:
+	void updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocators* gpuSceneAllocators);
+
+	void markToEvictFromGPUScene();
+
+	inline bool isMarkedToBeEvictedFromGPUScene() const { return gpuSceneResidency.phase == EGPUResidencyPhase::NeedToEvict; }
+
+	StaticMeshProxy* createStaticMeshProxy(StackAllocator* allocator) const;
+
 protected:
 	enum class EGPUResidencyPhase : uint32
 	{
@@ -125,7 +132,8 @@ protected:
 		EGPUResidencyPhase phase               = EGPUResidencyPhase::NotAllocated;
 		uint32             itemIndexStart      = 0xffffffff;
 		uint32             itemIndexCount      = 0;
-		uint32             transformIndex      = 0xffffffff;
+		uint32             transformIndexStart = 0xffffffff;
+		uint32             transformIndexCount = 0;
 	};
 
 private:

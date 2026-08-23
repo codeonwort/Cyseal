@@ -107,10 +107,11 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 				}
 				// Allocate transform.
 				{
-					gpuSceneResidency.transformIndex = gpuSceneAllocators->transformIndexAllocator.allocate();
+					gpuSceneResidency.transformIndexStart = gpuSceneAllocators->transformIndexAllocator.allocate();
+					gpuSceneResidency.transformIndexCount = 1;
 
 					GPUSceneTransformCommand cmd{
-						.transformIndex   = gpuSceneResidency.transformIndex,
+						.transformIndex   = gpuSceneResidency.transformIndexStart,
 						.localToWorld     = transform.getMatrix(),
 						.prevLocalToWorld = prevModelMatrix,
 					};
@@ -131,7 +132,7 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 
 					GPUSceneAllocCommand allocCmd{
 						.sceneItemIndex = gpuSceneResidency.itemIndexStart + (uint32)i,
-						.sceneItem      = createGPUSceneItem(section, gpuSceneResidency.transformIndex, materialIndex),
+						.sceneItem      = createGPUSceneItem(section, gpuSceneResidency.transformIndexStart, materialIndex),
 					};
 					sceneProxy->gpuSceneAllocCommands.emplace_back(allocCmd);
 				}
@@ -154,12 +155,13 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 			}
 
 			gpuSceneAllocators->itemIndexAllocator.deallocateChunk(gpuSceneResidency.itemIndexStart, gpuSceneResidency.itemIndexCount);
-			gpuSceneAllocators->transformIndexAllocator.deallocate(gpuSceneResidency.transformIndex);
+			gpuSceneAllocators->transformIndexAllocator.deallocate(gpuSceneResidency.transformIndexStart);
 
 			gpuSceneResidency.phase = EGPUResidencyPhase::NotAllocated;
 			gpuSceneResidency.itemIndexStart = 0xffffffff;
 			gpuSceneResidency.itemIndexCount = 0;
-			gpuSceneResidency.transformIndex = 0xffffffff;
+			gpuSceneResidency.transformIndexStart = 0xffffffff;
+			gpuSceneResidency.transformIndexCount = 0;
 			break;
 		case EGPUResidencyPhase::NeedToReallocate:
 			// Deallocate things per section.
@@ -191,7 +193,7 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 
 				GPUSceneAllocCommand allocCmd{
 					.sceneItemIndex = gpuSceneResidency.itemIndexStart + (uint32)i,
-					.sceneItem      = createGPUSceneItem(section, gpuSceneResidency.transformIndex, materialIndex),
+					.sceneItem      = createGPUSceneItem(section, gpuSceneResidency.transformIndexStart, materialIndex),
 				};
 				sceneProxy->gpuSceneAllocCommands.emplace_back(allocCmd);
 			}
@@ -201,7 +203,7 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 			if (isTransformDirty())
 			{
 				GPUSceneTransformCommand cmd{
-					.transformIndex   = gpuSceneResidency.transformIndex,
+					.transformIndex   = gpuSceneResidency.transformIndexStart,
 					.localToWorld     = transform.getMatrix(),
 					.prevLocalToWorld = prevModelMatrix,
 				};

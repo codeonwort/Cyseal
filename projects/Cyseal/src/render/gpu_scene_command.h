@@ -7,7 +7,8 @@ struct GPUSceneItem
 {
 	enum class FlagBits : uint32
 	{
-		IsValid = 1 << 0, // If false, this item should be ignored when accessed from gpu scene buffer on GPU.
+		IsValid    = 1 << 0, // If false, this item should be ignored when accessed from gpu scene buffer on GPU.
+		Instancing = 1 << 1, // If true, this item is instanced.
 	};
 
 	vec3     localMinBounds;
