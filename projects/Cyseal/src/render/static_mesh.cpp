@@ -4,6 +4,7 @@
 #include "world/scene_proxy.h"
 #include "memory/custom_new_delete.h"
 #include "memory/mem_alloc.h"
+#include "instanced_static_mesh.h"
 
 static uint32 packVertexCountAndStride(uint32 count, uint32 stride)
 {
