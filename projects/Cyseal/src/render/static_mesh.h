@@ -1,30 +1,11 @@
 #pragma once
 
 #include "core/core_minimal.h"
-#include "core/smart_pointer.h"
-#include "geometry/transform.h"
-#include "world/gpu_resource_asset.h"
-#include "world/material_asset.h"
-
-#include <vector>
+#include "static_mesh_common.h"
 
 class SceneProxy;
 class StackAllocator;
 class GPUSceneAllocators;
-
-struct StaticMeshSection
-{
-	SharedPtr<VertexBufferAsset> positionBuffer;
-	SharedPtr<VertexBufferAsset> nonPositionBuffer;
-	SharedPtr<IndexBufferAsset>  indexBuffer;
-	SharedPtr<MaterialAsset>     material;
-	AABB                         localBounds;
-};
-
-struct StaticMeshLOD
-{
-	std::vector<StaticMeshSection> sections;
-};
 
 struct StaticMeshProxy
 {

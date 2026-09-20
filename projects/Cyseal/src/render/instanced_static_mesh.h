@@ -4,9 +4,12 @@
 
 #include <vector>
 
+// #wip: Tried to inherit from StaticMesh but scene proxy and gpu scene handling becomes too complex.
+// Let's duplicate all static mesh logic for now, but make sure at least GPUSceneItem is shared.
+
 // Static mesh with N instances.
 // Each instance has an instance transform which is applied before static mesh's transform.
-class InstancedStaticMesh : public StaticMesh
+class InstancedStaticMesh
 {
 public:
 	// #todo-instancing: Add more field for custom data? or I can embed such data in transform matrix;

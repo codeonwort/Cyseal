@@ -149,20 +149,29 @@ float getLinearDepth(float2 screenUV, float sceneDepth, float4x4 projInv)
 // GPUScene
 
 // Should match with GPUSceneItem in gpu_scene_command.h
-#define GPU_SCENE_ITEM_FLAG_BIT_IS_VALID (1 << 0)
+#define GPU_SCENE_ITEM_FLAG_BIT_IS_VALID      (1 << 0)
+#define GPU_SCENE_ITEM_FLAG_BIT_INSTANCING    (1 << 1)
 struct GPUSceneItem
 {
 	float3   localMinBounds;
 	uint     positionBufferOffset;
+	
 	float3   localMaxBounds;
 	uint     nonPositionBufferOffset;
+	
 	uint     indexBufferOffset;
 	uint     positionSizeAndStridePacked;
 	uint     nonPositionSizeAndStridePacked;
 	uint     indexSizeAndFormatPacked;
+	
 	uint     indexCount;
 	uint     transformIndex;
 	uint     materialIndex;
+	uint     instanceCount;
+	
+	uint     _pad0;
+	uint     _pad1;
+	uint     _pad2;
 	uint     flags; // Bitflags of GPU_SCENE_ITEM_FLAG_BIT_...
 };
 struct GPUSceneTransform
