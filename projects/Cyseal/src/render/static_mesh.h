@@ -99,7 +99,7 @@ public:
 
 	StaticMeshProxy* createStaticMeshProxy(StackAllocator* allocator) const;
 
-protected:
+private:
 	enum class EGPUResidencyPhase : uint32
 	{
 		NotAllocated     = 0,
@@ -117,7 +117,6 @@ protected:
 		uint32             transformIndexCount = 0;
 	};
 
-private:
 	std::vector<StaticMeshLOD> LODs;
 	uint32                     activeLOD             = 0;
 

@@ -3,23 +3,60 @@
 InstancedStaticMesh::InstancedStaticMesh(uint32 instanceCount)
 {
 	instanceTransforms.resize(instanceCount);
+	prevCombinedModelMatrices.resize(instanceCount);
+	instanceTransformDirtyCounters.resize(instanceCount, 0);
 }
 
 InstancedStaticMesh::~InstancedStaticMesh()
 {
+	// Just wanna rely on auto destruction but something funky happens :(
+	// Manually unregister buffers from buffer pools before buffer destructors are called.
+	for (const auto& lod : LODs)
+	{
+		for (const auto& sec : lod.sections)
+		{
+			sec.positionBuffer->getGPUResource()->removeFromPool();
+			sec.nonPositionBuffer->getGPUResource()->removeFromPool();
+			sec.indexBuffer->getGPUResource()->removeFromPool();
+		}
+	}
 }
 
-uint32 InstancedStaticMesh::getInstanceCount() const
+void InstancedStaticMesh::addSection(
+	uint32 lod,
+	SharedPtr<VertexBufferAsset> positionBuffer,
+	SharedPtr<VertexBufferAsset> nonPositionBuffer,
+	SharedPtr<IndexBufferAsset> indexBuffer,
+	SharedPtr<MaterialAsset> material,
+	const AABB& localBounds)
 {
-	return (uint32)instanceTransforms.size();
+	if (LODs.size() <= lod)
+	{
+		LODs.resize(lod + 1);
+	}
+	LODs[lod].sections.emplace_back(
+		StaticMeshSection{
+			.positionBuffer    = positionBuffer,
+			.nonPositionBuffer = nonPositionBuffer,
+			.indexBuffer       = indexBuffer,
+			.material          = material,
+			.localBounds       = localBounds,
+		}
+	);
 }
 
-const Transform& InstancedStaticMesh::getInstanceTransform(uint32 index) const
+InstancedStaticMeshProxy* InstancedStaticMesh::createInstancedStaticMeshProxy(StackAllocator* allocator) const
 {
-	return instanceTransforms[index];
+	// #wip: InstancedStaticMesh::createInstancedStaticMeshProxy
+	return nullptr;
 }
 
-void InstancedStaticMesh::setInstanceTransform(uint32 index, const Transform& transform)
+void InstancedStaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocators* gpuSceneAllocators)
 {
-	instanceTransforms[index] = transform;
+	// #wip: InstancedStaticMesh::updateGPUSceneResidency
+}
+
+void InstancedStaticMesh::markToEvictFromGPUScene()
+{
+	// #wip: InstancedStaticMesh::markToEvictFromGPUScene
 }
