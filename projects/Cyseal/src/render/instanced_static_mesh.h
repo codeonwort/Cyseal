@@ -15,18 +15,18 @@ struct InstancedStaticMeshProxy
 	// #todo-renderer: Use-after-free hazard when multithreading comes.
 	// but must be a pointer for now, as StaticMeshProxy is allocated by StackAllocator so should be a POD.
 	const StaticMeshLOD* lod;
+	bool                 bLodDirty;
 	uint32               instanceCount;
 	// No need to deallocate manually because they are allocated from stack allocator.
 	Matrix*              localToWorldArray;
 	Matrix*              prevLocalToWorldArray;
 	bool*                bTransformDirtyArray;
-	bool*                bLodDirtyArray;
 
 	inline const std::vector<StaticMeshSection>& getSections() const { return lod->sections; }
+	inline bool isLodDirty() const { return bLodDirty; }
 	inline const Matrix& getLocalToWorld(uint32 ix) const { return localToWorldArray[ix]; }
 	inline const Matrix& getPrevLocalToWorld(uint32 ix) const { return prevLocalToWorldArray[ix]; }
 	inline bool isTransformDirty(uint32 ix) const { return bTransformDirtyArray[ix]; }
-	inline bool isLodDirty(uint32 ix) const { return bLodDirtyArray[ix]; }
 };
 
 // Static mesh with N instances.
@@ -151,11 +151,11 @@ public:
 private:
 	enum class EGPUResidencyPhase : uint32
 	{
-		NotAllocated     = 0,
-		Allocated        = 1,
-		NeedToEvict      = 2, // Allocated but need to evict.
-		NeedToReallocate = 3, // Allocated but need to evict and allocate again. (e.g., LOD change)
-		NeedToUpdate     = 4, // Allocated but need to update in-place. (e.g., transform change)
+		NotAllocated              = 0,
+		Allocated                 = 1,
+		NeedToEvict               = 2, // Allocated but need to evict.
+		NeedToReallocateSections  = 3, // Allocated but need to evict and allocate again. (e.g., LOD change)
+		NeedToUpdateTransform     = 4, // Allocated but need to update in-place. (e.g., transform change)
 	};
 	struct GPUSceneResidency
 	{

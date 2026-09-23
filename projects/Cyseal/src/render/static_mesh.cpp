@@ -4,29 +4,6 @@
 #include "world/scene_proxy.h"
 #include "memory/custom_new_delete.h"
 #include "memory/mem_alloc.h"
-#include "instanced_static_mesh.h"
-
-static uint32 packVertexCountAndStride(uint32 count, uint32 stride)
-{
-	CHECK(count < (1 << 24));
-	CHECK(stride < (1 << 10));
-	return (stride << 24) | count;
-}
-
-static uint32 packIndexSizeAndFormat(uint32 size, EPixelFormat format)
-{
-	CHECK(size < (1 << 30));
-
-	uint32 formatId = 0;
-	switch (format)
-	{
-		case EPixelFormat::R16_UINT: formatId = 0b10; break;
-		case EPixelFormat::R32_UINT: formatId = 0b11; break;
-		default: CHECK_NO_ENTRY();
-	}
-	
-	return (formatId << 30) | size;
-}
 
 static GPUSceneItem createGPUSceneItem(const StaticMeshSection& section, uint32 transformIndex, uint32 materialIndex)
 {
@@ -40,9 +17,9 @@ static GPUSceneItem createGPUSceneItem(const StaticMeshSection& section, uint32 
 		.localMaxBounds                  = section.localBounds.maxBounds,
 		.nonPositionBufferOffset         = (uint32)nonPosBuffer->getBufferOffsetInBytes(),
 		.indexBufferOffset               = (uint32)ixBuffer->getBufferOffsetInBytes(),
-		.positionCountAndStridePacked    = packVertexCountAndStride(posBuffer->getVertexCount(), posBuffer->getBufferStrideInBytes()),
-		.nonPositionCountAndStridePacked = packVertexCountAndStride(nonPosBuffer->getVertexCount(), nonPosBuffer->getBufferStrideInBytes()),
-		.indexSizeAndFormatPacked        = packIndexSizeAndFormat(ixBuffer->getBufferSizeInBytes(), ixBuffer->getIndexFormat()),
+		.positionCountAndStridePacked    = static_mesh::packVertexCountAndStride(posBuffer->getVertexCount(), posBuffer->getBufferStrideInBytes()),
+		.nonPositionCountAndStridePacked = static_mesh::packVertexCountAndStride(nonPosBuffer->getVertexCount(), nonPosBuffer->getBufferStrideInBytes()),
+		.indexSizeAndFormatPacked        = static_mesh::packIndexSizeAndFormat(ixBuffer->getBufferSizeInBytes(), ixBuffer->getIndexFormat()),
 		.indexCount                      = ixBuffer->getIndexCount(),
 		.transformIndex                  = transformIndex,
 		.materialIndex                   = materialIndex,
