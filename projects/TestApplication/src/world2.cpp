@@ -104,6 +104,14 @@ void World2::onInitialize()
 	{
 		ism = new InstancedStaticMesh(10);
 
+		for (uint32 i = 0; i < ism->getInstanceCount(); ++i)
+		{
+			Transform instT;
+			instT.setPosition(vec3((float)i * 3.0f, 0.0f, 0.0f));
+			ism->setInstanceTransform(i, instT);
+		}
+		ism->setScale(2.0f);
+
 		auto material = makeShared<MaterialAsset>();
 		material->setAlbedoTexture(gTextureManager->getSystemTextureRed2D());
 		material->setAlbedoMultiplier(vec3(0.5f, 0.5f, 0.5f));
@@ -144,5 +152,18 @@ void World2::onTerminate()
 
 void World2::onTick(float deltaSeconds)
 {
-	//
+#if CREATE_ISM
+	static float sTime = 0.0f;
+	sTime += deltaSeconds;
+	for (uint32 i = 0; i < ism->getInstanceCount(); ++i)
+	{
+		Transform instT = ism->getInstanceTransform(i);
+
+		vec3 pos = instT.getPosition();
+		pos.y = std::sinf((float)i * 0.3f + sTime * 2.0f);
+		instT.setPosition(pos);
+
+		ism->setInstanceTransform(i, instT);
+	}
+#endif
 }
