@@ -52,6 +52,7 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 
 	if (gpuSceneResidency.phase == EGPUResidencyPhase::Allocated)
 	{
+		// #wip: What if both are dirty??? Looks like in current state, transform update will be delayed one frame.
 		if (bLodDirty)
 		{
 			gpuSceneResidency.phase = EGPUResidencyPhase::NeedToReallocate;

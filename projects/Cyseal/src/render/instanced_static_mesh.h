@@ -151,11 +151,10 @@ public:
 private:
 	enum class EGPUResidencyPhase : uint32
 	{
-		NotAllocated              = 0,
-		Allocated                 = 1,
-		NeedToEvict               = 2, // Allocated but need to evict.
-		NeedToReallocateSections  = 3, // Allocated but need to evict and allocate again. (e.g., LOD change)
-		NeedToUpdateTransform     = 4, // Allocated but need to update in-place. (e.g., transform change)
+		NotAllocated    = 0,
+		Allocated       = 1,
+		NeedToEvict     = 2, // Allocated but need to evict.
+		NeedToUpdate    = 3, // Allocated but need to update LOD or transforms.
 	};
 	struct GPUSceneResidency
 	{
