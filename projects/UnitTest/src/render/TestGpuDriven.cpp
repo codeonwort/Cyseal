@@ -322,7 +322,8 @@ namespace UnitTest
 
 			Assert::IsTrue(ret == EApplicationReturnCode::Ok);
 
-			int32 invalidImgCount = 0;
+			std::vector<int32> failedTestIndices;
+			failedTestIndices.reserve(actualImage.images.size());
 			for (int32 i = 0; i < actualImage.images.size(); ++i)
 			{
 				std::vector<uint8>& image = actualImage.images[i];
@@ -330,9 +331,20 @@ namespace UnitTest
 				uint32 numDiff = render_test::compareRefImageToRgba8ui(L"TestGpuDriven/ref.png", image.data());
 				render_test::saveRgba8uiImage(actualTag.data(), image.data(), actualImage.width, actualImage.height);
 				
-				invalidImgCount += (0 != numDiff) ? 1 : 0;
+				if (0 != numDiff) failedTestIndices.push_back(i);
 			}
-			Assert::AreEqual(0, invalidImgCount);
+
+			std::wstringstream failMsg;
+			if (failedTestIndices.size() > 0)
+			{
+				failMsg << L"Failed " << failedTestIndices.size() << " cases:\n";
+				for (size_t i = 0; i < failedTestIndices.size(); ++i)
+				{
+					failMsg << actualImage.actualTags[i] << '\n';
+				}
+			}
+
+			Assert::AreEqual((size_t)0, failedTestIndices.size(), failMsg.str().data());
 		}
 	};
 
