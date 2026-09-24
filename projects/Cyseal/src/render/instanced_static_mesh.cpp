@@ -24,7 +24,7 @@ static GPUSceneItem createGPUSceneItem(const StaticMeshSection& section, uint32 
 		.transformIndex                  = transformIndex, // start index
 		.materialIndex                   = materialIndex,
 		.instanceCount                   = instanceCount,
-		.flags                           = GPUSceneItem::FlagBits::IsValid,
+		.flags                           = GPUSceneItem::FlagBits::IsValid | GPUSceneItem::FlagBits::Instancing,
 	};
 }
 
