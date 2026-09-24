@@ -116,9 +116,9 @@ private:
 	uint32                                 prevScaledRenderResolutionX = 0;
 	uint32                                 prevScaledRenderResolutionY = 0;
 
-	UniquePtr<Texture>                     RT_visibilityBuffer;
-	UniquePtr<ShaderResourceView>          visibilityBufferSRV;
-	UniquePtr<RenderTargetView>            visibilityBufferRTV;
+	UniquePtr<Texture>                     RT_visibilityBuffers[2];
+	UniquePtr<ShaderResourceView>          visibilityBufferSRVs[2];
+	UniquePtr<RenderTargetView>            visibilityBufferRTVs[2];
 
 	UniquePtr<Texture>                     RT_barycentricCoord;
 	UniquePtr<ShaderResourceView>          barycentricCoordSRV;

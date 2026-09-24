@@ -113,7 +113,8 @@ void mainPS(Interpolants interpolants) {}
 
 struct PixelOutput
 {
-	uint visibility : SV_TARGET0;
+	uint visibility0 : SV_TARGET0;
+	uint visibility1 : SV_TARGET1;
 };
 
 PixelOutput mainPS(Interpolants interpolants, uint primID : SV_PrimitiveId)
@@ -122,10 +123,12 @@ PixelOutput mainPS(Interpolants interpolants, uint primID : SV_PrimitiveId)
 	unpacked.objectID = getObjectId();
 	unpacked.instanceID = interpolants.instanceID;
 	unpacked.primitiveID = primID;
-	uint packed = encodeVisibilityBuffer(unpacked);
+
+	uint2 packed = encodeVisibilityBuffer(unpacked);
 
 	PixelOutput output;
-	output.visibility = packed;
+	output.visibility0 = packed.x;
+	output.visibility1 = packed.y;
 	return output;
 }
 

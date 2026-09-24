@@ -14,10 +14,9 @@
 #include "rhi/texture_manager.h"
 #include "rhi/vertex_buffer_pool.h"
 
-void DepthPrepass::initialize(RenderDevice* inRenderDevice, EPixelFormat inVisBufferFormat)
+void DepthPrepass::initialize(RenderDevice* inRenderDevice)
 {
 	device = inRenderDevice;
-	visBufferFormat = inVisBufferFormat;
 
 	const uint32 maxFramesInFlight = device->maxFramesInFlight();
 	passDescriptor.initialize(L"DepthPrepass", maxFramesInFlight, 0);

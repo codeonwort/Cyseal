@@ -131,7 +131,7 @@ void SceneRenderer::initialize(RenderDevice* renderDevice)
 		gpuCulling->initialize(renderDevice, MAX_CULL_OPERATIONS);
 		svgfPass->initialize(renderDevice);
 		rayTracedShadowsPass->initialize(renderDevice);
-		depthPrepass->initialize(renderDevice, PF_visibilityBuffer);
+		depthPrepass->initialize(renderDevice);
 		decodeVisBufferPass->initialize(renderDevice);
 		basePass->initialize(renderDevice, PF_sceneColor, PF_gbuffers, NUM_GBUFFERS, PF_velocityMap);
 		hizPass->initialize(renderDevice);
@@ -152,7 +152,7 @@ void SceneRenderer::initialize(RenderDevice* renderDevice)
 
 void SceneRenderer::destroy()
 {
-	RT_visibilityBuffer.reset();
+	for (uint32 i = 0; i < NUM_VBUFFERS; ++i) RT_visibilityBuffers[i].reset();
 	RT_barycentricCoord.reset();
 	for (uint32 i = 0; i < NUM_GBUFFERS; ++i) RT_visGbuffers[i].reset();
 	RT_sceneColor.reset();
@@ -368,10 +368,8 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 		SCOPED_DRAW_EVENT(commandList, DepthPrepass);
 
 		TextureBarrierAuto barriers[] = {
-			{
-				EBarrierSync::RENDER_TARGET, EBarrierAccess::RENDER_TARGET, EBarrierLayout::RenderTarget,
-				RT_visibilityBuffer.get(), BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None,
-			},
+			TextureBarrierAuto::toRenderTarget(RT_visibilityBuffers[0].get()),
+			TextureBarrierAuto::toRenderTarget(RT_visibilityBuffers[1].get()),
 			{
 				EBarrierSync::DEPTH_STENCIL, EBarrierAccess::DEPTH_STENCIL_WRITE, EBarrierLayout::DepthStencilWrite,
 				RT_sceneDepth.get(), BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None,
@@ -382,9 +380,9 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 		if (bRenderVisibilityBuffer)
 		{
 			float clearColor[] = { 0.0f, 0.0f, 0.0f, 0.0f }; // RT format is R32_UINT but we can pass only floats. It's zero so no problem here.
-			RenderTargetView* RTVs[] = { visibilityBufferRTV.get() };
+			RenderTargetView* RTVs[] = { visibilityBufferRTVs[0].get(), visibilityBufferRTVs[1].get() };
 			commandList->omSetRenderTargets(_countof(RTVs), RTVs, sceneDepthDSV.get());
-			commandList->clearRenderTargetView(RTVs[0], clearColor);
+			for (uint32 i = 0; i < _countof(RTVs); ++i) commandList->clearRenderTargetView(RTVs[i], clearColor);
 			commandList->clearDepthStencilView(sceneDepthDSV.get(), EDepthClearFlags::DEPTH_STENCIL, getDeviceFarDepth(), 0);
 		}
 		else
@@ -417,8 +415,8 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			.sceneUniformBuffer = sceneUniformCBV,
 			.sceneDepthTexture  = RT_sceneDepth.get(),
 			.sceneDepthSRV      = sceneDepthSRV.get(),
-			.visBufferTexture   = RT_visibilityBuffer.get(),
-			.visBufferSRV       = visibilityBufferSRV.get(),
+			.visBufferTextures  = { RT_visibilityBuffers[0].get(), RT_visibilityBuffers[1].get() },
+			.visBufferSRVs      = { visibilityBufferSRVs[0].get(), visibilityBufferSRVs[1].get() },
 			.barycentricTexture = RT_barycentricCoord.get(),
 			.barycentricUAV     = barycentricCoordUAV.get(),
 			.visGBuffers        = { RT_visGbuffers[0].get(), RT_visGbuffers[1].get(), RT_visGbuffers[2].get() },
@@ -965,7 +963,8 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			TextureBarrierAuto::toShaderResource(RT_indirectDiffuse.get(), EBarrierSync::PIXEL_SHADING),
 			TextureBarrierAuto::toShaderResource(RT_indirectSpecular.get(), EBarrierSync::PIXEL_SHADING),
 			TextureBarrierAuto::toShaderResource(RT_velocityMap.get(), EBarrierSync::PIXEL_SHADING),
-			TextureBarrierAuto::toShaderResource(RT_visibilityBuffer.get(), EBarrierSync::PIXEL_SHADING),
+			TextureBarrierAuto::toShaderResource(RT_visibilityBuffers[0].get(), EBarrierSync::PIXEL_SHADING),
+			TextureBarrierAuto::toShaderResource(RT_visibilityBuffers[1].get(), EBarrierSync::PIXEL_SHADING),
 			TextureBarrierAuto::toShaderResource(RT_barycentricCoord.get(), EBarrierSync::PIXEL_SHADING),
 			TextureBarrierAuto::toShaderResource(RT_visGbuffers[0].get(), EBarrierSync::PIXEL_SHADING),
 			TextureBarrierAuto::toShaderResource(RT_visGbuffers[1].get(), EBarrierSync::PIXEL_SHADING),
@@ -999,7 +998,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			.indirectSpecularSRV       = bRenderIndirectSpecular ? indirectSpecularSRV.get() : grey2DSRV.get(),
 			.velocityMapSRV            = velocityMapSRV.get(),
 			.visibilityBufferDebugMode = renderOptions.visibilityBufferDebugMode,
-			.visibilityBufferSRV       = visibilityBufferSRV.get(),
+			.visibilityBufferSRVs      = { visibilityBufferSRVs[0].get(), visibilityBufferSRVs[1].get() },
 			.barycentricCoordSRV       = barycentricCoordSRV.get(),
 			.visGbufferSRVs            = { visGbufferSRVs[0].get(), visGbufferSRVs[1].get(), visGbufferSRVs[2].get() },
 			.opticalFlowVectorXSRV     = bRenderFrameGeneration ? frameGenPassOutput.opticalFlowMotionVectorFieldSRVs[0] : grey2DSRV.get(),
@@ -1187,35 +1186,42 @@ void SceneRenderer::recreateSceneTextures(uint32 sceneWidth, uint32 sceneHeight)
 		}
 	};
 
-	cleanup(RT_visibilityBuffer.release());
-	RT_visibilityBuffer = UniquePtr<Texture>(device->createTexture(
-		TextureCreateParams::texture2D(
-			PF_visibilityBuffer,
-			ETextureAccessFlags::RTV | ETextureAccessFlags::SRV,
-			sceneWidth, sceneHeight, 1, 1, 0)));
-	RT_visibilityBuffer->setDebugName(L"RT_VisibilityBuffer");
-	visibilityBufferSRV = UniquePtr<ShaderResourceView>(device->createSRV(RT_visibilityBuffer.get(),
-		ShaderResourceViewDesc{
-			.format              = RT_visibilityBuffer->getCreateParams().format,
-			.viewDimension       = ESRVDimension::Texture2D,
-			.texture2D           = Texture2DSRVDesc{
-				.mostDetailedMip = 0,
-				.mipLevels       = RT_visibilityBuffer->getCreateParams().mipLevels,
-				.planeSlice      = 0,
-				.minLODClamp     = 0.0f,
-			},
-		}
-	));
-	visibilityBufferRTV = UniquePtr<RenderTargetView>(device->createRTV(RT_visibilityBuffer.get(),
-		RenderTargetViewDesc{
-			.format            = RT_visibilityBuffer->getCreateParams().format,
-			.viewDimension     = ERTVDimension::Texture2D,
-			.texture2D         = Texture2DRTVDesc{
-				.mipSlice      = 0,
-				.planeSlice    = 0,
-			},
-		}
-	));
+	for (size_t i = 0; i < _countof(RT_visibilityBuffers); ++i)
+	{
+		cleanup(RT_visibilityBuffers[i].release());
+		RT_visibilityBuffers[i] = UniquePtr<Texture>(device->createTexture(
+			TextureCreateParams::texture2D(
+				PF_visibilityBuffers[i],
+				ETextureAccessFlags::RTV | ETextureAccessFlags::SRV,
+				sceneWidth, sceneHeight, 1, 1, 0)));
+
+		wchar_t texName[64];
+		std::swprintf(texName, _countof(texName), L"RT_VisibilityBuffer_%u", (uint32)i);
+		RT_visibilityBuffers[i]->setDebugName(texName);
+
+		visibilityBufferSRVs[i] = UniquePtr<ShaderResourceView>(device->createSRV(RT_visibilityBuffers[i].get(),
+			ShaderResourceViewDesc{
+				.format              = RT_visibilityBuffers[i]->getCreateParams().format,
+				.viewDimension       = ESRVDimension::Texture2D,
+				.texture2D           = Texture2DSRVDesc{
+					.mostDetailedMip = 0,
+					.mipLevels       = RT_visibilityBuffers[i]->getCreateParams().mipLevels,
+					.planeSlice      = 0,
+					.minLODClamp     = 0.0f,
+				},
+			}
+		));
+		visibilityBufferRTVs[i] = UniquePtr<RenderTargetView>(device->createRTV(RT_visibilityBuffers[i].get(),
+			RenderTargetViewDesc{
+				.format            = RT_visibilityBuffers[i]->getCreateParams().format,
+				.viewDimension     = ERTVDimension::Texture2D,
+				.texture2D         = Texture2DRTVDesc{
+					.mipSlice      = 0,
+					.planeSlice    = 0,
+				},
+			}
+		));
+	}
 
 	cleanup(RT_barycentricCoord.release());
 	RT_barycentricCoord = UniquePtr<Texture>(device->createTexture(

@@ -14,29 +14,29 @@ class ShaderResourceView;
 
 struct BufferVisualizationInput
 {
-	Texture*                   renderTarget                 = nullptr;
-	EBufferVisualizationMode   mode                         = (EBufferVisualizationMode)0;
-	uint32                     scaledRenderWidth            = 0;
-	uint32                     scaledRenderHeight           = 0;
-	ConstantBufferView*        sceneUniformCBV              = nullptr;
-	EGBufferDebugMode          gbufferDebugMode             = (EGBufferDebugMode)0;
-	ShaderResourceView*        gbufferSRVs[NUM_GBUFFERS]    = { nullptr, };
-	ShaderResourceView*        sceneColorSRV                = nullptr;
-	ShaderResourceView*        shadowMaskSRV                = nullptr;
-	EIndirectDiffuseDebugMode  indirectDiffuseDebugMode     = (EIndirectDiffuseDebugMode)0;
-	ShaderResourceView*        indirectDiffuseSRV           = nullptr;
-	ShaderResourceView*        indirectDiffuseMomentSRV     = nullptr;
-	ShaderResourceView*        indirectSpecularSRV          = nullptr;
-	ShaderResourceView*        velocityMapSRV               = nullptr;
-	EVisibilityBufferDebugMode visibilityBufferDebugMode    = (EVisibilityBufferDebugMode)0;
-	ShaderResourceView*        visibilityBufferSRV          = nullptr;
-	ShaderResourceView*        barycentricCoordSRV          = nullptr;
-	ShaderResourceView*        visGbufferSRVs[NUM_GBUFFERS] = { nullptr, };
-	ShaderResourceView*        opticalFlowVectorXSRV        = nullptr;
-	ShaderResourceView*        opticalFlowVectorYSRV        = nullptr;
-	uint32                     opticalFlowVectorSizeX       = 0;
-	uint32                     opticalFlowVectorSizeY       = 0;
-	ShaderResourceView*        interpolatedFrameSRV         = nullptr;
+	Texture*                   renderTarget                       = nullptr;
+	EBufferVisualizationMode   mode                               = (EBufferVisualizationMode)0;
+	uint32                     scaledRenderWidth                  = 0;
+	uint32                     scaledRenderHeight                 = 0;
+	ConstantBufferView*        sceneUniformCBV                    = nullptr;
+	EGBufferDebugMode          gbufferDebugMode                   = (EGBufferDebugMode)0;
+	ShaderResourceView*        gbufferSRVs[NUM_GBUFFERS]          = { nullptr, };
+	ShaderResourceView*        sceneColorSRV                      = nullptr;
+	ShaderResourceView*        shadowMaskSRV                      = nullptr;
+	EIndirectDiffuseDebugMode  indirectDiffuseDebugMode           = (EIndirectDiffuseDebugMode)0;
+	ShaderResourceView*        indirectDiffuseSRV                 = nullptr;
+	ShaderResourceView*        indirectDiffuseMomentSRV           = nullptr;
+	ShaderResourceView*        indirectSpecularSRV                = nullptr;
+	ShaderResourceView*        velocityMapSRV                     = nullptr;
+	EVisibilityBufferDebugMode visibilityBufferDebugMode          = (EVisibilityBufferDebugMode)0;
+	ShaderResourceView*        visibilityBufferSRVs[NUM_VBUFFERS] = { nullptr, };
+	ShaderResourceView*        barycentricCoordSRV                = nullptr;
+	ShaderResourceView*        visGbufferSRVs[NUM_GBUFFERS]       = { nullptr, };
+	ShaderResourceView*        opticalFlowVectorXSRV              = nullptr;
+	ShaderResourceView*        opticalFlowVectorYSRV              = nullptr;
+	uint32                     opticalFlowVectorSizeX             = 0;
+	uint32                     opticalFlowVectorSizeY             = 0;
+	ShaderResourceView*        interpolatedFrameSRV               = nullptr;
 };
 
 // Visualize intermediate rendering data during frame rendering.

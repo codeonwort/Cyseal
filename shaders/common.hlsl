@@ -231,20 +231,21 @@ struct VisibilityBufferData
 	uint primitiveID;
 };
 
-uint encodeVisibilityBuffer(VisibilityBufferData data)
+uint2 encodeVisibilityBuffer(VisibilityBufferData data)
 {
-	uint encoding = data.primitiveID & ((1 << VISIBILITY_BUFFER_PRIMITIVE_ID_BITS) - 1);
-	encoding |= (data.instanceID & ((1 << VISIBILITY_BUFFER_INSTANCE_ID_BITS) - 1)) << (VISIBILITY_BUFFER_PRIMITIVE_ID_BITS);
-	encoding |= (data.objectID & ((1 << VISIBILITY_BUFFER_OBJECT_ID_BITS) - 1)) << (VISIBILITY_BUFFER_PRIMITIVE_ID_BITS + VISIBILITY_BUFFER_INSTANCE_ID_BITS);
-	return encoding;
+	uint2 packed = uint2(0, 0);
+	packed.x = data.primitiveID & ((1 << VISIBILITY_BUFFER_PRIMITIVE_ID_BITS) - 1);
+	packed.x |= (data.instanceID & ((1 << VISIBILITY_BUFFER_INSTANCE_ID_BITS) - 1)) << (VISIBILITY_BUFFER_PRIMITIVE_ID_BITS);
+	packed.x |= (data.objectID & ((1 << VISIBILITY_BUFFER_OBJECT_ID_BITS) - 1)) << (VISIBILITY_BUFFER_PRIMITIVE_ID_BITS + VISIBILITY_BUFFER_INSTANCE_ID_BITS);
+	return packed;
 }
 
-VisibilityBufferData decodeVisibilityBuffer(uint packed)
+VisibilityBufferData decodeVisibilityBuffer(uint packed0, uint packed1)
 {
 	VisibilityBufferData unpacked;
-	unpacked.objectID = packed >> (VISIBILITY_BUFFER_PRIMITIVE_ID_BITS + VISIBILITY_BUFFER_INSTANCE_ID_BITS);
-	unpacked.instanceID = (packed >> VISIBILITY_BUFFER_PRIMITIVE_ID_BITS) & ((1 << VISIBILITY_BUFFER_INSTANCE_ID_BITS) - 1);
-	unpacked.primitiveID = packed & ((1 << VISIBILITY_BUFFER_PRIMITIVE_ID_BITS) - 1);
+	unpacked.objectID = packed0 >> (VISIBILITY_BUFFER_PRIMITIVE_ID_BITS + VISIBILITY_BUFFER_INSTANCE_ID_BITS);
+	unpacked.instanceID = (packed0 >> VISIBILITY_BUFFER_PRIMITIVE_ID_BITS) & ((1 << VISIBILITY_BUFFER_INSTANCE_ID_BITS) - 1);
+	unpacked.primitiveID = packed0 & ((1 << VISIBILITY_BUFFER_PRIMITIVE_ID_BITS) - 1);
 	return unpacked;
 }
 

@@ -166,8 +166,8 @@ GraphicsPipelineState* MaterialShaderDatabase::createDepthPipeline(
 		.depthstencilDesc       = std::move(depthStencilDesc),
 		.inputLayout            = inputLayout,
 		.primitiveTopologyType  = EPrimitiveTopologyType::Triangle,
-		.numRenderTargets       = bUseVisibilityBuffer ? 1u : 0u,
-		.rtvFormats             = { bUseVisibilityBuffer ? PF_visibilityBuffer : EPixelFormat::UNKNOWN },
+		.numRenderTargets       = bUseVisibilityBuffer ? NUM_VBUFFERS : 0u,
+		.rtvFormats             = {}, // Filled below
 		.dsvFormat              = PF_sceneDepthDSV,
 		.sampleDesc = SampleDesc{
 			.count              = bMSAAx4 ? 4u : 1u,
@@ -175,6 +175,10 @@ GraphicsPipelineState* MaterialShaderDatabase::createDepthPipeline(
 		},
 		.staticSamplers         = {},
 	};
+	for (uint32 i = 0; i < NUM_VBUFFERS; ++i)
+	{
+		pipelineDesc.rtvFormats[i] = bUseVisibilityBuffer ? PF_visibilityBuffers[i] : EPixelFormat::UNKNOWN;
+	}
 
 	return device->createGraphicsPipelineState(pipelineDesc);
 }

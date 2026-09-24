@@ -29,7 +29,7 @@ struct DepthPrepassInput
 class DepthPrepass final : public SceneRenderPass
 {
 public:
-	void initialize(RenderDevice* inRenderDevice, EPixelFormat inVisBufferFormat);
+	void initialize(RenderDevice* inRenderDevice);
 
 	void renderDepthPrepass(RenderCommandList* commandList, const FrameInfo& frameInfo, const DepthPrepassInput& passInput);
 
@@ -39,7 +39,6 @@ private:
 	GraphicsPipelineStatePermutation pipelinePermutation;
 
 	GraphicsPipelineStatePermutation visPipelinePermutation;
-	EPixelFormat                     visBufferFormat;
 
 	VolatileDescriptorHelper         passDescriptor;
 };

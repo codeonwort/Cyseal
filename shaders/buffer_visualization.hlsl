@@ -61,7 +61,8 @@ Texture2D                     indirectDiffuse;
 Texture2D                     indirectDiffuseMoment;
 Texture2D                     indirectSpecular;
 Texture2D                     velocityMap;
-Texture2D<uint>               visibilityBuffer;
+Texture2D<uint>               visibilityBuffer0;
+Texture2D<uint>               visibilityBuffer1;
 Texture2D                     barycentricCoord;
 Texture2D<GBUFFER0_DATATYPE>  visGBuffer0;
 Texture2D<GBUFFER1_DATATYPE>  visGBuffer1;
@@ -405,8 +406,9 @@ float4 mainPS(Interpolants interpolants) : SV_TARGET
 		if (debugMode == VISIBILITY_BUFFER_MODE_PRIMITIVE_ID)
 		{
 			int2 coord = int2(fullscreenUV * float2(passUniform.width, passUniform.height));
-			uint visPacked = visibilityBuffer.Load(int3(coord, 0)).r;
-			VisibilityBufferData vdata = decodeVisibilityBuffer(visPacked);
+			uint visPacked0 = visibilityBuffer0.Load(int3(coord, 0)).r;
+			uint visPacked1 = visibilityBuffer1.Load(int3(coord, 0)).r;
+			VisibilityBufferData vdata = decodeVisibilityBuffer(visPacked0, visPacked1);
 			// My no brainer hash function
 			uint R = (((vdata.primitiveID << 2) + 71) ^ 306) & 0xff;
 			uint G = (((vdata.primitiveID << 3) * 31) + 141) & 0xff;
