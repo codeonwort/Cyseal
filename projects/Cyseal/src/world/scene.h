@@ -10,6 +10,7 @@
 #include <vector>
 
 class StaticMesh;
+class InstancedStaticMesh;
 class SceneProxy;
 class MaterialAsset;
 
@@ -24,10 +25,13 @@ public:
 	SceneProxy* createProxy();
 
 	void addStaticMesh(StaticMesh* staticMesh);
-
 	void removeStaticMesh(StaticMesh* staticMesh);
-
 	void clearStaticMeshes();
+
+	void addInstancedStaticMesh(InstancedStaticMesh* instancedStaticMesh);
+	void removeInstancedStaticMesh(InstancedStaticMesh* instancedStaticMesh);
+	void clearInstancedStaticMeshes();
+
 	void clearSkybox();
 
 public:
@@ -36,10 +40,12 @@ public:
 
 private:
 	std::vector<StaticMesh*> staticMeshes;
+	std::vector<InstancedStaticMesh*> instancedStaticMeshes;
 	bool bRebuildGPUScene = false;
 	bool bRebuildRaytracingScene = false;
 
 	std::vector<StaticMesh*> staticMeshesToRemove;
+	std::vector<InstancedStaticMesh*> instancedStaticMeshesToRemove;
 
 	GPUSceneAllocators gpuSceneAllocators;
 };

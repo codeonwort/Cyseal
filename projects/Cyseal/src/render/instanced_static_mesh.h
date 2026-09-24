@@ -27,6 +27,15 @@ struct InstancedStaticMeshProxy
 	inline const Matrix& getLocalToWorld(uint32 ix) const { return localToWorldArray[ix]; }
 	inline const Matrix& getPrevLocalToWorld(uint32 ix) const { return prevLocalToWorldArray[ix]; }
 	inline bool isTransformDirty(uint32 ix) const { return bTransformDirtyArray[ix]; }
+
+	inline static uint32 computeProxySize(size_t instanceCount)
+	{
+		size_t sz = sizeof(InstancedStaticMeshProxy);
+		sz += instanceCount * sizeof(Matrix); // localToWorldArray
+		sz += instanceCount * sizeof(Matrix); // prevLocalToWorldArray
+		sz += instanceCount * sizeof(bool); // bTransformDirtyArray
+		return (uint32)sz;
+	}
 };
 
 // Static mesh with N instances.
@@ -139,6 +148,8 @@ public:
 
 // GPU driven rendering
 public:
+	inline uint32 computeProxySize() const { return InstancedStaticMeshProxy::computeProxySize(instanceTransforms.size()); }
+
 	InstancedStaticMeshProxy* createInstancedStaticMeshProxy(StackAllocator* allocator) const;
 
 	void updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocators* gpuSceneAllocators);

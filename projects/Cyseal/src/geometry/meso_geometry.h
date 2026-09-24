@@ -8,6 +8,7 @@
 
 struct Geometry;
 class StaticMesh;
+class InstancedStaticMesh;
 class MaterialAsset;
 
 struct MesoGeometry
@@ -52,4 +53,6 @@ struct MesoGeometryAssets
 	static MesoGeometryAssets createFrom(const Geometry* G);
 
 	static void addStaticMeshSections(StaticMesh* mesh, uint32 lod, const MesoGeometryAssets& assets, SharedPtr<MaterialAsset> material);
+
+	static void addInstancedStaticMeshSections(InstancedStaticMesh* mesh, uint32 lod, const MesoGeometryAssets& assets, SharedPtr<MaterialAsset> material);
 };

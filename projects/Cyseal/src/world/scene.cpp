@@ -1,9 +1,24 @@
 #include "scene.h"
 #include "scene_proxy.h"
 #include "render/static_mesh.h"
+#include "render/instanced_static_mesh.h"
 #include "memory/mem_alloc.h"
 
 static uint32 calculateLOD(const StaticMesh* mesh, const Camera& camera)
+{
+	const size_t numLODs = mesh->getNumLODs();
+	float distance = (camera.getPosition() - mesh->getPosition()).length();
+	// #todo-lod: Temp criteria
+	uint32 lod = 0;
+	if (distance >= 90.0f) lod = 3;
+	else if (distance >= 60.0f) lod = 2;
+	else if (distance >= 30.0f) lod = 1;
+	// Clamp LOD
+	if (lod >= numLODs) lod = (uint32)(numLODs - 1);
+	return lod;
+}
+
+static uint32 calculateLOD(const InstancedStaticMesh* mesh, const Camera& camera)
 {
 	const size_t numLODs = mesh->getNumLODs();
 	float distance = (camera.getPosition() - mesh->getPosition()).length();
@@ -50,6 +65,8 @@ Scene::~Scene()
 {
 	CHECK(staticMeshes.size() == 0);
 	CHECK(staticMeshesToRemove.size() == 0);
+	CHECK(instancedStaticMeshes.size() == 0);
+	CHECK(instancedStaticMeshesToRemove.size() == 0);
 	CHECK(skyboxTexture == nullptr);
 }
 
@@ -63,6 +80,16 @@ void Scene::updateMeshLODs(const Camera& camera, const RendererOptions& renderer
 		uint32 lod = rendererOptions.anyRayTracingEnabled() ? 0 : calculateLOD(sm, camera);
 		sm->setActiveLOD(lod);
 	}
+
+	// #wip: LOD of ISM?
+	size_t numInstancedStaticMeshes = instancedStaticMeshes.size();
+	for (uint32 i = 0; i < numInstancedStaticMeshes; ++i)
+	{
+		InstancedStaticMesh* ism = instancedStaticMeshes[i];
+		// #todo-lod: Mesh LOD is currently incompatible with raytracing passes.
+		uint32 lod = rendererOptions.anyRayTracingEnabled() ? 0 : calculateLOD(ism, camera);
+		ism->setActiveLOD(lod);
+	}
 }
 
 SceneProxy* Scene::createProxy()
@@ -71,7 +98,8 @@ SceneProxy* Scene::createProxy()
 
 	// Collect stats for materials and static meshes.
 
-	size_t totalActiveMeshSections = 0;
+	size_t totalActiveStaticMeshSections = 0;
+	uint32 instancedStaticMeshProxyTotalBytes = 0;
 	std::vector<uint32> sceneItemsPerPipeline(GraphicsPipelineKeyDesc::numPipelineKeyDescs(), 0);
 	std::vector<MaterialAsset*> materialsToUpdate;
 	std::vector<WeakPtr<MaterialAsset>> materialPtrsToUpdate;
@@ -80,7 +108,31 @@ SceneProxy* Scene::createProxy()
 	{
 		const std::vector<StaticMeshSection>& sections = sm->getSections(sm->getActiveLOD());
 
-		totalActiveMeshSections += sections.size();
+		totalActiveStaticMeshSections += sections.size();
+		for (const StaticMeshSection& section : sections)
+		{
+			MaterialAsset* material = section.material.get();
+			WeakPtr<MaterialAsset> materialPtr = WeakPtr<MaterialAsset>(section.material);
+
+			uint32 pipelineKey = material->getPipelineKey();
+			uint32 pipelineFN = material->getPipelineFreeNumber();
+			sceneItemsPerPipeline[pipelineFN] += 1;
+
+			uint32 materialIndex;
+			gpuSceneAllocators.materialIndexAllocator.queryAsset(materialPtr, &materialIndex);
+			if (material->isDirty() || materialIndex == GPUSceneIndexAllocator::INVALID_INDEX)
+			{
+				material->setDirtyFlag();
+				materialsToUpdate.push_back(material);
+				materialPtrsToUpdate.push_back(materialPtr);
+			}
+		}
+	}
+	for (InstancedStaticMesh* ism : instancedStaticMeshes)
+	{
+		const std::vector<StaticMeshSection>& sections = ism->getSections(ism->getActiveLOD());
+		instancedStaticMeshProxyTotalBytes += ism->computeProxySize();
+
 		for (const StaticMeshSection& section : sections)
 		{
 			MaterialAsset* material = section.material.get();
@@ -128,8 +180,8 @@ SceneProxy* Scene::createProxy()
 
 	// Update static meshes.
 
-	const uint32 stackAllocatorSize = (uint32)(totalActiveMeshSections * sizeof(StaticMeshProxy));
-	proxy->staticMeshProxyAllocator = new(EMemoryTag::Renderer) StackAllocator(stackAllocatorSize);
+	const uint32 smStackAllocatorSize = (uint32)(totalActiveStaticMeshSections * sizeof(StaticMeshProxy));
+	proxy->staticMeshProxyAllocator = new(EMemoryTag::Renderer) StackAllocator(smStackAllocatorSize);
 
 	for (StaticMesh* sm : staticMeshesToRemove)
 	{
@@ -150,10 +202,33 @@ SceneProxy* Scene::createProxy()
 		sm->savePrevTransform();
 	}
 
+	// Update instanced static meshes.
+
+	proxy->instancedStaticMeshProxyAllocator = new(EMemoryTag::Renderer) StackAllocator(instancedStaticMeshProxyTotalBytes);
+
+	for (InstancedStaticMesh* ism : instancedStaticMeshesToRemove)
+	{
+		CHECK(ism->isMarkedToBeEvictedFromGPUScene());
+		ism->updateGPUSceneResidency(proxy, &gpuSceneAllocators);
+	}
+	instancedStaticMeshesToRemove.clear();
+
+	std::vector<InstancedStaticMeshProxy*> instancedStaticMeshProxyList;
+	for (InstancedStaticMesh* ism : instancedStaticMeshes)
+	{
+		ism->updateGPUSceneResidency(proxy, &gpuSceneAllocators);
+		instancedStaticMeshProxyList.push_back(ism->createInstancedStaticMeshProxy(proxy->instancedStaticMeshProxyAllocator));
+
+		// #wip: totalMeshSectionsLOD0 for ISM (used for raytracing)
+
+		ism->savePrevTransforms();
+	}
+
 	// Finalize proxy.
 	proxy->sun                            = sun;
 	proxy->skyboxTexture                  = skyboxTexture ? skyboxTexture->getGPUResource() : nullptr;
 	proxy->staticMeshes                   = std::move(staticMeshProxyList);
+	proxy->instancedStaticMeshes          = std::move(instancedStaticMeshProxyList);
 	proxy->bRebuildGPUScene               = bRebuildGPUScene;
 	proxy->bRebuildRaytracingScene        = bRebuildRaytracingScene;
 	proxy->totalMeshSectionsLOD0          = totalMeshSectionsLOD0;
@@ -171,6 +246,10 @@ SceneProxy* Scene::createProxy()
 	for (StaticMesh* sm : staticMeshes)
 	{
 		sm->clearDirtyFlags();
+	}
+	for (InstancedStaticMesh* ism : instancedStaticMeshes)
+	{
+		ism->clearLodDirtyFlag();
 	}
 
 	// Garbage collect material index allocator.
@@ -206,6 +285,34 @@ void Scene::clearStaticMeshes()
 		sm->markToEvictFromGPUScene();
 	}
 	staticMeshes.clear();
+}
+
+void Scene::addInstancedStaticMesh(InstancedStaticMesh* instance)
+{
+	instancedStaticMeshes.push_back(instance);
+	bRebuildGPUScene = true;
+	//bRebuildRaytracingScene = true; // #wip: No raytracing support yet
+}
+
+void Scene::removeInstancedStaticMesh(InstancedStaticMesh* instance)
+{
+	auto it = std::find(instancedStaticMeshes.begin(), instancedStaticMeshes.end(), instance);
+	if (it != instancedStaticMeshes.end())
+	{
+		instancedStaticMeshes.erase(it);
+		instancedStaticMeshesToRemove.push_back(instance);
+		instance->markToEvictFromGPUScene();
+	}
+}
+
+void Scene::clearInstancedStaticMeshes()
+{
+	instancedStaticMeshesToRemove = std::move(instancedStaticMeshes);
+	for (InstancedStaticMesh* ism : instancedStaticMeshesToRemove)
+	{
+		ism->markToEvictFromGPUScene();
+	}
+	instancedStaticMeshes.clear();
 }
 
 void Scene::clearSkybox()

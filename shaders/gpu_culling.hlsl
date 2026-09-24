@@ -91,6 +91,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 		return;
 	}
 
+	// #wip: How to cull instanced static meshes???
 	AABB worldBounds = calculateWorldBounds(
 		sceneItem.localMinBounds,
 		sceneItem.localMaxBounds,

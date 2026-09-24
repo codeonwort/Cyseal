@@ -1,6 +1,7 @@
 #include "gpu_scene.h"
 #include "gpu_scene_command.h"
 #include "static_mesh.h"
+#include "instanced_static_mesh.h"
 #include "material.h"
 #include "rhi/gpu_resource.h"
 #include "rhi/gpu_resource_binding.h"
@@ -173,11 +174,19 @@ void GPUScene::renderGPUScene(RenderCommandList* commandList, const FrameInfo& f
 	const SceneProxy* scene = passInput.scene;
 
 	uint32 numMeshSections = 0;
+	// Count static meshes.
 	uint32 numStaticMeshes = (uint32)scene->staticMeshes.size();
 	for (uint32 i = 0; i < numStaticMeshes; ++i)
 	{
 		StaticMeshProxy* sm = scene->staticMeshes[i];
 		numMeshSections += (uint32)(sm->getSections().size());
+	}
+	// Count instanced static meshes.
+	uint32 numInstancedStaticMeshes = (uint32)scene->instancedStaticMeshes.size();
+	for (uint32 i = 0; i < numInstancedStaticMeshes; ++i)
+	{
+		InstancedStaticMeshProxy* ism = scene->instancedStaticMeshes[i];
+		numMeshSections += (uint32)(ism->getSections().size());
 	}
 
 	if (numMeshSections == 0 && scene->hasAnyGPUSceneCommands() == false)
@@ -195,7 +204,7 @@ void GPUScene::renderGPUScene(RenderCommandList* commandList, const FrameInfo& f
 	};
 
 	const uint32 maxElements = computeMaxElements(numMeshSections, scene->gpuSceneItemMaxValidIndex);
-	const uint32 maxTransformElements = computeMaxElements(numStaticMeshes, scene->gpuSceneTransformMaxValidIndex);
+	const uint32 maxTransformElements = computeMaxElements(1, scene->gpuSceneTransformMaxValidIndex);
 	const uint32 maxMaterialElements = computeMaxElements(1, scene->gpuSceneMaterialMaxValidIndex);
 
 	resizeGPUSceneItemAndTransformBuffers(commandList, maxElements, maxTransformElements);
