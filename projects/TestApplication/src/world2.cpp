@@ -3,6 +3,7 @@
 #include "rhi/vertex_buffer_pool.h"
 #include "rhi/texture_manager.h"
 #include "render/static_mesh.h"
+#include "render/instanced_static_mesh.h"
 #include "geometry/primitive.h"
 #include "geometry/procedural.h"
 #include "geometry/meso_geometry.h"
@@ -19,7 +20,11 @@
 #define CAMERA_Z_FAR         10000.0f
 #define BALL_ROWS            4
 #define BALL_COLS            6
-#define CREATE_GROUND        1
+
+// #wip: Uncomment all
+#define CREATE_GROUND        0
+#define CREATE_STATIC_MESHES 0
+#define CREATE_ISM           1
 
 void World2::onInitialize()
 {
@@ -46,6 +51,7 @@ void World2::onInitialize()
 		scene->addStaticMesh(ground);
 	}
 #endif
+#if CREATE_STATIC_MESHES
 	{
 		const uint32 TOTAL_BALLS = BALL_ROWS * BALL_COLS;
 		
@@ -93,6 +99,28 @@ void World2::onInitialize()
 			}
 		}
 	}
+#endif
+#if CREATE_ISM
+	{
+		ism = new InstancedStaticMesh(10);
+
+		auto material = makeShared<MaterialAsset>();
+		material->setAlbedoTexture(gTextureManager->getSystemTextureRed2D());
+		material->setAlbedoMultiplier(vec3(0.5f, 0.5f, 0.5f));
+		material->setRoughness(1.0f);
+
+		for (uint32 lod = 0; lod < 3; ++lod)
+		{
+			Geometry* G = new Geometry;
+			ProceduralGeometry::icosphere(*G, 2 - lod);
+
+			MesoGeometryAssets geomAssets = MesoGeometryAssets::createFrom(G);
+			MesoGeometryAssets::addInstancedStaticMeshSections(ism, lod, geomAssets, material);
+		}
+
+		scene->addInstancedStaticMesh(ism);
+	}
+#endif
 
 	scene->sun.direction = SUN_DIRECTION;
 	scene->sun.illuminance = SUN_ILLUMINANCE;
@@ -100,11 +128,18 @@ void World2::onInitialize()
 
 void World2::onTerminate()
 {
+#if CREATE_GROUND
 	delete ground;
+#endif
+#if CREATE_STATIC_MESHES
 	for (auto ball : balls)
 	{
 		delete ball;
 	}
+#endif
+#if CREATE_ISM
+	delete ism;
+#endif
 }
 
 void World2::onTick(float deltaSeconds)
