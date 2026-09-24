@@ -37,7 +37,7 @@ uint2 unpackTextureSize()
 	return uint2(xy & 0xffff, (xy >> 16) & 0xffff);
 }
 
-GPUSceneTransform getGPUSceneTransform(GPUSceneItem item) { return transformBuffer.Load(item.transformIndex); }
+GPUSceneTransform getGPUSceneTransform(GPUSceneItem item, uint instanceID) { return transformBuffer.Load(item.transformIndex + instanceID); }
 
 // ------------------------------------------------------------------------
 // Kernel
@@ -73,10 +73,11 @@ PrimData fetchPrimitive(VisibilityBufferData visData)
 	const uint triangleIndexStride = 3 * 4;
 	
 	uint objectID = visData.objectID;
+	uint instanceID = visData.instanceID;
 	uint primID = visData.primitiveID;
 	
 	GPUSceneItem sceneItem = gpuSceneBuffer.Load(objectID);
-	GPUSceneTransform transform = getGPUSceneTransform(sceneItem);
+	GPUSceneTransform transform = getGPUSceneTransform(sceneItem, instanceID);
 	
 	// Byte offset of first index in gIndexBuffer
 	uint firstIndexOffset = primID * triangleIndexStride + sceneItem.indexBufferOffset;
@@ -265,7 +266,7 @@ void mainCS(uint3 tid: SV_DispatchThreadID)
 	}
 	else
 	{
-		// This caes should not happen.
+		// This case should not happen.
 		rwBarycentricTexture[tid.xy] = float4(-1, -1, 0, 0);
 		rwVisGBuffer0Texture[tid.xy] = 0;
 		rwVisGBuffer1Texture[tid.xy] = 0;

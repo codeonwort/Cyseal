@@ -218,26 +218,33 @@ struct SceneUniform
 // ---------------------------------------------------------
 // Visibility buffer
 
+// #wip: Adjust bit ranges; wanna test micro-polygons but rendering flickers if primitive ID bits = 8 :( ???
+// Total 32 bits
 #define VISIBILITY_BUFFER_PRIMITIVE_ID_BITS 16
-#define VISIBILITY_BUFFER_PRIMITIVE_ID_MASK ((1 << VISIBILITY_BUFFER_PRIMITIVE_ID_BITS) - 1)
+#define VISIBILITY_BUFFER_INSTANCE_ID_BITS  4
+#define VISIBILITY_BUFFER_OBJECT_ID_BITS    12
 
 struct VisibilityBufferData
 {
 	uint objectID;
+	uint instanceID;
 	uint primitiveID;
 };
 
-// Assumes that primitiveID < 65536.
 uint encodeVisibilityBuffer(VisibilityBufferData data)
 {
-	return (data.objectID << VISIBILITY_BUFFER_PRIMITIVE_ID_BITS) | (data.primitiveID & VISIBILITY_BUFFER_PRIMITIVE_ID_MASK);
+	uint encoding = data.primitiveID & ((1 << VISIBILITY_BUFFER_PRIMITIVE_ID_BITS) - 1);
+	encoding |= (data.instanceID & ((1 << VISIBILITY_BUFFER_INSTANCE_ID_BITS) - 1)) << (VISIBILITY_BUFFER_PRIMITIVE_ID_BITS);
+	encoding |= (data.objectID & ((1 << VISIBILITY_BUFFER_OBJECT_ID_BITS) - 1)) << (VISIBILITY_BUFFER_PRIMITIVE_ID_BITS + VISIBILITY_BUFFER_INSTANCE_ID_BITS);
+	return encoding;
 }
 
 VisibilityBufferData decodeVisibilityBuffer(uint packed)
 {
 	VisibilityBufferData unpacked;
-	unpacked.objectID = packed >> VISIBILITY_BUFFER_PRIMITIVE_ID_BITS;
-	unpacked.primitiveID = packed & VISIBILITY_BUFFER_PRIMITIVE_ID_MASK;
+	unpacked.objectID = packed >> (VISIBILITY_BUFFER_PRIMITIVE_ID_BITS + VISIBILITY_BUFFER_INSTANCE_ID_BITS);
+	unpacked.instanceID = (packed >> VISIBILITY_BUFFER_PRIMITIVE_ID_BITS) & ((1 << VISIBILITY_BUFFER_INSTANCE_ID_BITS) - 1);
+	unpacked.primitiveID = packed & ((1 << VISIBILITY_BUFFER_PRIMITIVE_ID_BITS) - 1);
 	return unpacked;
 }
 
