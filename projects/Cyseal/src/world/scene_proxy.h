@@ -27,7 +27,6 @@ public:
 	bool   bRebuildGPUScene        = false;
 	bool   bRebuildRaytracingScene = false;
 	
-	// #wip: Count ISM too?
 	uint32 totalMeshSectionsLOD0 = 0; // All LOD0 mesh sections of all static meshes in the scene.
 	std::vector<uint32> sceneItemsPerPipeline; // index = pipeline free number
 

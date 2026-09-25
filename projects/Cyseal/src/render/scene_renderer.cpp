@@ -17,6 +17,7 @@
 
 #include "render/renderer_constants.h"
 #include "render/static_mesh.h"
+#include "render/instanced_static_mesh.h"
 #include "render/util/clear_resource_pass.h"
 #include "render/gpu_scene.h"
 #include "render/gpu_culling.h"
@@ -315,6 +316,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 	{
 		SCOPED_DRAW_EVENT(commandList, CreateRaytracingScene);
 
+		// #wip: If some mesh proxies were created with non-LOD0, the accel structure is built with such geometries.
 		// Recreate every BLAS
 		rebuildAccelerationStructure(commandList, scene);
 
@@ -330,7 +332,11 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 		SCOPED_DRAW_EVENT(commandList, UpdateRaytracingScene);
 
 		std::vector<BLASInstanceUpdateDesc> updateDescs;
-		updateDescs.reserve(scene->staticMeshes.size());
+		// #wip: Count total dirty transforms when creating the scene proxy?
+		updateDescs.reserve(scene->staticMeshes.size() + scene->instancedStaticMeshes.size());
+
+		uint32 currBlasIndex = 0; // #wip: Too implicit; more robust way?
+
 		for (size_t i = 0; i < scene->staticMeshes.size(); ++i)
 		{
 			StaticMeshProxy* staticMesh = scene->staticMeshes[i];
@@ -342,12 +348,35 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			}
 
 			BLASInstanceUpdateDesc desc{};
+			desc.blasIndex = currBlasIndex;
+			desc.instanceIndex = 0;
 			memcpy(desc.instanceTransform[0], modelMatrix.m[0], sizeof(float) * 4);
 			memcpy(desc.instanceTransform[1], modelMatrix.m[1], sizeof(float) * 4);
 			memcpy(desc.instanceTransform[2], modelMatrix.m[2], sizeof(float) * 4);
-			desc.blasIndex = (uint32)i;
 			
 			updateDescs.emplace_back(desc);
+			currBlasIndex += 1;
+		}
+		for (size_t i = 0; i < scene->instancedStaticMeshes.size(); ++i)
+		{
+			InstancedStaticMeshProxy* ism = scene->instancedStaticMeshes[i];
+			for (uint32 instanceIndex = 0; instanceIndex < ism->instanceCount; ++instanceIndex)
+			{
+				if (ism->isTransformDirty(instanceIndex))
+				{
+					Float4x4 modelMatrix = ism->getLocalToWorld(instanceIndex);
+
+					BLASInstanceUpdateDesc desc{};
+					desc.blasIndex = currBlasIndex;
+					desc.instanceIndex = instanceIndex;
+					memcpy(desc.instanceTransform[0], modelMatrix.m[0], sizeof(float) * 4);
+					memcpy(desc.instanceTransform[1], modelMatrix.m[1], sizeof(float) * 4);
+					memcpy(desc.instanceTransform[2], modelMatrix.m[2], sizeof(float) * 4);
+
+					updateDescs.emplace_back(desc);
+				}
+			}
+			currBlasIndex += 1;
 		}
 		if (updateDescs.size() > 0)
 		{
@@ -1799,18 +1828,21 @@ void SceneRenderer::rebuildAccelerationStructure(RenderCommandList* commandList,
 	// - Each BLAS contains all sections of each StaticMesh.
 
 	const uint32 numStaticMeshes = (uint32)scene->staticMeshes.size();
+	const uint32 numInstancedStaticMeshes = (uint32)scene->instancedStaticMeshes.size();
+	std::vector<BLASInstanceInitDesc> blasDescArray(numStaticMeshes + numInstancedStaticMeshes);
 
-	// Prepare BLAS instances.
-	std::vector<BLASInstanceInitDesc> blasDescArray(numStaticMeshes);
+	uint32 totalBLASInstances = numStaticMeshes; // Increased later for each instanced static mesh.
+	uint32 currDescIndex = 0;
+
 	for (uint32 staticMeshIndex = 0; staticMeshIndex < numStaticMeshes; ++staticMeshIndex)
 	{
 		StaticMeshProxy* staticMesh = scene->staticMeshes[staticMeshIndex];
-		BLASInstanceInitDesc& blasDesc = blasDescArray[staticMeshIndex];
+		BLASInstanceInitDesc& blasDesc = blasDescArray[currDescIndex++];
 
-		Float4x4 modelMatrix = staticMesh->getLocalToWorld(); // row-major
-		memcpy(blasDesc.instanceTransform[0], modelMatrix.m[0], sizeof(float) * 4);
-		memcpy(blasDesc.instanceTransform[1], modelMatrix.m[1], sizeof(float) * 4);
-		memcpy(blasDesc.instanceTransform[2], modelMatrix.m[2], sizeof(float) * 4);
+		blasDesc.geomDescs.reserve(staticMesh->getSections().size());
+		blasDesc.instanceTransforms.resize(1);
+
+		blasDesc.instanceTransforms[0] = Float4x4(staticMesh->getLocalToWorld());
 
 		for (const StaticMeshSection& section : staticMesh->getSections())
 		{
@@ -1839,10 +1871,45 @@ void SceneRenderer::rebuildAccelerationStructure(RenderCommandList* commandList,
 		}
 	}
 
+	for (uint32 ismIndex = 0; ismIndex < numInstancedStaticMeshes; ++ismIndex)
+	{
+		InstancedStaticMeshProxy* ism = scene->instancedStaticMeshes[ismIndex];
+		BLASInstanceInitDesc& blasDesc = blasDescArray[currDescIndex++];
+
+		totalBLASInstances += ism->instanceCount;
+
+		blasDesc.geomDescs.reserve(ism->getSections().size());
+		blasDesc.instanceTransforms.resize(ism->instanceCount);
+
+		for (uint32 instanceIndex = 0; instanceIndex < ism->instanceCount; ++instanceIndex)
+		{
+			blasDesc.instanceTransforms[instanceIndex] = Float4x4(ism->localToWorldArray[instanceIndex]);
+		}
+
+		for (const StaticMeshSection& section : ism->getSections())
+		{
+			VertexBuffer* vertexBuffer = section.positionBuffer->getGPUResource().get();
+			IndexBuffer* indexBuffer = section.indexBuffer->getGPUResource().get();
+
+			RaytracingGeometryDesc geomDesc{};
+			geomDesc.type = ERaytracingGeometryType::Triangles;
+			geomDesc.triangles.indexFormat = indexBuffer->getIndexFormat();
+			geomDesc.triangles.vertexFormat = EPixelFormat::R32G32B32_FLOAT;
+			geomDesc.triangles.indexCount = indexBuffer->getIndexCount();
+			geomDesc.triangles.vertexCount = vertexBuffer->getVertexCount();
+			geomDesc.triangles.indexBuffer = indexBuffer;
+			geomDesc.triangles.vertexBuffer = vertexBuffer;
+
+			geomDesc.flags = ERaytracingGeometryFlags::Opaque;
+
+			blasDesc.geomDescs.emplace_back(geomDesc);
+		}
+	}
+
 	if (accelStructure != nullptr) commandList->enqueueDeferredDealloc(accelStructure.release());
-	// Build acceleration structure.
+
 	accelStructure = UniquePtr<AccelerationStructure>(
-		commandList->buildRaytracingAccelerationStructure((uint32)blasDescArray.size(), blasDescArray.data()));
+		commandList->buildRaytracingAccelerationStructure(totalBLASInstances, (uint32)blasDescArray.size(), blasDescArray.data()));
 }
 
 void SceneRenderer::createFinalBlitRTV(RenderCommandList* commandList, const RendererOptions& renderOptions)

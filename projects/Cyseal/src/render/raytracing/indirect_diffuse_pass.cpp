@@ -53,8 +53,8 @@ struct RayPayload
 	float  albedo[3];
 	float  hitTime;
 	float  emission[3];
-	uint32 objectID;
 	float  metalMask;
+	uint32 objectID;
 	uint32 _pad[3];
 };
 // Should match with IntersectionAttributes in indirect_diffuse_raytracing.hlsl.

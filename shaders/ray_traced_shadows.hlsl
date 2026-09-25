@@ -43,8 +43,6 @@ StructuredBuffer<GPUSceneTransform>     transformBuffer         : register(t3, s
 RaytracingAccelerationStructure         rtScene                 : register(t4, space0);
 RWTexture2D<float>                      renderTarget            : register(u0, space0);
 
-GPUSceneTransform getGPUSceneTransform(GPUSceneItem item) { return transformBuffer.Load(item.transformIndex); }
-
 // ---------------------------------------------------------
 // Local root signature (closest hit)
 
@@ -53,7 +51,10 @@ ConstantBuffer<ClosestHitPushConstants> g_closestHitCB          : register(b0, s
 
 // ---------------------------------------------------------
 
+// Should match with the definition in ray_traced_shadows.cpp.
 typedef BuiltInTriangleIntersectionAttributes MyAttributes;
+
+// Should match with the definition in ray_traced_shadows.cpp.
 struct [raypayload] RayPayload
 {
 	float3 surfaceNormal : read(caller) : write(closesthit, miss);
@@ -178,8 +179,9 @@ void MainRaygen()
 void MainClosestHit(inout RayPayload payload, in MyAttributes attr)
 {
 	uint objectID = g_closestHitCB.objectID;
-	GPUSceneItem sceneItem = gpuSceneBuffer[objectID];
-	GPUSceneTransform transform = getGPUSceneTransform(sceneItem);
+	uint instanceID = InstanceID();
+	GPUSceneItem sceneItem = gpuSceneBuffer.Load(objectID);
+	GPUSceneTransform transform = transformBuffer.Load(sceneItem.transformIndex + instanceID);
 	
 	hwrt::PrimitiveHitResult hitResult = hwrt::onPrimitiveHit(
 		PrimitiveIndex(), attr.barycentrics, sceneItem, transform, gVertexBuffer, gIndexBuffer);

@@ -171,7 +171,12 @@ public:
 	// ------------------------------------------------------------------------
 	// Raytracing pipeline
 
-	virtual AccelerationStructure* buildRaytracingAccelerationStructure(uint32 numBLASDesc, BLASInstanceInitDesc* blasDescArray) = 0;
+	/// @brief Build a raytracing acceleration structure.
+	/// @param totalBLASInstances Total count of BLAS instances.
+	/// @param numBLASDesc The length of the argument 'blasDescArray'. Note that a desc yields a single BLAS but the BLAS could be instanced multiple times.
+	/// @param blasDescArray An array of BLASInstanceInitDesc.
+	/// @return An acceleration structure that can be bound as a SRV in raytracing shaders.
+	virtual AccelerationStructure* buildRaytracingAccelerationStructure(uint32 totalBLASInstances, uint32 numBLASDesc, BLASInstanceInitDesc* blasDescArray) = 0;
 
 	// parameters             : Contains all parameters - CBVs, SRVs, UAVs, and samplers.
 	// descriptorHeap         : For CBVs, SRVs, and UAVs.

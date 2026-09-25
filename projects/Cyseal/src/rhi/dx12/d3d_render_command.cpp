@@ -643,18 +643,17 @@ void D3DRenderCommandList::dispatchCompute(uint32 threadGroupX, uint32 threadGro
 }
 
 AccelerationStructure* D3DRenderCommandList::buildRaytracingAccelerationStructure(
-	uint32 numBLASDesc,
-	BLASInstanceInitDesc* blasDescArray)
+	uint32 totalBLASInstances, uint32 numBLASDesc, BLASInstanceInitDesc* blasDescArray)
 {
 	ID3D12DeviceLatest* rawDevice = device->getRawDevice();
 
 	D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAGS buildFlags
 		= D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE;
 
-	std::vector<D3D12_RAYTRACING_INSTANCE_DESC> instanceDescArray(numBLASDesc);
+	std::vector<D3D12_RAYTRACING_INSTANCE_DESC> instanceDescArray(totalBLASInstances);
 
 	D3DAccelerationStructure* accelStruct = new(EMemoryTag::RHI) D3DAccelerationStructure(device);
-	accelStruct->initialize(numBLASDesc);
+	accelStruct->initialize(totalBLASInstances, numBLASDesc);
 
 	for (uint32 blasIndex = 0; blasIndex < numBLASDesc; ++blasIndex)
 	{

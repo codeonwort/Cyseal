@@ -137,7 +137,7 @@ public:
 	// ------------------------------------------------------------------------
 	// Raytracing pipeline
 
-	virtual AccelerationStructure* buildRaytracingAccelerationStructure(uint32 numBLASDesc, BLASInstanceInitDesc* blasDescArray) override;
+	virtual AccelerationStructure* buildRaytracingAccelerationStructure(uint32 totalBLASInstances, uint32 numBLASDesc, BLASInstanceInitDesc* blasDescArray) override;
 
 	virtual void bindRaytracingShaderParameters(RaytracingPipelineStateObject* pipelineState, const ShaderParameterTable* parameters, DescriptorHeap* descriptorHeap, DescriptorHeap* samplerHeap) override;
 

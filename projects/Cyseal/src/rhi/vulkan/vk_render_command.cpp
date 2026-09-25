@@ -636,7 +636,7 @@ void VulkanRenderCommandList::dispatchCompute(uint32 threadGroupX, uint32 thread
 	vkCmdDispatch(currentCommandBuffer, threadGroupX, threadGroupY, threadGroupZ);
 }
 
-AccelerationStructure* VulkanRenderCommandList::buildRaytracingAccelerationStructure(uint32 numBLASDesc, BLASInstanceInitDesc* blasDescArray)
+AccelerationStructure* VulkanRenderCommandList::buildRaytracingAccelerationStructure(uint32 totalBLASInstances, uint32 numBLASDesc, BLASInstanceInitDesc* blasDescArray)
 {
 	// #todo-vulkan
 	CHECK_NO_ENTRY();

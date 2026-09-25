@@ -219,7 +219,8 @@ SceneProxy* Scene::createProxy()
 		ism->updateGPUSceneResidency(proxy, &gpuSceneAllocators);
 		instancedStaticMeshProxyList.push_back(ism->createInstancedStaticMeshProxy(proxy->instancedStaticMeshProxyAllocator));
 
-		// #wip: totalMeshSectionsLOD0 for ISM (used for raytracing)
+		// #wip: multiply by instanceCount needed?
+		totalMeshSectionsLOD0 += (uint32)(ism->getSections(0).size());
 
 		ism->savePrevTransforms();
 	}
@@ -291,7 +292,7 @@ void Scene::addInstancedStaticMesh(InstancedStaticMesh* instance)
 {
 	instancedStaticMeshes.push_back(instance);
 	bRebuildGPUScene = true;
-	//bRebuildRaytracingScene = true; // #wip: No raytracing support yet
+	bRebuildRaytracingScene = true;
 }
 
 void Scene::removeInstancedStaticMesh(InstancedStaticMesh* instance)
