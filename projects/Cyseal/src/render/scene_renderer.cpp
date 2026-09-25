@@ -340,21 +340,20 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 		for (size_t i = 0; i < scene->staticMeshes.size(); ++i)
 		{
 			StaticMeshProxy* staticMesh = scene->staticMeshes[i];
-			Float4x4 modelMatrix = staticMesh->getLocalToWorld(); // row-major
 
-			if (staticMesh->isTransformDirty() == false)
+			if (staticMesh->isTransformDirty())
 			{
-				continue;
-			}
+				Float4x4 modelMatrix = staticMesh->getLocalToWorld(); // row-major
 
-			BLASInstanceUpdateDesc desc{};
-			desc.blasIndex = currBlasIndex;
-			desc.instanceIndex = 0;
-			memcpy(desc.instanceTransform[0], modelMatrix.m[0], sizeof(float) * 4);
-			memcpy(desc.instanceTransform[1], modelMatrix.m[1], sizeof(float) * 4);
-			memcpy(desc.instanceTransform[2], modelMatrix.m[2], sizeof(float) * 4);
+				BLASInstanceUpdateDesc desc{};
+				desc.blasIndex = currBlasIndex;
+				desc.instanceIndex = 0;
+				memcpy(desc.instanceTransform[0], modelMatrix.m[0], sizeof(float) * 4);
+				memcpy(desc.instanceTransform[1], modelMatrix.m[1], sizeof(float) * 4);
+				memcpy(desc.instanceTransform[2], modelMatrix.m[2], sizeof(float) * 4);
 			
-			updateDescs.emplace_back(desc);
+				updateDescs.emplace_back(desc);
+			}
 			currBlasIndex += 1;
 		}
 		for (size_t i = 0; i < scene->instancedStaticMeshes.size(); ++i)
