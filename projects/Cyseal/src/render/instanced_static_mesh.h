@@ -7,9 +7,6 @@ class SceneProxy;
 class StackAllocator;
 class GPUSceneAllocators;
 
-// #wip: static mesh API is almost duplicated here but still not sure
-// whether InstancedStaticMesh should inherit from StaticMesh.
-
 struct InstancedStaticMeshProxy
 {
 	// #todo-renderer: Use-after-free hazard when multithreading comes.

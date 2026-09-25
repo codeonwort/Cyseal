@@ -218,11 +218,11 @@ struct SceneUniform
 // ---------------------------------------------------------
 // Visibility buffer
 
-// #wip: Adjust bit ranges; wanna test micro-polygons but rendering flickers if primitive ID bits = 8 :( ???
-// Total 32 bits
+// vbuffer0, from LSB to MSB
+#define VISIBILITY_BUFFER_INSTANCE_ID_BITS  16
+#define VISIBILITY_BUFFER_OBJECT_ID_BITS    16
+// vbuffer1, from LSB to MSB
 #define VISIBILITY_BUFFER_PRIMITIVE_ID_BITS 16
-#define VISIBILITY_BUFFER_INSTANCE_ID_BITS  4
-#define VISIBILITY_BUFFER_OBJECT_ID_BITS    12
 
 struct VisibilityBufferData
 {
@@ -234,18 +234,18 @@ struct VisibilityBufferData
 uint2 encodeVisibilityBuffer(VisibilityBufferData data)
 {
 	uint2 packed = uint2(0, 0);
-	packed.x = data.primitiveID & ((1 << VISIBILITY_BUFFER_PRIMITIVE_ID_BITS) - 1);
-	packed.x |= (data.instanceID & ((1 << VISIBILITY_BUFFER_INSTANCE_ID_BITS) - 1)) << (VISIBILITY_BUFFER_PRIMITIVE_ID_BITS);
-	packed.x |= (data.objectID & ((1 << VISIBILITY_BUFFER_OBJECT_ID_BITS) - 1)) << (VISIBILITY_BUFFER_PRIMITIVE_ID_BITS + VISIBILITY_BUFFER_INSTANCE_ID_BITS);
+	packed.x |= data.instanceID & ((1 << VISIBILITY_BUFFER_INSTANCE_ID_BITS) - 1);
+	packed.x |= (data.objectID & ((1 << VISIBILITY_BUFFER_OBJECT_ID_BITS) - 1)) << (VISIBILITY_BUFFER_INSTANCE_ID_BITS);
+	packed.y |= data.primitiveID & ((1 << VISIBILITY_BUFFER_PRIMITIVE_ID_BITS) - 1);
 	return packed;
 }
 
 VisibilityBufferData decodeVisibilityBuffer(uint packed0, uint packed1)
 {
 	VisibilityBufferData unpacked;
-	unpacked.objectID = packed0 >> (VISIBILITY_BUFFER_PRIMITIVE_ID_BITS + VISIBILITY_BUFFER_INSTANCE_ID_BITS);
-	unpacked.instanceID = (packed0 >> VISIBILITY_BUFFER_PRIMITIVE_ID_BITS) & ((1 << VISIBILITY_BUFFER_INSTANCE_ID_BITS) - 1);
-	unpacked.primitiveID = packed0 & ((1 << VISIBILITY_BUFFER_PRIMITIVE_ID_BITS) - 1);
+	unpacked.objectID = packed0 >> (VISIBILITY_BUFFER_INSTANCE_ID_BITS);
+	unpacked.instanceID = packed0 & ((1 << VISIBILITY_BUFFER_INSTANCE_ID_BITS) - 1);
+	unpacked.primitiveID = packed1 & ((1 << VISIBILITY_BUFFER_PRIMITIVE_ID_BITS) - 1);
 	return unpacked;
 }
 
