@@ -106,6 +106,8 @@ SceneProxy* Scene::createProxy()
 {
 	SceneProxy* proxy = new(EMemoryTag::World) SceneProxy;
 
+	reassignBLASIndicesForRebuild();
+
 	// Collect stats for materials and static meshes.
 
 	uint32 totalMeshSectionsLOD0 = 0; // Collect LOD0 sections of SM and ISM regardless of active LOD. For ISM, it's not multiplied by instance count.
