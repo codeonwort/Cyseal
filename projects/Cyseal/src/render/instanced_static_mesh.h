@@ -18,6 +18,7 @@ struct InstancedStaticMeshProxy
 	Matrix*              localToWorldArray;
 	Matrix*              prevLocalToWorldArray;
 	bool*                bTransformDirtyArray;
+	uint32               dirtyTransformCount;
 
 	inline const std::vector<StaticMeshSection>& getSections() const { return lod->sections; }
 	inline bool isLodDirty() const { return bLodDirty; }

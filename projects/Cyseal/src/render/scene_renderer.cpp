@@ -332,8 +332,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 		SCOPED_DRAW_EVENT(commandList, UpdateRaytracingScene);
 
 		std::vector<BLASInstanceUpdateDesc> updateDescs;
-		// #wip: Count total dirty transforms when creating the scene proxy?
-		updateDescs.reserve(scene->staticMeshes.size() + scene->instancedStaticMeshes.size());
+		updateDescs.reserve(scene->totalDirtyTransforms);
 
 		uint32 currBlasIndex = 0; // #wip: Too implicit; more robust way?
 

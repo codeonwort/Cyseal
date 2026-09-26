@@ -98,8 +98,11 @@ SceneProxy* Scene::createProxy()
 
 	// Collect stats for materials and static meshes.
 
+	uint32 totalMeshSectionsLOD0 = 0; // Collect LOD0 regardless of active LOD.
 	size_t totalActiveStaticMeshSections = 0;
 	uint32 instancedStaticMeshProxyTotalBytes = 0;
+	uint32 totalDirtyTransforms = 0;
+
 	std::vector<uint32> sceneItemsPerPipeline(GraphicsPipelineKeyDesc::numPipelineKeyDescs(), 0);
 	std::vector<MaterialAsset*> materialsToUpdate;
 	std::vector<WeakPtr<MaterialAsset>> materialPtrsToUpdate;
@@ -107,8 +110,10 @@ SceneProxy* Scene::createProxy()
 	for (StaticMesh* sm : staticMeshes)
 	{
 		const std::vector<StaticMeshSection>& sections = sm->getSections(sm->getActiveLOD());
-
 		totalActiveStaticMeshSections += sections.size();
+
+		totalMeshSectionsLOD0 += (uint32)(sm->getSections(0).size());
+
 		for (const StaticMeshSection& section : sections)
 		{
 			MaterialAsset* material = section.material.get();
@@ -132,6 +137,9 @@ SceneProxy* Scene::createProxy()
 	{
 		const std::vector<StaticMeshSection>& sections = ism->getSections(ism->getActiveLOD());
 		instancedStaticMeshProxyTotalBytes += ism->computeProxySize();
+
+		// #wip: multiply by instanceCount needed?
+		totalMeshSectionsLOD0 += (uint32)(ism->getSections(0).size());
 
 		for (const StaticMeshSection& section : sections)
 		{
@@ -191,14 +199,15 @@ SceneProxy* Scene::createProxy()
 	staticMeshesToRemove.clear();
 
 	std::vector<StaticMeshProxy*> staticMeshProxyList;
-	uint32 totalMeshSectionsLOD0 = 0;
+	
 	for (StaticMesh* sm : staticMeshes)
 	{
 		sm->updateGPUSceneResidency(proxy, &gpuSceneAllocators);
-		staticMeshProxyList.push_back(sm->createStaticMeshProxy(proxy->staticMeshProxyAllocator));
 
-		totalMeshSectionsLOD0 += (uint32)(sm->getSections(0).size());
+		StaticMeshProxy* smProxy = sm->createStaticMeshProxy(proxy->staticMeshProxyAllocator);
+		if (smProxy->bTransformDirty) totalDirtyTransforms += 1;
 
+		staticMeshProxyList.push_back(smProxy);
 		sm->savePrevTransform();
 	}
 
@@ -217,11 +226,11 @@ SceneProxy* Scene::createProxy()
 	for (InstancedStaticMesh* ism : instancedStaticMeshes)
 	{
 		ism->updateGPUSceneResidency(proxy, &gpuSceneAllocators);
-		instancedStaticMeshProxyList.push_back(ism->createInstancedStaticMeshProxy(proxy->instancedStaticMeshProxyAllocator));
 
-		// #wip: multiply by instanceCount needed?
-		totalMeshSectionsLOD0 += (uint32)(ism->getSections(0).size());
+		InstancedStaticMeshProxy* ismProxy = ism->createInstancedStaticMeshProxy(proxy->instancedStaticMeshProxyAllocator);
+		totalDirtyTransforms += ismProxy->dirtyTransformCount;
 
+		instancedStaticMeshProxyList.push_back(ismProxy);
 		ism->savePrevTransforms();
 	}
 
@@ -233,6 +242,7 @@ SceneProxy* Scene::createProxy()
 	proxy->bRebuildGPUScene               = bRebuildGPUScene;
 	proxy->bRebuildRaytracingScene        = bRebuildRaytracingScene;
 	proxy->totalMeshSectionsLOD0          = totalMeshSectionsLOD0;
+	proxy->totalDirtyTransforms           = totalDirtyTransforms;
 	proxy->sceneItemsPerPipeline          = std::move(sceneItemsPerPipeline);
 	proxy->gpuSceneItemMinValidIndex      = gpuSceneAllocators.itemIndexAllocator.getMinValidIndex();
 	proxy->gpuSceneItemMaxValidIndex      = gpuSceneAllocators.itemIndexAllocator.getMaxValidIndex();

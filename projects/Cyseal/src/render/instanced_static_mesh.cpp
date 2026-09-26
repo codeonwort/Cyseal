@@ -80,6 +80,8 @@ InstancedStaticMeshProxy* InstancedStaticMesh::createInstancedStaticMeshProxy(St
 	const Matrix baseMatrix = baseTransform.getMatrix();
 	const bool bBaseTransformDirty = isTransformDirty();
 
+	uint32 dirtyTransformCount = 0;
+
 	proxy->lod                   = &(LODs[activeLOD]);
 	proxy->bLodDirty             = isLodDirty();
 	proxy->instanceCount         = instances;
@@ -91,7 +93,9 @@ InstancedStaticMeshProxy* InstancedStaticMesh::createInstancedStaticMeshProxy(St
 		proxy->localToWorldArray[i]     = instanceTransforms[i].getMatrix() * baseMatrix;
 		proxy->prevLocalToWorldArray[i] = prevCombinedModelMatrices[i];
 		proxy->bTransformDirtyArray[i]  = bBaseTransformDirty || isInstanceTransformDirty(i);
+		if (proxy->bTransformDirtyArray[i]) dirtyTransformCount += 1;
 	}
+	proxy->dirtyTransformCount   = dirtyTransformCount;
 
 	return proxy;
 }

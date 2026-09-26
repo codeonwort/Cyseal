@@ -28,6 +28,7 @@ public:
 	bool   bRebuildRaytracingScene = false;
 	
 	uint32 totalMeshSectionsLOD0 = 0; // All LOD0 mesh sections of all static meshes in the scene.
+	uint32 totalDirtyTransforms = 0; // Static meshes + each instance in instanced static meshes considered.
 	std::vector<uint32> sceneItemsPerPipeline; // index = pipeline free number
 
 	uint32 gpuSceneItemMinValidIndex      = 0xffffffff;
