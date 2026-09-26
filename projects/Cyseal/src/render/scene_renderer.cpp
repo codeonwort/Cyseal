@@ -316,8 +316,8 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 	{
 		SCOPED_DRAW_EVENT(commandList, CreateRaytracingScene);
 
-		// #wip: If some mesh proxies were created with non-LOD0, the accel structure is built with such geometries.
-		// Recreate every BLAS
+		// #todo-raytracing: Is it possible that some mesh proxies were created with non-LOD0,
+		// the accel structure is built with such geometries, and we don't rebuild it?
 		rebuildAccelerationStructure(commandList, scene);
 	}
 

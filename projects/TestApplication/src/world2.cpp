@@ -21,9 +21,8 @@
 #define BALL_ROWS            4
 #define BALL_COLS            6
 
-// #wip: Uncomment all
-#define CREATE_GROUND        0
-#define CREATE_STATIC_MESHES 0
+#define CREATE_GROUND        1
+#define CREATE_STATIC_MESHES 1
 #define CREATE_ISM           1
 
 void World2::onInitialize()

@@ -100,7 +100,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	
 	if ((sceneItem.flags & GPU_SCENE_ITEM_FLAG_BIT_INSTANCING) != 0)
 	{
-		// #wip: How to cull instanced static meshes???
+		// #todo-instancing: How to cull instanced static meshes???
 	}
 	else
 	{

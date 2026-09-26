@@ -81,7 +81,7 @@ void Scene::updateMeshLODs(const Camera& camera, const RendererOptions& renderer
 		sm->setActiveLOD(lod);
 	}
 
-	// #wip: LOD of ISM?
+	// #todo-instancing: LOD of ISM?
 	size_t numInstancedStaticMeshes = instancedStaticMeshes.size();
 	for (uint32 i = 0; i < numInstancedStaticMeshes; ++i)
 	{
@@ -108,10 +108,10 @@ SceneProxy* Scene::createProxy()
 
 	// Collect stats for materials and static meshes.
 
-	uint32 totalMeshSectionsLOD0 = 0; // Collect LOD0 regardless of active LOD.
+	uint32 totalMeshSectionsLOD0 = 0; // Collect LOD0 sections of SM and ISM regardless of active LOD. For ISM, it's not multiplied by instance count.
 	size_t totalActiveStaticMeshSections = 0;
 	uint32 instancedStaticMeshProxyTotalBytes = 0;
-	uint32 totalDirtyTransforms = 0;
+	uint32 totalDirtyTransforms = 0; // Total number of dirty transforms. For ISM, each instance is counted individually.
 
 	std::vector<uint32> sceneItemsPerPipeline(GraphicsPipelineKeyDesc::numPipelineKeyDescs(), 0);
 	std::vector<MaterialAsset*> materialsToUpdate;
@@ -148,7 +148,6 @@ SceneProxy* Scene::createProxy()
 		const std::vector<StaticMeshSection>& sections = ism->getSections(ism->getActiveLOD());
 		instancedStaticMeshProxyTotalBytes += ism->computeProxySize();
 
-		// #wip: multiply by instanceCount needed?
 		totalMeshSectionsLOD0 += (uint32)(ism->getSections(0).size());
 
 		for (const StaticMeshSection& section : sections)

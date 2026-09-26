@@ -84,7 +84,10 @@ private:
 
 	void rebuildFrameResources(RenderCommandList* commandList, const SceneProxy* scene);
 
+	// Rebuild all BLASes and the TLAS.
 	void rebuildAccelerationStructure(RenderCommandList* commandList, const SceneProxy* scene);
+
+	// Only update some BLAS instance transforms and rebuild the TLAS.
 	void refitAccelerationStructure(RenderCommandList* commandList, const SceneProxy* scene);
 
 	void createFinalBlitRTV(RenderCommandList* commandList, const RendererOptions& renderOptions);

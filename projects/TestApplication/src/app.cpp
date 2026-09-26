@@ -246,6 +246,7 @@ void TestApplication::onTick(float deltaSeconds)
 	{
 		SCOPED_CPU_EVENT(ExecuteRenderer);
 
+		scene.reassignBLASIndicesForRebuild();
 		scene.updateMeshLODs(camera, appState.rendererOptions);
 
 		SceneProxy* sceneProxy = scene.createProxy();
