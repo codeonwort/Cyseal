@@ -85,6 +85,7 @@ private:
 	void rebuildFrameResources(RenderCommandList* commandList, const SceneProxy* scene);
 
 	void rebuildAccelerationStructure(RenderCommandList* commandList, const SceneProxy* scene);
+	void refitAccelerationStructure(RenderCommandList* commandList, const SceneProxy* scene);
 
 	void createFinalBlitRTV(RenderCommandList* commandList, const RendererOptions& renderOptions);
 

@@ -319,71 +319,13 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 		// #wip: If some mesh proxies were created with non-LOD0, the accel structure is built with such geometries.
 		// Recreate every BLAS
 		rebuildAccelerationStructure(commandList, scene);
-
-		GlobalBarrier globalBarrier = {
-			EBarrierSync::BUILD_RAYTRACING_ACCELERATION_STRUCTURE, EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING,
-			EBarrierAccess::RAYTRACING_ACCELERATION_STRUCTURE_WRITE, EBarrierAccess::RAYTRACING_ACCELERATION_STRUCTURE_READ
-		};
-		commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
 	}
 
 	if (bSupportsRaytracing && !scene->bRebuildRaytracingScene)
 	{
 		SCOPED_DRAW_EVENT(commandList, UpdateRaytracingScene);
 
-		std::vector<BLASInstanceUpdateDesc> updateDescs;
-		updateDescs.reserve(scene->totalDirtyTransforms);
-
-		for (size_t i = 0; i < scene->staticMeshes.size(); ++i)
-		{
-			StaticMeshProxy* staticMesh = scene->staticMeshes[i];
-
-			if (staticMesh->isTransformDirty())
-			{
-				Float4x4 modelMatrix = staticMesh->getLocalToWorld(); // row-major
-
-				BLASInstanceUpdateDesc desc{};
-				desc.blasIndex = staticMesh->blasIndex;
-				desc.instanceIndex = 0;
-				memcpy(desc.instanceTransform[0], modelMatrix.m[0], sizeof(float) * 4);
-				memcpy(desc.instanceTransform[1], modelMatrix.m[1], sizeof(float) * 4);
-				memcpy(desc.instanceTransform[2], modelMatrix.m[2], sizeof(float) * 4);
-			
-				updateDescs.emplace_back(desc);
-			}
-		}
-		for (size_t i = 0; i < scene->instancedStaticMeshes.size(); ++i)
-		{
-			InstancedStaticMeshProxy* ism = scene->instancedStaticMeshes[i];
-			for (uint32 instanceIndex = 0; instanceIndex < ism->instanceCount; ++instanceIndex)
-			{
-				if (ism->isTransformDirty(instanceIndex))
-				{
-					Float4x4 modelMatrix = ism->getLocalToWorld(instanceIndex);
-
-					BLASInstanceUpdateDesc desc{};
-					desc.blasIndex = ism->blasIndex;
-					desc.instanceIndex = instanceIndex;
-					memcpy(desc.instanceTransform[0], modelMatrix.m[0], sizeof(float) * 4);
-					memcpy(desc.instanceTransform[1], modelMatrix.m[1], sizeof(float) * 4);
-					memcpy(desc.instanceTransform[2], modelMatrix.m[2], sizeof(float) * 4);
-
-					updateDescs.emplace_back(desc);
-				}
-			}
-		}
-		if (updateDescs.size() > 0)
-		{
-			// Keep all BLAS geometries and only update transforms of BLAS instances.
-			// #todo-async-compute: Building accel structure can be moved to async compute pipeline.
-			accelStructure->rebuildTLAS(commandList, (uint32)updateDescs.size(), updateDescs.data());
-		}
-
-		GlobalBarrier globalBarrier = {
-			EBarrierSync::BUILD_RAYTRACING_ACCELERATION_STRUCTURE, EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING,
-			EBarrierAccess::RAYTRACING_ACCELERATION_STRUCTURE_WRITE, EBarrierAccess::RAYTRACING_ACCELERATION_STRUCTURE_READ
-		};
-		commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
+		refitAccelerationStructure(commandList, scene);
 	}
 
 	if (bRenderDepthPrepass)
@@ -1904,6 +1846,71 @@ void SceneRenderer::rebuildAccelerationStructure(RenderCommandList* commandList,
 
 	accelStructure = UniquePtr<AccelerationStructure>(
 		commandList->buildRaytracingAccelerationStructure(totalBLASInstances, (uint32)blasDescArray.size(), blasDescArray.data()));
+
+	GlobalBarrier globalBarrier = {
+		EBarrierSync::BUILD_RAYTRACING_ACCELERATION_STRUCTURE, EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING,
+		EBarrierAccess::RAYTRACING_ACCELERATION_STRUCTURE_WRITE, EBarrierAccess::RAYTRACING_ACCELERATION_STRUCTURE_READ
+	};
+	commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
+}
+
+void SceneRenderer::refitAccelerationStructure(RenderCommandList* commandList, const SceneProxy* scene)
+{
+	std::vector<BLASInstanceUpdateDesc> updateDescs;
+	updateDescs.reserve(scene->totalDirtyTransforms);
+
+	for (size_t i = 0; i < scene->staticMeshes.size(); ++i)
+	{
+		StaticMeshProxy* staticMesh = scene->staticMeshes[i];
+
+		if (staticMesh->isTransformDirty())
+		{
+			Float4x4 modelMatrix = staticMesh->getLocalToWorld(); // row-major
+
+			BLASInstanceUpdateDesc desc{};
+			desc.blasIndex = staticMesh->blasIndex;
+			desc.instanceIndex = 0;
+			memcpy(desc.instanceTransform[0], modelMatrix.m[0], sizeof(float) * 4);
+			memcpy(desc.instanceTransform[1], modelMatrix.m[1], sizeof(float) * 4);
+			memcpy(desc.instanceTransform[2], modelMatrix.m[2], sizeof(float) * 4);
+			
+			updateDescs.emplace_back(desc);
+		}
+	}
+
+	for (size_t i = 0; i < scene->instancedStaticMeshes.size(); ++i)
+	{
+		InstancedStaticMeshProxy* ism = scene->instancedStaticMeshes[i];
+		for (uint32 instanceIndex = 0; instanceIndex < ism->instanceCount; ++instanceIndex)
+		{
+			if (ism->isTransformDirty(instanceIndex))
+			{
+				Float4x4 modelMatrix = ism->getLocalToWorld(instanceIndex);
+
+				BLASInstanceUpdateDesc desc{};
+				desc.blasIndex = ism->blasIndex;
+				desc.instanceIndex = instanceIndex;
+				memcpy(desc.instanceTransform[0], modelMatrix.m[0], sizeof(float) * 4);
+				memcpy(desc.instanceTransform[1], modelMatrix.m[1], sizeof(float) * 4);
+				memcpy(desc.instanceTransform[2], modelMatrix.m[2], sizeof(float) * 4);
+
+				updateDescs.emplace_back(desc);
+			}
+		}
+	}
+
+	if (updateDescs.size() > 0)
+	{
+		// Keep all BLAS geometries and only update transforms of BLAS instances.
+		// #todo-async-compute: Building accel structure can be moved to async compute pipeline.
+		accelStructure->rebuildTLAS(commandList, (uint32)updateDescs.size(), updateDescs.data());
+
+		GlobalBarrier globalBarrier = {
+			EBarrierSync::BUILD_RAYTRACING_ACCELERATION_STRUCTURE, EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING,
+			EBarrierAccess::RAYTRACING_ACCELERATION_STRUCTURE_WRITE, EBarrierAccess::RAYTRACING_ACCELERATION_STRUCTURE_READ
+		};
+		commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
+	}
 }
 
 void SceneRenderer::createFinalBlitRTV(RenderCommandList* commandList, const RendererOptions& renderOptions)
