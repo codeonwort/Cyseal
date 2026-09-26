@@ -1856,6 +1856,8 @@ void SceneRenderer::rebuildAccelerationStructure(RenderCommandList* commandList,
 
 void SceneRenderer::refitAccelerationStructure(RenderCommandList* commandList, const SceneProxy* scene)
 {
+	if (scene->totalDirtyTransforms == 0) return;
+
 	std::vector<BLASInstanceUpdateDesc> updateDescs;
 	updateDescs.reserve(scene->totalDirtyTransforms);
 
