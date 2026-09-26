@@ -272,6 +272,7 @@ SceneProxy* Scene::createProxy()
 	for (InstancedStaticMesh* ism : instancedStaticMeshes)
 	{
 		ism->clearLodDirtyFlag();
+		ism->clearTransformDirtyFlags();
 	}
 
 	// Garbage collect material index allocator.

@@ -87,6 +87,7 @@ public:
 	{
 		transformDirtyCounter -= 1;
 		if (transformDirtyCounter < 0) transformDirtyCounter = 0;
+
 		bLodDirty = false;
 	}
 
