@@ -96,6 +96,7 @@ InstancedStaticMeshProxy* InstancedStaticMesh::createInstancedStaticMeshProxy(St
 		if (proxy->bTransformDirtyArray[i]) dirtyTransformCount += 1;
 	}
 	proxy->dirtyTransformCount   = dirtyTransformCount;
+	proxy->blasIndex             = blasIndex;
 
 	return proxy;
 }

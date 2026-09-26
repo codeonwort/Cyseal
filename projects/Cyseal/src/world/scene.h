@@ -20,8 +20,11 @@ class Scene
 public:
 	~Scene();
 
+	// Methods should be called before creating a scene proxy.
 	void updateMeshLODs(const Camera& camera, const RendererOptions& rendererOptions);
+	void reassignBLASIndicesForRebuild();
 
+	// A renderer uses scene proxy, not the scene itself, for rendering.
 	SceneProxy* createProxy();
 
 	void addStaticMesh(StaticMesh* staticMesh);

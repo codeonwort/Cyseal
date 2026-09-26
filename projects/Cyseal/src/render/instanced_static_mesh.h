@@ -19,6 +19,7 @@ struct InstancedStaticMeshProxy
 	Matrix*              prevLocalToWorldArray;
 	bool*                bTransformDirtyArray;
 	uint32               dirtyTransformCount;
+	uint32               blasIndex;
 
 	inline const std::vector<StaticMeshSection>& getSections() const { return lod->sections; }
 	inline bool isLodDirty() const { return bLodDirty; }
@@ -146,6 +147,8 @@ public:
 
 // GPU driven rendering
 public:
+	inline void setBLASIndex(uint32 index) { blasIndex = index; }
+
 	inline uint32 computeProxySize() const { return InstancedStaticMeshProxy::computeProxySize(instanceTransforms.size()); }
 
 	InstancedStaticMeshProxy* createInstancedStaticMeshProxy(StackAllocator* allocator) const;
@@ -175,8 +178,8 @@ private:
 	};
 
 	std::vector<StaticMeshLOD> LODs;
-	uint32                     activeLOD             = 0;
-	bool                       bLodDirty             = false;
+	uint32                     activeLOD = 0;
+	bool                       bLodDirty = false;
 
 	Transform                  baseTransform;
 	Matrix                     prevBaseModelMatrix;
@@ -185,6 +188,8 @@ private:
 	std::vector<Transform>     instanceTransforms; // Local transforms of instances.
 	std::vector<Matrix>        prevCombinedModelMatrices; // Base transform and instance transform combined.
 	std::vector<int32>         instanceTransformDirtyCounters;
+
+	uint32                     blasIndex = 0xffffffff;
 
 	GPUSceneResidency          gpuSceneResidency;
 };

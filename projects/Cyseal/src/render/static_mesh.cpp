@@ -213,6 +213,7 @@ StaticMeshProxy* StaticMesh::createStaticMeshProxy(StackAllocator* allocator) co
 	proxy->prevLocalToWorld = prevModelMatrix;
 	proxy->bTransformDirty  = isTransformDirty();
 	proxy->bLodDirty        = bLodDirty;
+	proxy->blasIndex        = blasIndex;
 
 	return proxy;
 }

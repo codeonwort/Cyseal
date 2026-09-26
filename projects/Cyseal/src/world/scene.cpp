@@ -92,6 +92,16 @@ void Scene::updateMeshLODs(const Camera& camera, const RendererOptions& renderer
 	}
 }
 
+void Scene::reassignBLASIndicesForRebuild()
+{
+	if (bRebuildRaytracingScene)
+	{
+		uint32 blasIndex = 0;
+		for (auto sm : staticMeshes) sm->setBLASIndex(blasIndex++);
+		for (auto ism : instancedStaticMeshes) ism->setBLASIndex(blasIndex++);
+	}
+}
+
 SceneProxy* Scene::createProxy()
 {
 	SceneProxy* proxy = new(EMemoryTag::World) SceneProxy;

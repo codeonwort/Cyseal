@@ -15,6 +15,7 @@ struct StaticMeshProxy
 	Matrix               prevLocalToWorld;
 	bool                 bTransformDirty;
 	bool                 bLodDirty;
+	uint32               blasIndex;
 
 	inline const std::vector<StaticMeshSection>& getSections() const { return lod->sections; }
 	inline const Matrix& getLocalToWorld() const { return localToWorld; }
@@ -91,6 +92,8 @@ public:
 
 // GPU driven rendering
 public:
+	inline void setBLASIndex(uint32 index) { blasIndex = index; }
+
 	void updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocators* gpuSceneAllocators);
 
 	void markToEvictFromGPUScene();
@@ -123,6 +126,8 @@ private:
 	Matrix                     prevModelMatrix;
 	int32                      transformDirtyCounter = 0; // Was a boolean, but modified to update prev model matrix.
 	bool                       bLodDirty             = false;
+
+	uint32                     blasIndex             = 0xffffffff;
 
 	GPUSceneResidency          gpuSceneResidency;
 };

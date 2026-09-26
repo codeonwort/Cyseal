@@ -334,8 +334,6 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 		std::vector<BLASInstanceUpdateDesc> updateDescs;
 		updateDescs.reserve(scene->totalDirtyTransforms);
 
-		uint32 currBlasIndex = 0; // #wip: Too implicit; more robust way?
-
 		for (size_t i = 0; i < scene->staticMeshes.size(); ++i)
 		{
 			StaticMeshProxy* staticMesh = scene->staticMeshes[i];
@@ -345,7 +343,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 				Float4x4 modelMatrix = staticMesh->getLocalToWorld(); // row-major
 
 				BLASInstanceUpdateDesc desc{};
-				desc.blasIndex = currBlasIndex;
+				desc.blasIndex = staticMesh->blasIndex;
 				desc.instanceIndex = 0;
 				memcpy(desc.instanceTransform[0], modelMatrix.m[0], sizeof(float) * 4);
 				memcpy(desc.instanceTransform[1], modelMatrix.m[1], sizeof(float) * 4);
@@ -353,7 +351,6 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			
 				updateDescs.emplace_back(desc);
 			}
-			currBlasIndex += 1;
 		}
 		for (size_t i = 0; i < scene->instancedStaticMeshes.size(); ++i)
 		{
@@ -365,7 +362,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 					Float4x4 modelMatrix = ism->getLocalToWorld(instanceIndex);
 
 					BLASInstanceUpdateDesc desc{};
-					desc.blasIndex = currBlasIndex;
+					desc.blasIndex = ism->blasIndex;
 					desc.instanceIndex = instanceIndex;
 					memcpy(desc.instanceTransform[0], modelMatrix.m[0], sizeof(float) * 4);
 					memcpy(desc.instanceTransform[1], modelMatrix.m[1], sizeof(float) * 4);
@@ -374,7 +371,6 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 					updateDescs.emplace_back(desc);
 				}
 			}
-			currBlasIndex += 1;
 		}
 		if (updateDescs.size() > 0)
 		{
