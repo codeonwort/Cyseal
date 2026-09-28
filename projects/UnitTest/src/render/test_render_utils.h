@@ -62,6 +62,15 @@ namespace render_test
 	/// <returns></returns>
 	bool saveRgba32fImage(const wchar_t* filepath, float* rgba32fImage, uint32 width, uint32 height);
 
+	/// @brief Generates a diff image between reference and actual images.
+	/// @param refImagePath 
+	/// @param actualImagePath 
+	/// @param actualImage 
+	/// @param width 
+	/// @param height 
+	/// @return 
+	bool diffAndSaveRgba8uiImage(const wchar_t* refImagePath, const wchar_t* actualImagePath, uint8* actualImage, uint32 width, uint32 height);
+
 	/// <summary>
 	/// Generates all combinations of specified configs. (yeah the name includes permutation but actually it's combination)
 	/// </summary>
