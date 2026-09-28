@@ -5,28 +5,6 @@
 #include "memory/custom_new_delete.h"
 #include "memory/mem_alloc.h"
 
-static uint32 packVertexCountAndStride(uint32 count, uint32 stride)
-{
-	CHECK(count < (1 << 24));
-	CHECK(stride < (1 << 10));
-	return (stride << 24) | count;
-}
-
-static uint32 packIndexSizeAndFormat(uint32 size, EPixelFormat format)
-{
-	CHECK(size < (1 << 30));
-
-	uint32 formatId = 0;
-	switch (format)
-	{
-		case EPixelFormat::R16_UINT: formatId = 0b10; break;
-		case EPixelFormat::R32_UINT: formatId = 0b11; break;
-		default: CHECK_NO_ENTRY();
-	}
-	
-	return (formatId << 30) | size;
-}
-
 static GPUSceneItem createGPUSceneItem(const StaticMeshSection& section, uint32 transformIndex, uint32 materialIndex)
 {
 	VertexBuffer* posBuffer = section.positionBuffer->getGPUResource().get();
@@ -39,12 +17,13 @@ static GPUSceneItem createGPUSceneItem(const StaticMeshSection& section, uint32 
 		.localMaxBounds                  = section.localBounds.maxBounds,
 		.nonPositionBufferOffset         = (uint32)nonPosBuffer->getBufferOffsetInBytes(),
 		.indexBufferOffset               = (uint32)ixBuffer->getBufferOffsetInBytes(),
-		.positionCountAndStridePacked    = packVertexCountAndStride(posBuffer->getVertexCount(), posBuffer->getBufferStrideInBytes()),
-		.nonPositionCountAndStridePacked = packVertexCountAndStride(nonPosBuffer->getVertexCount(), nonPosBuffer->getBufferStrideInBytes()),
-		.indexSizeAndFormatPacked        = packIndexSizeAndFormat(ixBuffer->getBufferSizeInBytes(), ixBuffer->getIndexFormat()),
+		.positionCountAndStridePacked    = static_mesh::packVertexCountAndStride(posBuffer->getVertexCount(), posBuffer->getBufferStrideInBytes()),
+		.nonPositionCountAndStridePacked = static_mesh::packVertexCountAndStride(nonPosBuffer->getVertexCount(), nonPosBuffer->getBufferStrideInBytes()),
+		.indexSizeAndFormatPacked        = static_mesh::packIndexSizeAndFormat(ixBuffer->getBufferSizeInBytes(), ixBuffer->getIndexFormat()),
 		.indexCount                      = ixBuffer->getIndexCount(),
 		.transformIndex                  = transformIndex,
 		.materialIndex                   = materialIndex,
+		.instanceCount                   = 1,
 		.flags                           = GPUSceneItem::FlagBits::IsValid,
 	};
 }
@@ -70,14 +49,11 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 
 	const std::vector<StaticMeshSection>& sections = LODs[activeLOD].sections;
 	const size_t numSections = sections.size();
+	const bool bIsTransformDirty = isTransformDirty();
 
 	if (gpuSceneResidency.phase == EGPUResidencyPhase::Allocated)
 	{
-		if (bLodDirty)
-		{
-			gpuSceneResidency.phase = EGPUResidencyPhase::NeedToReallocate;
-		}
-		else if (isTransformDirty())
+		if (bLodDirty || bIsTransformDirty)
 		{
 			gpuSceneResidency.phase = EGPUResidencyPhase::NeedToUpdate;
 		}
@@ -106,10 +82,11 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 				}
 				// Allocate transform.
 				{
-					gpuSceneResidency.transformIndex = gpuSceneAllocators->transformIndexAllocator.allocate();
+					gpuSceneResidency.transformIndexStart = gpuSceneAllocators->transformIndexAllocator.allocate();
+					gpuSceneResidency.transformIndexCount = 1;
 
 					GPUSceneTransformCommand cmd{
-						.transformIndex   = gpuSceneResidency.transformIndex,
+						.transformIndex   = gpuSceneResidency.transformIndexStart,
 						.localToWorld     = transform.getMatrix(),
 						.prevLocalToWorld = prevModelMatrix,
 					};
@@ -130,10 +107,11 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 
 					GPUSceneAllocCommand allocCmd{
 						.sceneItemIndex = gpuSceneResidency.itemIndexStart + (uint32)i,
-						.sceneItem      = createGPUSceneItem(section, gpuSceneResidency.transformIndex, materialIndex),
+						.sceneItem      = createGPUSceneItem(section, gpuSceneResidency.transformIndexStart, materialIndex),
 					};
 					sceneProxy->gpuSceneAllocCommands.emplace_back(allocCmd);
 				}
+				// Change the phase.
 				gpuSceneResidency.phase = EGPUResidencyPhase::Allocated;
 			}
 			break;
@@ -141,72 +119,78 @@ void StaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocat
 			// Do nothing.
 			break;
 		case EGPUResidencyPhase::NeedToEvict:
-			// Deallocate things per section.
-			for (size_t i = 0; i < numSections; ++i)
 			{
-				const uint32 itemIx = gpuSceneResidency.itemIndexStart + (uint32)i;
-				
-				GPUSceneEvictCommand cmd{
-					.sceneItemIndex = itemIx
-				};
-				sceneProxy->gpuSceneEvictCommands.emplace_back(cmd);
+				// Deallocate things per section.
+				for (size_t i = 0; i < numSections; ++i)
+				{
+					const uint32 itemIx = gpuSceneResidency.itemIndexStart + (uint32)i;
+
+					GPUSceneEvictCommand cmd{
+						.sceneItemIndex = itemIx
+					};
+					sceneProxy->gpuSceneEvictCommands.emplace_back(cmd);
+				}
+
+				gpuSceneAllocators->itemIndexAllocator.deallocateChunk(gpuSceneResidency.itemIndexStart, gpuSceneResidency.itemIndexCount);
+				gpuSceneAllocators->transformIndexAllocator.deallocate(gpuSceneResidency.transformIndexStart);
+
+				gpuSceneResidency.itemIndexStart = 0xffffffff;
+				gpuSceneResidency.itemIndexCount = 0;
+				gpuSceneResidency.transformIndexStart = 0xffffffff;
+				gpuSceneResidency.transformIndexCount = 0;
+
+				// Change the phase.
+				gpuSceneResidency.phase = EGPUResidencyPhase::NotAllocated;
 			}
-
-			gpuSceneAllocators->itemIndexAllocator.deallocateChunk(gpuSceneResidency.itemIndexStart, gpuSceneResidency.itemIndexCount);
-			gpuSceneAllocators->transformIndexAllocator.deallocate(gpuSceneResidency.transformIndex);
-
-			gpuSceneResidency.phase = EGPUResidencyPhase::NotAllocated;
-			gpuSceneResidency.itemIndexStart = 0xffffffff;
-			gpuSceneResidency.itemIndexCount = 0;
-			gpuSceneResidency.transformIndex = 0xffffffff;
-			break;
-		case EGPUResidencyPhase::NeedToReallocate:
-			// Deallocate things per section.
-			for (size_t i = 0; i < gpuSceneResidency.itemIndexCount; ++i)
-			{
-				const uint32 itemIx = gpuSceneResidency.itemIndexStart + (uint32)i;
-
-				GPUSceneEvictCommand cmd{
-					.sceneItemIndex = itemIx
-				};
-				sceneProxy->gpuSceneEvictCommands.emplace_back(cmd);
-			}
-			gpuSceneAllocators->itemIndexAllocator.deallocateChunk(gpuSceneResidency.itemIndexStart, gpuSceneResidency.itemIndexCount);
-
-			// Each transform index is unique for each static mesh, so no need to reallocate. //
-			
-			// Allocate things per section.
-			gpuSceneResidency.itemIndexStart = gpuSceneAllocators->itemIndexAllocator.allocateChunk((uint32)numSections);
-			gpuSceneResidency.itemIndexCount = (uint32)numSections;
-			for (size_t i = 0; i < numSections; ++i)
-			{
-				const StaticMeshSection& section = sections[i];
-				MaterialAsset* const materialAsset = section.material.get();
-				WeakPtr<MaterialAsset> materialAssetPtr = WeakPtr<MaterialAsset>(section.material);
-
-				uint32 materialIndex;
-				gpuSceneAllocators->materialIndexAllocator.queryAsset(materialAssetPtr, &materialIndex);
-				CHECK(materialIndex != GPUSceneIndexAllocator::INVALID_INDEX);
-
-				GPUSceneAllocCommand allocCmd{
-					.sceneItemIndex = gpuSceneResidency.itemIndexStart + (uint32)i,
-					.sceneItem      = createGPUSceneItem(section, gpuSceneResidency.transformIndex, materialIndex),
-				};
-				sceneProxy->gpuSceneAllocCommands.emplace_back(allocCmd);
-			}
-			gpuSceneResidency.phase = EGPUResidencyPhase::Allocated;
 			break;
 		case EGPUResidencyPhase::NeedToUpdate:
-			if (isTransformDirty())
 			{
-				GPUSceneTransformCommand cmd{
-					.transformIndex   = gpuSceneResidency.transformIndex,
-					.localToWorld     = transform.getMatrix(),
-					.prevLocalToWorld = prevModelMatrix,
-				};
-				sceneProxy->gpuSceneTransformCommands.emplace_back(cmd);
+				if (bLodDirty)
+				{
+					// Deallocate things per section.
+					for (size_t i = 0; i < gpuSceneResidency.itemIndexCount; ++i)
+					{
+						const uint32 itemIx = gpuSceneResidency.itemIndexStart + (uint32)i;
+
+						GPUSceneEvictCommand cmd{
+							.sceneItemIndex = itemIx
+						};
+						sceneProxy->gpuSceneEvictCommands.emplace_back(cmd);
+					}
+					gpuSceneAllocators->itemIndexAllocator.deallocateChunk(gpuSceneResidency.itemIndexStart, gpuSceneResidency.itemIndexCount);
+
+					// Allocate things per section.
+					gpuSceneResidency.itemIndexStart = gpuSceneAllocators->itemIndexAllocator.allocateChunk((uint32)numSections);
+					gpuSceneResidency.itemIndexCount = (uint32)numSections;
+					for (size_t i = 0; i < numSections; ++i)
+					{
+						const StaticMeshSection& section = sections[i];
+						MaterialAsset* const materialAsset = section.material.get();
+						WeakPtr<MaterialAsset> materialAssetPtr = WeakPtr<MaterialAsset>(section.material);
+
+						uint32 materialIndex;
+						gpuSceneAllocators->materialIndexAllocator.queryAsset(materialAssetPtr, &materialIndex);
+						CHECK(materialIndex != GPUSceneIndexAllocator::INVALID_INDEX);
+
+						GPUSceneAllocCommand allocCmd{
+							.sceneItemIndex = gpuSceneResidency.itemIndexStart + (uint32)i,
+							.sceneItem      = createGPUSceneItem(section, gpuSceneResidency.transformIndexStart, materialIndex),
+						};
+						sceneProxy->gpuSceneAllocCommands.emplace_back(allocCmd);
+					}
+				}
+				if (bIsTransformDirty)
+				{
+					GPUSceneTransformCommand cmd{
+						.transformIndex   = gpuSceneResidency.transformIndexStart,
+						.localToWorld     = transform.getMatrix(),
+						.prevLocalToWorld = prevModelMatrix,
+					};
+					sceneProxy->gpuSceneTransformCommands.emplace_back(cmd);
+				}
+				// Change the phase.
+				gpuSceneResidency.phase = EGPUResidencyPhase::Allocated;
 			}
-			gpuSceneResidency.phase = EGPUResidencyPhase::Allocated;
 			break;
 		default:
 			CHECK_NO_ENTRY();
@@ -229,6 +213,7 @@ StaticMeshProxy* StaticMesh::createStaticMeshProxy(StackAllocator* allocator) co
 	proxy->prevLocalToWorld = prevModelMatrix;
 	proxy->bTransformDirty  = isTransformDirty();
 	proxy->bLodDirty        = bLodDirty;
+	proxy->blasIndex        = blasIndex;
 
 	return proxy;
 }

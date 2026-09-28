@@ -60,7 +60,8 @@ void DecodeVisBufferPass::decodeVisBuffer(
 			EBarrierSync::DEPTH_STENCIL, EBarrierAccess::DEPTH_STENCIL_READ, EBarrierLayout::DepthStencilRead,
 			passInput.sceneDepthTexture, BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None
 		},
-		TextureBarrierAuto::toShaderResource(passInput.visBufferTexture, EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toShaderResource(passInput.visBufferTextures[0], EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toShaderResource(passInput.visBufferTextures[1], EBarrierSync::COMPUTE_SHADING),
 		TextureBarrierAuto::toUnorderedAccess(passInput.barycentricTexture, EBarrierSync::COMPUTE_SHADING),
 		TextureBarrierAuto::toUnorderedAccess(passInput.visGBuffers[0], EBarrierSync::COMPUTE_SHADING),
 		TextureBarrierAuto::toUnorderedAccess(passInput.visGBuffers[1], EBarrierSync::COMPUTE_SHADING),
@@ -80,7 +81,8 @@ void DecodeVisBufferPass::decodeVisBuffer(
 	SPT.structuredBuffer("transformBuffer", passInput.gpuScene->getTransformBufferSRV());
 	SPT.structuredBuffer("materialBuffer", materialDesc.materialBufferSRV);
 	SPT.texture("sceneDepthTexture", passInput.sceneDepthSRV);
-	SPT.texture("visBufferTexture", passInput.visBufferSRV);
+	SPT.texture("visBuffer0Texture", passInput.visBufferSRVs[0]);
+	SPT.texture("visBuffer1Texture", passInput.visBufferSRVs[1]);
 	SPT.texture("albedoTextures", materialDesc.srvHeap, 0, materialDesc.srvCount);
 	SPT.rwTexture("rwBarycentricTexture", passInput.barycentricUAV);
 	SPT.rwTexture("rwVisGBuffer0Texture", passInput.visGBufferUAVs[0]);

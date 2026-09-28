@@ -122,6 +122,8 @@
     <ClInclude Include="src\memory\mem_alloc.h" />
     <ClInclude Include="src\pch.h" />
     <ClInclude Include="src\render\base_pass.h" />
+    <ClInclude Include="src\render\instanced_static_mesh.h" />
+    <ClInclude Include="src\render\static_mesh_common.h" />
     <ClInclude Include="src\render\svgf_pass.h" />
     <ClInclude Include="src\render\buffer_visualization.h" />
     <ClInclude Include="src\render\combine_lighting_pass.h" />
@@ -251,6 +253,7 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="src\render\base_pass.cpp" />
+    <ClCompile Include="src\render\instanced_static_mesh.cpp" />
     <ClCompile Include="src\render\svgf_pass.cpp" />
     <ClCompile Include="src\render\buffer_visualization.cpp" />
     <ClCompile Include="src\render\combine_lighting_pass.cpp" />

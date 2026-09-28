@@ -678,22 +678,13 @@ void PathTracingPass::resizeHitGroupShaderTable(uint32 resourceIndex, const Scen
 		device->createRaytracingShaderTable(
 			RTPSO.get(), totalRecords, sizeof(RootArguments), L"PathTracing_HitGroupShaderTable"));
 
-	const uint32 numStaticMeshes = (uint32)scene->staticMeshes.size();
-	uint32 recordIx = 0;
-	for (uint32 meshIx = 0; meshIx < numStaticMeshes; ++meshIx)
+	for (uint32 i = 0; i < totalRecords; ++i)
 	{
-		const uint32 numSections = (uint32)scene->staticMeshes[meshIx]->getSections().size();
-		for (uint32 sectionIx = 0; sectionIx < numSections; ++sectionIx)
-		{
-			RootArguments rootArguments{
-				.pushConstants = ClosestHitPushConstants{
-					.objectID = recordIx
-				}
-			};
+		RootArguments rootArguments{
+			.pushConstants = ClosestHitPushConstants{ .objectID = i }
+		};
 
-			hitGroupShaderTable[resourceIndex]->uploadRecord(recordIx, PATH_TRACING_HIT_GROUP_NAME, &rootArguments, sizeof(rootArguments));
-			++recordIx;
-		}
+		hitGroupShaderTable[resourceIndex]->uploadRecord(i, PATH_TRACING_HIT_GROUP_NAME, &rootArguments, sizeof(rootArguments));
 	}
 
 	CYLOG(LogPathTracing, Log, L"Resize hit group shader table [%u]: %u records", resourceIndex, totalRecords);

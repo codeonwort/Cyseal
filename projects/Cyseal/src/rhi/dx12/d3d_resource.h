@@ -48,7 +48,7 @@ public:
 
 	virtual ShaderResourceView* getSRV() const override;
 
-	void initialize(uint32 numBLAS);
+	void initialize(uint32 totalBLASInstances, uint32 numBLAS);
 
 	void buildBLAS(
 		ID3D12GraphicsCommandList4* commandList,
@@ -91,14 +91,18 @@ private:
 	D3DDevice* device = nullptr;
 	UniquePtr<D3DShaderResourceView> srv;
 
-	uint32 totalBLAS = 0;
+	uint32 totalBLASInstances = 0;
+	uint32 totalBLASDescs = 0;
 	std::vector<WRL::ComPtr<ID3D12Resource>> blasResourceArray;
 	std::vector<WRL::ComPtr<ID3D12Resource>> blasScratchResourceArray;
+	std::vector<bool> blasAlreadyBuiltArray;
 
 	D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAGS tlasBuildFlags = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_NONE;
 	WRL::ComPtr<ID3D12Resource> tlasResource;
 	WRL::ComPtr<ID3D12Resource> tlasScratchResource;
 
 	WRL::ComPtr<ID3D12Resource> instanceDescBuffer;
-	uint8* instanceDescMapPtr = nullptr;
+	uint8* instanceDescMapPtrStart = nullptr;
+	uint8* instanceDescMapPtrCurr = nullptr;
+	std::vector<uint8*> instanceDescMapPtrPerBLAS;
 };

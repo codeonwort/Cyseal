@@ -10,6 +10,7 @@
 #include <vector>
 
 class StaticMesh;
+class InstancedStaticMesh;
 class SceneProxy;
 class MaterialAsset;
 
@@ -19,15 +20,21 @@ class Scene
 public:
 	~Scene();
 
+	// Methods should be called before creating a scene proxy.
 	void updateMeshLODs(const Camera& camera, const RendererOptions& rendererOptions);
+	void reassignBLASIndicesForRebuild();
 
+	// A renderer uses scene proxy, not the scene itself, for rendering.
 	SceneProxy* createProxy();
 
 	void addStaticMesh(StaticMesh* staticMesh);
-
 	void removeStaticMesh(StaticMesh* staticMesh);
-
 	void clearStaticMeshes();
+
+	void addInstancedStaticMesh(InstancedStaticMesh* instancedStaticMesh);
+	void removeInstancedStaticMesh(InstancedStaticMesh* instancedStaticMesh);
+	void clearInstancedStaticMeshes();
+
 	void clearSkybox();
 
 public:
@@ -36,10 +43,12 @@ public:
 
 private:
 	std::vector<StaticMesh*> staticMeshes;
+	std::vector<InstancedStaticMesh*> instancedStaticMeshes;
 	bool bRebuildGPUScene = false;
 	bool bRebuildRaytracingScene = false;
 
 	std::vector<StaticMesh*> staticMeshesToRemove;
+	std::vector<InstancedStaticMesh*> instancedStaticMeshesToRemove;
 
 	GPUSceneAllocators gpuSceneAllocators;
 };

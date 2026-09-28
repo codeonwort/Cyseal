@@ -1,30 +1,11 @@
 #pragma once
 
 #include "core/core_minimal.h"
-#include "core/smart_pointer.h"
-#include "geometry/transform.h"
-#include "world/gpu_resource_asset.h"
-#include "world/material_asset.h"
-
-#include <vector>
+#include "static_mesh_common.h"
 
 class SceneProxy;
 class StackAllocator;
 class GPUSceneAllocators;
-
-struct StaticMeshSection
-{
-	SharedPtr<VertexBufferAsset> positionBuffer;
-	SharedPtr<VertexBufferAsset> nonPositionBuffer;
-	SharedPtr<IndexBufferAsset>  indexBuffer;
-	SharedPtr<MaterialAsset>     material;
-	AABB                         localBounds;
-};
-
-struct StaticMeshLOD
-{
-	std::vector<StaticMeshSection> sections;
-};
 
 struct StaticMeshProxy
 {
@@ -34,6 +15,7 @@ struct StaticMeshProxy
 	Matrix               prevLocalToWorld;
 	bool                 bTransformDirty;
 	bool                 bLodDirty;
+	uint32               blasIndex;
 
 	inline const std::vector<StaticMeshSection>& getSections() const { return lod->sections; }
 	inline const Matrix& getLocalToWorld() const { return localToWorld; }
@@ -45,13 +27,10 @@ struct StaticMeshProxy
 class StaticMesh
 {
 public:
-	~StaticMesh();
+	virtual ~StaticMesh();
 
-	void updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocators* gpuSceneItemIndexAllocator);
-	void markToEvictFromGPUScene();
-	inline bool isMarkedToBeEvictedFromGPUScene() const { return gpuSceneResidency.phase == EGPUResidencyPhase::NeedToEvict; }
-	StaticMeshProxy* createStaticMeshProxy(StackAllocator* allocator) const;
-
+// Mesh data management
+public:
 	void addSection(
 		uint32 lod,
 		SharedPtr<VertexBufferAsset> positionBuffer,
@@ -108,17 +87,21 @@ public:
 	{
 		transformDirtyCounter -= 1;
 		if (transformDirtyCounter < 0) transformDirtyCounter = 0;
+
 		bLodDirty = false;
 	}
 
-private:
-	std::vector<StaticMeshLOD> LODs;
-	uint32 activeLOD = 0;
+// GPU driven rendering
+public:
+	inline void setBLASIndex(uint32 index) { blasIndex = index; }
 
-	Transform transform;
-	Matrix prevModelMatrix;
-	int32 transformDirtyCounter = 0; // Was a boolean, but modified to update prev model matrix.
-	bool bLodDirty = false;
+	void updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSceneAllocators* gpuSceneAllocators);
+
+	void markToEvictFromGPUScene();
+
+	inline bool isMarkedToBeEvictedFromGPUScene() const { return gpuSceneResidency.phase == EGPUResidencyPhase::NeedToEvict; }
+
+	StaticMeshProxy* createStaticMeshProxy(StackAllocator* allocator) const;
 
 private:
 	enum class EGPUResidencyPhase : uint32
@@ -126,14 +109,26 @@ private:
 		NotAllocated     = 0,
 		Allocated        = 1,
 		NeedToEvict      = 2, // Allocated but need to evict.
-		NeedToReallocate = 3, // Allocated but need to evict and allocate again. (e.g., LOD change)
-		NeedToUpdate     = 4, // Allocated but need to update in-place. (e.g., transform change)
+		NeedToUpdate     = 3, // Allocated but need to update LOD or transforms.
 	};
 	struct GPUSceneResidency
 	{
-		EGPUResidencyPhase phase = EGPUResidencyPhase::NotAllocated;
-		uint32 itemIndexStart = 0xffffffff, itemIndexCount = 0;
-		uint32 transformIndex = 0xffffffff; // All items in this static mesh share the same transform.
+		EGPUResidencyPhase phase               = EGPUResidencyPhase::NotAllocated;
+		uint32             itemIndexStart      = 0xffffffff;
+		uint32             itemIndexCount      = 0;
+		uint32             transformIndexStart = 0xffffffff;
+		uint32             transformIndexCount = 0;
 	};
-	GPUSceneResidency gpuSceneResidency;
+
+	std::vector<StaticMeshLOD> LODs;
+	uint32                     activeLOD             = 0;
+
+	Transform                  transform;
+	Matrix                     prevModelMatrix;
+	int32                      transformDirtyCounter = 0; // Was a boolean, but modified to update prev model matrix.
+	bool                       bLodDirty             = false;
+
+	uint32                     blasIndex             = 0xffffffff;
+
+	GPUSceneResidency          gpuSceneResidency;
 };

@@ -9,6 +9,7 @@
 #include <vector>
 
 struct StaticMeshProxy;
+struct InstancedStaticMeshProxy;
 class StackAllocator;
 
 // Render thread version of scene representation.
@@ -18,24 +19,27 @@ class SceneProxy
 public:
 	~SceneProxy();
 
-	DirectionalLight              sun;
-	SharedPtr<Texture>            skyboxTexture;
-	std::vector<StaticMeshProxy*> staticMeshes;
+	DirectionalLight                       sun;
+	SharedPtr<Texture>                     skyboxTexture;
+	std::vector<StaticMeshProxy*>          staticMeshes;
+	std::vector<InstancedStaticMeshProxy*> instancedStaticMeshes;
 
 	bool   bRebuildGPUScene        = false;
 	bool   bRebuildRaytracingScene = false;
-
-	uint32 totalMeshSectionsLOD0   = 0; // All LOD0 mesh sections of all static meshes in the scene.
+	
+	uint32 totalMeshSectionsLOD0 = 0; // All LOD0 mesh sections of all static meshes in the scene.
+	uint32 totalDirtyTransforms = 0; // Static meshes + each instance in instanced static meshes considered.
 	std::vector<uint32> sceneItemsPerPipeline; // index = pipeline free number
 
-	uint32 gpuSceneItemMinValidIndex = 0xffffffff;
-	uint32 gpuSceneItemMaxValidIndex = 0xffffffff;
+	uint32 gpuSceneItemMinValidIndex      = 0xffffffff;
+	uint32 gpuSceneItemMaxValidIndex      = 0xffffffff;
 	uint32 gpuSceneTransformMinValidIndex = 0xffffffff;
 	uint32 gpuSceneTransformMaxValidIndex = 0xffffffff;
-	uint32 gpuSceneMaterialMinValidIndex = 0xffffffff;
-	uint32 gpuSceneMaterialMaxValidIndex = 0xffffffff;
+	uint32 gpuSceneMaterialMinValidIndex  = 0xffffffff;
+	uint32 gpuSceneMaterialMaxValidIndex  = 0xffffffff;
 
 	StackAllocator* staticMeshProxyAllocator;
+	StackAllocator* instancedStaticMeshProxyAllocator;
 
 public:
 	inline bool hasAnyGPUSceneCommands() const

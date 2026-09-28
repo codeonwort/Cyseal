@@ -112,7 +112,8 @@ void BufferVisualization::renderVisualization(RenderCommandList* commandList, co
 	SPT.texture("indirectDiffuseMoment", passInput.indirectDiffuseMomentSRV);
 	SPT.texture("indirectSpecular", passInput.indirectSpecularSRV);
 	SPT.texture("velocityMap", passInput.velocityMapSRV);
-	SPT.texture("visibilityBuffer", passInput.visibilityBufferSRV);
+	SPT.texture("visibilityBuffer0", passInput.visibilityBufferSRVs[0]);
+	SPT.texture("visibilityBuffer1", passInput.visibilityBufferSRVs[1]);
 	SPT.texture("barycentricCoord", passInput.barycentricCoordSRV);
 	SPT.texture("visGBuffer0", passInput.visGbufferSRVs[0]);
 	SPT.texture("visGBuffer1", passInput.visGbufferSRVs[1]);

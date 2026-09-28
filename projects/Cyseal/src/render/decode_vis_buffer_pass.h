@@ -17,8 +17,8 @@ struct DecodeVisBufferPassInput
 	ConstantBufferView*     sceneUniformBuffer;
 	Texture*                sceneDepthTexture;
 	ShaderResourceView*     sceneDepthSRV;
-	Texture*                visBufferTexture;
-	ShaderResourceView*     visBufferSRV;
+	Texture*                visBufferTextures[NUM_VBUFFERS];
+	ShaderResourceView*     visBufferSRVs[NUM_VBUFFERS];
 	Texture*                barycentricTexture;
 	UnorderedAccessView*    barycentricUAV;
 	Texture*                visGBuffers[NUM_GBUFFERS];

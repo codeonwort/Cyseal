@@ -54,23 +54,19 @@ struct RaytracingGeometryDesc
 };
 
 // D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC
+// A desc yields a single BLAS, but the BLAS is instanced once for a static mesh and multiple times for an instanced static mesh.
 struct BLASInstanceInitDesc
 {
-	BLASInstanceInitDesc()
-	{
-		::memset(instanceTransform, 0, sizeof(instanceTransform));
-		instanceTransform[0][0] = 1.0f;
-		instanceTransform[1][1] = 1.0f;
-		instanceTransform[2][2] = 1.0f;
-	}
-
 	std::vector<RaytracingGeometryDesc> geomDescs;
-	float instanceTransform[3][4];
+	std::vector<Float4x4> instanceTransforms;
+
+	inline uint32 getInstanceCount() const { return (uint32)instanceTransforms.size(); }
 };
 
 struct BLASInstanceUpdateDesc
 {
 	uint32 blasIndex;
+	uint32 instanceIndex;
 	float instanceTransform[3][4];
 };
 

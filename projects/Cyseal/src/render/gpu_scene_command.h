@@ -7,7 +7,8 @@ struct GPUSceneItem
 {
 	enum class FlagBits : uint32
 	{
-		IsValid = 1 << 0, // If false, this item should be ignored when accessed from gpu scene buffer on GPU.
+		IsValid    = 1 << 0, // If false, this item should be ignored when accessed from gpu scene buffer on GPU.
+		Instancing = 1 << 1, // If true, this item is instanced.
 	};
 
 	vec3     localMinBounds;
@@ -24,6 +25,11 @@ struct GPUSceneItem
 	uint32   indexCount;
 	uint32   transformIndex; // transformBuffer[gpuSceneItem.transformIndex]
 	uint32   materialIndex; // materialBuffer[gpuSceneItem.materialIndex]
+	uint32   instanceCount; // 1 if standard static mesh, >= 1 if instanced.
+
+	uint32   _pad0;
+	uint32   _pad1;
+	uint32   _pad2;
 	FlagBits flags;
 };
 ENUM_CLASS_FLAGS(GPUSceneItem::FlagBits);

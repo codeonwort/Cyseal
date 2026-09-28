@@ -37,7 +37,7 @@ Texture2D                           shadowMask      : register(t3);
 
 uint getObjectId() { return pushConstants.objectId; }
 GPUSceneItem getGPUSceneItem() { return gpuSceneBuffer[pushConstants.objectId]; }
-GPUSceneTransform getGPUSceneTransform(GPUSceneItem item) { return transformBuffer.Load(item.transformIndex); }
+GPUSceneTransform getGPUSceneTransform(GPUSceneItem item, uint instanceID) { return transformBuffer.Load(item.transformIndex + instanceID); }
 
 // ------------------------------------------------------------------------
 // Resource bindings (material-specific)
@@ -68,6 +68,7 @@ struct VertexInput
 struct Interpolants
 {
 	float4 svPosition : SV_POSITION;
+	nointerpolation uint instanceID : CUSTOM_INSTANCE_ID;
 
 	float3 positionLS : POSITION0;  // in local space
 	//float3 positionWS : POSITION1;  // in world space
@@ -75,16 +76,18 @@ struct Interpolants
 	float2 texcoord   : TEXCOORD0;
 };
 
-Interpolants mainVS(VertexInput input)
+Interpolants mainVS(VertexInput input, uint instanceID : SV_InstanceID)
 {
 	Interpolants output;
 
 	GPUSceneItem sceneItem = getGPUSceneItem();
-	GPUSceneTransform transform = getGPUSceneTransform(sceneItem);
+	GPUSceneTransform transform = getGPUSceneTransform(sceneItem, instanceID);
 	float4x4 localToWorld = transform.localToWorld;
 
 	float4x4 MVP = mul(localToWorld, sceneUniform.viewProjMatrix);
 	output.svPosition = mul(float4(input.position, 1.0), MVP);
+	
+	output.instanceID = instanceID;
 
 	output.positionLS = input.position;
 	//output.positionWS = mul(float4(input.position, 1.0), localToWorld).xyz;
@@ -110,18 +113,22 @@ void mainPS(Interpolants interpolants) {}
 
 struct PixelOutput
 {
-	uint visibility : SV_TARGET0;
+	uint visibility0 : SV_TARGET0;
+	uint visibility1 : SV_TARGET1;
 };
 
 PixelOutput mainPS(Interpolants interpolants, uint primID : SV_PrimitiveId)
 {
 	VisibilityBufferData unpacked;
 	unpacked.objectID = getObjectId();
+	unpacked.instanceID = interpolants.instanceID;
 	unpacked.primitiveID = primID;
-	uint packed = encodeVisibilityBuffer(unpacked);
+
+	uint2 packed = encodeVisibilityBuffer(unpacked);
 
 	PixelOutput output;
-	output.visibility = packed;
+	output.visibility0 = packed.x;
+	output.visibility1 = packed.y;
 	return output;
 }
 
@@ -145,7 +152,7 @@ struct PixelOutput
 PixelOutput mainPS(Interpolants interpolants)
 {
 	GPUSceneItem sceneItem = getGPUSceneItem();
-	GPUSceneTransform transform = getGPUSceneTransform(sceneItem);
+	GPUSceneTransform transform = getGPUSceneTransform(sceneItem, interpolants.instanceID);
 	Material material = getMaterial();
 
 	// Variables

@@ -149,20 +149,29 @@ float getLinearDepth(float2 screenUV, float sceneDepth, float4x4 projInv)
 // GPUScene
 
 // Should match with GPUSceneItem in gpu_scene_command.h
-#define GPU_SCENE_ITEM_FLAG_BIT_IS_VALID (1 << 0)
+#define GPU_SCENE_ITEM_FLAG_BIT_IS_VALID      (1 << 0)
+#define GPU_SCENE_ITEM_FLAG_BIT_INSTANCING    (1 << 1)
 struct GPUSceneItem
 {
 	float3   localMinBounds;
 	uint     positionBufferOffset;
+	
 	float3   localMaxBounds;
 	uint     nonPositionBufferOffset;
+	
 	uint     indexBufferOffset;
 	uint     positionSizeAndStridePacked;
 	uint     nonPositionSizeAndStridePacked;
 	uint     indexSizeAndFormatPacked;
+	
 	uint     indexCount;
 	uint     transformIndex;
 	uint     materialIndex;
+	uint     instanceCount;
+	
+	uint     _pad0;
+	uint     _pad1;
+	uint     _pad2;
 	uint     flags; // Bitflags of GPU_SCENE_ITEM_FLAG_BIT_...
 };
 struct GPUSceneTransform
@@ -209,26 +218,34 @@ struct SceneUniform
 // ---------------------------------------------------------
 // Visibility buffer
 
+// vbuffer0, from LSB to MSB
+#define VISIBILITY_BUFFER_INSTANCE_ID_BITS  16
+#define VISIBILITY_BUFFER_OBJECT_ID_BITS    16
+// vbuffer1, from LSB to MSB
 #define VISIBILITY_BUFFER_PRIMITIVE_ID_BITS 16
-#define VISIBILITY_BUFFER_PRIMITIVE_ID_MASK ((1 << VISIBILITY_BUFFER_PRIMITIVE_ID_BITS) - 1)
 
 struct VisibilityBufferData
 {
 	uint objectID;
+	uint instanceID;
 	uint primitiveID;
 };
 
-// Assumes that primitiveID < 65536.
-uint encodeVisibilityBuffer(VisibilityBufferData data)
+uint2 encodeVisibilityBuffer(VisibilityBufferData data)
 {
-	return (data.objectID << VISIBILITY_BUFFER_PRIMITIVE_ID_BITS) | (data.primitiveID & VISIBILITY_BUFFER_PRIMITIVE_ID_MASK);
+	uint2 packed = uint2(0, 0);
+	packed.x |= data.instanceID & ((1 << VISIBILITY_BUFFER_INSTANCE_ID_BITS) - 1);
+	packed.x |= (data.objectID & ((1 << VISIBILITY_BUFFER_OBJECT_ID_BITS) - 1)) << (VISIBILITY_BUFFER_INSTANCE_ID_BITS);
+	packed.y |= data.primitiveID & ((1 << VISIBILITY_BUFFER_PRIMITIVE_ID_BITS) - 1);
+	return packed;
 }
 
-VisibilityBufferData decodeVisibilityBuffer(uint packed)
+VisibilityBufferData decodeVisibilityBuffer(uint packed0, uint packed1)
 {
 	VisibilityBufferData unpacked;
-	unpacked.objectID = packed >> VISIBILITY_BUFFER_PRIMITIVE_ID_BITS;
-	unpacked.primitiveID = packed & VISIBILITY_BUFFER_PRIMITIVE_ID_MASK;
+	unpacked.objectID = packed0 >> (VISIBILITY_BUFFER_INSTANCE_ID_BITS);
+	unpacked.instanceID = packed0 & ((1 << VISIBILITY_BUFFER_INSTANCE_ID_BITS) - 1);
+	unpacked.primitiveID = packed1 & ((1 << VISIBILITY_BUFFER_PRIMITIVE_ID_BITS) - 1);
 	return unpacked;
 }
 

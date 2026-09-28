@@ -76,8 +76,6 @@ SamplerState skyboxSampler : register(s1, space0);
 SamplerState linearSampler : register(s2, space0);
 SamplerState pointSampler  : register(s3, space0);
 
-GPUSceneTransform getGPUSceneTransform(GPUSceneItem item) { return transformBuffer.Load(item.transformIndex); }
-
 // ---------------------------------------------------------
 // Local root signature (closest hit)
 
@@ -98,9 +96,9 @@ struct [raypayload] RayPayload
 	float  hitTime       : read(caller) : write(closesthit, miss);
 
 	float3 emission      : read(caller) : write(closesthit, miss);
-	uint   objectID      : read(caller) : write(closesthit, miss);
-
 	float  metalMask     : read(caller) : write(closesthit, miss);
+
+	uint   objectID      : read(caller) : write(closesthit, miss);
 	uint3  _pad0         : read()       : write();
 };
 
@@ -112,6 +110,7 @@ RayPayload createRayPayload()
 	payload.albedo        = float3(0, 0, 0);
 	payload.hitTime       = -1.0;
 	payload.emission      = float3(0, 0, 0);
+	payload.metalMask     = 0;
 	payload.objectID      = OBJECT_ID_NONE;
 	return payload;
 }
@@ -339,8 +338,9 @@ void MainRaygen()
 void MainClosestHit(inout RayPayload payload, in IntersectionAttributes attr)
 {
 	uint objectID = g_closestHitCB.objectID;
-	GPUSceneItem sceneItem = gpuSceneBuffer[objectID];
-	GPUSceneTransform transform = getGPUSceneTransform(sceneItem);
+	uint instanceID = InstanceID();
+	GPUSceneItem sceneItem = gpuSceneBuffer.Load(objectID);
+	GPUSceneTransform transform = transformBuffer.Load(sceneItem.transformIndex + instanceID);
 
 	hwrt::PrimitiveHitResult hitResult = hwrt::onPrimitiveHit(
 		PrimitiveIndex(), attr.barycentrics, sceneItem, transform, gVertexBuffer, gIndexBuffer);
@@ -356,8 +356,8 @@ void MainClosestHit(inout RayPayload payload, in IntersectionAttributes attr)
 	payload.albedo        = albedo;
 	payload.hitTime       = RayTCurrent();
 	payload.emission      = material.emission;
-	payload.objectID      = objectID;
 	payload.metalMask     = material.metalMask;
+	payload.objectID      = objectID;
 }
 
 [shader("miss")]

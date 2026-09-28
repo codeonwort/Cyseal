@@ -90,7 +90,7 @@ void writeDrawcall(uint sceneItemIx)
 	cmd.nonPositionBufferView = createVertexBufferView(sceneItem.nonPositionBufferOffset, sceneItem.nonPositionSizeAndStridePacked);
 	cmd.indexBufferView       = createIndexBufferView(sceneItem.indexBufferOffset, sceneItem.indexSizeAndFormatPacked);
 	cmd.drawIndexedArguments.IndexCountPerInstance = sceneItem.indexCount;
-	cmd.drawIndexedArguments.InstanceCount         = 1;
+	cmd.drawIndexedArguments.InstanceCount         = sceneItem.instanceCount;
 	cmd.drawIndexedArguments.StartIndexLocation    = 0;
 	cmd.drawIndexedArguments.BaseVertexLocation    = 0;
 	cmd.drawIndexedArguments.StartInstanceLocation = 0;

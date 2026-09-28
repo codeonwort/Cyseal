@@ -17,6 +17,7 @@
 
 #include "render/renderer_constants.h"
 #include "render/static_mesh.h"
+#include "render/instanced_static_mesh.h"
 #include "render/util/clear_resource_pass.h"
 #include "render/gpu_scene.h"
 #include "render/gpu_culling.h"
@@ -131,7 +132,7 @@ void SceneRenderer::initialize(RenderDevice* renderDevice)
 		gpuCulling->initialize(renderDevice, MAX_CULL_OPERATIONS);
 		svgfPass->initialize(renderDevice);
 		rayTracedShadowsPass->initialize(renderDevice);
-		depthPrepass->initialize(renderDevice, PF_visibilityBuffer);
+		depthPrepass->initialize(renderDevice);
 		decodeVisBufferPass->initialize(renderDevice);
 		basePass->initialize(renderDevice, PF_sceneColor, PF_gbuffers, NUM_GBUFFERS, PF_velocityMap);
 		hizPass->initialize(renderDevice);
@@ -152,7 +153,7 @@ void SceneRenderer::initialize(RenderDevice* renderDevice)
 
 void SceneRenderer::destroy()
 {
-	RT_visibilityBuffer.reset();
+	for (uint32 i = 0; i < NUM_VBUFFERS; ++i) RT_visibilityBuffers[i].reset();
 	RT_barycentricCoord.reset();
 	for (uint32 i = 0; i < NUM_GBUFFERS; ++i) RT_visGbuffers[i].reset();
 	RT_sceneColor.reset();
@@ -315,52 +316,16 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 	{
 		SCOPED_DRAW_EVENT(commandList, CreateRaytracingScene);
 
-		// Recreate every BLAS
+		// #todo-raytracing: Is it possible that some mesh proxies were created with non-LOD0,
+		// the accel structure is built with such geometries, and we don't rebuild it?
 		rebuildAccelerationStructure(commandList, scene);
-
-		GlobalBarrier globalBarrier = {
-			EBarrierSync::BUILD_RAYTRACING_ACCELERATION_STRUCTURE, EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING,
-			EBarrierAccess::RAYTRACING_ACCELERATION_STRUCTURE_WRITE, EBarrierAccess::RAYTRACING_ACCELERATION_STRUCTURE_READ
-		};
-		commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
 	}
 
 	if (bSupportsRaytracing && !scene->bRebuildRaytracingScene)
 	{
 		SCOPED_DRAW_EVENT(commandList, UpdateRaytracingScene);
 
-		std::vector<BLASInstanceUpdateDesc> updateDescs;
-		updateDescs.reserve(scene->staticMeshes.size());
-		for (size_t i = 0; i < scene->staticMeshes.size(); ++i)
-		{
-			StaticMeshProxy* staticMesh = scene->staticMeshes[i];
-			Float4x4 modelMatrix = staticMesh->getLocalToWorld(); // row-major
-
-			if (staticMesh->isTransformDirty() == false)
-			{
-				continue;
-			}
-
-			BLASInstanceUpdateDesc desc{};
-			memcpy(desc.instanceTransform[0], modelMatrix.m[0], sizeof(float) * 4);
-			memcpy(desc.instanceTransform[1], modelMatrix.m[1], sizeof(float) * 4);
-			memcpy(desc.instanceTransform[2], modelMatrix.m[2], sizeof(float) * 4);
-			desc.blasIndex = (uint32)i;
-			
-			updateDescs.emplace_back(desc);
-		}
-		if (updateDescs.size() > 0)
-		{
-			// Keep all BLAS geometries and only update transforms of BLAS instances.
-			// #todo-async-compute: Building accel structure can be moved to async compute pipeline.
-			accelStructure->rebuildTLAS(commandList, (uint32)updateDescs.size(), updateDescs.data());
-		}
-
-		GlobalBarrier globalBarrier = {
-			EBarrierSync::BUILD_RAYTRACING_ACCELERATION_STRUCTURE, EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING,
-			EBarrierAccess::RAYTRACING_ACCELERATION_STRUCTURE_WRITE, EBarrierAccess::RAYTRACING_ACCELERATION_STRUCTURE_READ
-		};
-		commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
+		refitAccelerationStructure(commandList, scene);
 	}
 
 	if (bRenderDepthPrepass)
@@ -368,10 +333,8 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 		SCOPED_DRAW_EVENT(commandList, DepthPrepass);
 
 		TextureBarrierAuto barriers[] = {
-			{
-				EBarrierSync::RENDER_TARGET, EBarrierAccess::RENDER_TARGET, EBarrierLayout::RenderTarget,
-				RT_visibilityBuffer.get(), BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None,
-			},
+			TextureBarrierAuto::toRenderTarget(RT_visibilityBuffers[0].get()),
+			TextureBarrierAuto::toRenderTarget(RT_visibilityBuffers[1].get()),
 			{
 				EBarrierSync::DEPTH_STENCIL, EBarrierAccess::DEPTH_STENCIL_WRITE, EBarrierLayout::DepthStencilWrite,
 				RT_sceneDepth.get(), BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None,
@@ -382,9 +345,9 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 		if (bRenderVisibilityBuffer)
 		{
 			float clearColor[] = { 0.0f, 0.0f, 0.0f, 0.0f }; // RT format is R32_UINT but we can pass only floats. It's zero so no problem here.
-			RenderTargetView* RTVs[] = { visibilityBufferRTV.get() };
+			RenderTargetView* RTVs[] = { visibilityBufferRTVs[0].get(), visibilityBufferRTVs[1].get() };
 			commandList->omSetRenderTargets(_countof(RTVs), RTVs, sceneDepthDSV.get());
-			commandList->clearRenderTargetView(RTVs[0], clearColor);
+			for (uint32 i = 0; i < _countof(RTVs); ++i) commandList->clearRenderTargetView(RTVs[i], clearColor);
 			commandList->clearDepthStencilView(sceneDepthDSV.get(), EDepthClearFlags::DEPTH_STENCIL, getDeviceFarDepth(), 0);
 		}
 		else
@@ -417,8 +380,8 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			.sceneUniformBuffer = sceneUniformCBV,
 			.sceneDepthTexture  = RT_sceneDepth.get(),
 			.sceneDepthSRV      = sceneDepthSRV.get(),
-			.visBufferTexture   = RT_visibilityBuffer.get(),
-			.visBufferSRV       = visibilityBufferSRV.get(),
+			.visBufferTextures  = { RT_visibilityBuffers[0].get(), RT_visibilityBuffers[1].get() },
+			.visBufferSRVs      = { visibilityBufferSRVs[0].get(), visibilityBufferSRVs[1].get() },
 			.barycentricTexture = RT_barycentricCoord.get(),
 			.barycentricUAV     = barycentricCoordUAV.get(),
 			.visGBuffers        = { RT_visGbuffers[0].get(), RT_visGbuffers[1].get(), RT_visGbuffers[2].get() },
@@ -965,7 +928,8 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			TextureBarrierAuto::toShaderResource(RT_indirectDiffuse.get(), EBarrierSync::PIXEL_SHADING),
 			TextureBarrierAuto::toShaderResource(RT_indirectSpecular.get(), EBarrierSync::PIXEL_SHADING),
 			TextureBarrierAuto::toShaderResource(RT_velocityMap.get(), EBarrierSync::PIXEL_SHADING),
-			TextureBarrierAuto::toShaderResource(RT_visibilityBuffer.get(), EBarrierSync::PIXEL_SHADING),
+			TextureBarrierAuto::toShaderResource(RT_visibilityBuffers[0].get(), EBarrierSync::PIXEL_SHADING),
+			TextureBarrierAuto::toShaderResource(RT_visibilityBuffers[1].get(), EBarrierSync::PIXEL_SHADING),
 			TextureBarrierAuto::toShaderResource(RT_barycentricCoord.get(), EBarrierSync::PIXEL_SHADING),
 			TextureBarrierAuto::toShaderResource(RT_visGbuffers[0].get(), EBarrierSync::PIXEL_SHADING),
 			TextureBarrierAuto::toShaderResource(RT_visGbuffers[1].get(), EBarrierSync::PIXEL_SHADING),
@@ -999,7 +963,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			.indirectSpecularSRV       = bRenderIndirectSpecular ? indirectSpecularSRV.get() : grey2DSRV.get(),
 			.velocityMapSRV            = velocityMapSRV.get(),
 			.visibilityBufferDebugMode = renderOptions.visibilityBufferDebugMode,
-			.visibilityBufferSRV       = visibilityBufferSRV.get(),
+			.visibilityBufferSRVs      = { visibilityBufferSRVs[0].get(), visibilityBufferSRVs[1].get() },
 			.barycentricCoordSRV       = barycentricCoordSRV.get(),
 			.visGbufferSRVs            = { visGbufferSRVs[0].get(), visGbufferSRVs[1].get(), visGbufferSRVs[2].get() },
 			.opticalFlowVectorXSRV     = bRenderFrameGeneration ? frameGenPassOutput.opticalFlowMotionVectorFieldSRVs[0] : grey2DSRV.get(),
@@ -1187,35 +1151,42 @@ void SceneRenderer::recreateSceneTextures(uint32 sceneWidth, uint32 sceneHeight)
 		}
 	};
 
-	cleanup(RT_visibilityBuffer.release());
-	RT_visibilityBuffer = UniquePtr<Texture>(device->createTexture(
-		TextureCreateParams::texture2D(
-			PF_visibilityBuffer,
-			ETextureAccessFlags::RTV | ETextureAccessFlags::SRV,
-			sceneWidth, sceneHeight, 1, 1, 0)));
-	RT_visibilityBuffer->setDebugName(L"RT_VisibilityBuffer");
-	visibilityBufferSRV = UniquePtr<ShaderResourceView>(device->createSRV(RT_visibilityBuffer.get(),
-		ShaderResourceViewDesc{
-			.format              = RT_visibilityBuffer->getCreateParams().format,
-			.viewDimension       = ESRVDimension::Texture2D,
-			.texture2D           = Texture2DSRVDesc{
-				.mostDetailedMip = 0,
-				.mipLevels       = RT_visibilityBuffer->getCreateParams().mipLevels,
-				.planeSlice      = 0,
-				.minLODClamp     = 0.0f,
-			},
-		}
-	));
-	visibilityBufferRTV = UniquePtr<RenderTargetView>(device->createRTV(RT_visibilityBuffer.get(),
-		RenderTargetViewDesc{
-			.format            = RT_visibilityBuffer->getCreateParams().format,
-			.viewDimension     = ERTVDimension::Texture2D,
-			.texture2D         = Texture2DRTVDesc{
-				.mipSlice      = 0,
-				.planeSlice    = 0,
-			},
-		}
-	));
+	for (size_t i = 0; i < _countof(RT_visibilityBuffers); ++i)
+	{
+		cleanup(RT_visibilityBuffers[i].release());
+		RT_visibilityBuffers[i] = UniquePtr<Texture>(device->createTexture(
+			TextureCreateParams::texture2D(
+				PF_visibilityBuffers[i],
+				ETextureAccessFlags::RTV | ETextureAccessFlags::SRV,
+				sceneWidth, sceneHeight, 1, 1, 0)));
+
+		wchar_t texName[64];
+		std::swprintf(texName, _countof(texName), L"RT_VisibilityBuffer_%u", (uint32)i);
+		RT_visibilityBuffers[i]->setDebugName(texName);
+
+		visibilityBufferSRVs[i] = UniquePtr<ShaderResourceView>(device->createSRV(RT_visibilityBuffers[i].get(),
+			ShaderResourceViewDesc{
+				.format              = RT_visibilityBuffers[i]->getCreateParams().format,
+				.viewDimension       = ESRVDimension::Texture2D,
+				.texture2D           = Texture2DSRVDesc{
+					.mostDetailedMip = 0,
+					.mipLevels       = RT_visibilityBuffers[i]->getCreateParams().mipLevels,
+					.planeSlice      = 0,
+					.minLODClamp     = 0.0f,
+				},
+			}
+		));
+		visibilityBufferRTVs[i] = UniquePtr<RenderTargetView>(device->createRTV(RT_visibilityBuffers[i].get(),
+			RenderTargetViewDesc{
+				.format            = RT_visibilityBuffers[i]->getCreateParams().format,
+				.viewDimension     = ERTVDimension::Texture2D,
+				.texture2D         = Texture2DRTVDesc{
+					.mipSlice      = 0,
+					.planeSlice    = 0,
+				},
+			}
+		));
+	}
 
 	cleanup(RT_barycentricCoord.release());
 	RT_barycentricCoord = UniquePtr<Texture>(device->createTexture(
@@ -1793,18 +1764,21 @@ void SceneRenderer::rebuildAccelerationStructure(RenderCommandList* commandList,
 	// - Each BLAS contains all sections of each StaticMesh.
 
 	const uint32 numStaticMeshes = (uint32)scene->staticMeshes.size();
+	const uint32 numInstancedStaticMeshes = (uint32)scene->instancedStaticMeshes.size();
+	std::vector<BLASInstanceInitDesc> blasDescArray(numStaticMeshes + numInstancedStaticMeshes);
 
-	// Prepare BLAS instances.
-	std::vector<BLASInstanceInitDesc> blasDescArray(numStaticMeshes);
+	uint32 totalBLASInstances = numStaticMeshes; // Increased later for each instanced static mesh.
+	uint32 currDescIndex = 0;
+
 	for (uint32 staticMeshIndex = 0; staticMeshIndex < numStaticMeshes; ++staticMeshIndex)
 	{
 		StaticMeshProxy* staticMesh = scene->staticMeshes[staticMeshIndex];
-		BLASInstanceInitDesc& blasDesc = blasDescArray[staticMeshIndex];
+		BLASInstanceInitDesc& blasDesc = blasDescArray[currDescIndex++];
 
-		Float4x4 modelMatrix = staticMesh->getLocalToWorld(); // row-major
-		memcpy(blasDesc.instanceTransform[0], modelMatrix.m[0], sizeof(float) * 4);
-		memcpy(blasDesc.instanceTransform[1], modelMatrix.m[1], sizeof(float) * 4);
-		memcpy(blasDesc.instanceTransform[2], modelMatrix.m[2], sizeof(float) * 4);
+		blasDesc.geomDescs.reserve(staticMesh->getSections().size());
+		blasDesc.instanceTransforms.resize(1);
+
+		blasDesc.instanceTransforms[0] = Float4x4(staticMesh->getLocalToWorld());
 
 		for (const StaticMeshSection& section : staticMesh->getSections())
 		{
@@ -1833,10 +1807,112 @@ void SceneRenderer::rebuildAccelerationStructure(RenderCommandList* commandList,
 		}
 	}
 
+	for (uint32 ismIndex = 0; ismIndex < numInstancedStaticMeshes; ++ismIndex)
+	{
+		InstancedStaticMeshProxy* ism = scene->instancedStaticMeshes[ismIndex];
+		BLASInstanceInitDesc& blasDesc = blasDescArray[currDescIndex++];
+
+		totalBLASInstances += ism->instanceCount;
+
+		blasDesc.geomDescs.reserve(ism->getSections().size());
+		blasDesc.instanceTransforms.resize(ism->instanceCount);
+
+		for (uint32 instanceIndex = 0; instanceIndex < ism->instanceCount; ++instanceIndex)
+		{
+			blasDesc.instanceTransforms[instanceIndex] = Float4x4(ism->localToWorldArray[instanceIndex]);
+		}
+
+		for (const StaticMeshSection& section : ism->getSections())
+		{
+			VertexBuffer* vertexBuffer = section.positionBuffer->getGPUResource().get();
+			IndexBuffer* indexBuffer = section.indexBuffer->getGPUResource().get();
+
+			RaytracingGeometryDesc geomDesc{};
+			geomDesc.type = ERaytracingGeometryType::Triangles;
+			geomDesc.triangles.indexFormat = indexBuffer->getIndexFormat();
+			geomDesc.triangles.vertexFormat = EPixelFormat::R32G32B32_FLOAT;
+			geomDesc.triangles.indexCount = indexBuffer->getIndexCount();
+			geomDesc.triangles.vertexCount = vertexBuffer->getVertexCount();
+			geomDesc.triangles.indexBuffer = indexBuffer;
+			geomDesc.triangles.vertexBuffer = vertexBuffer;
+
+			geomDesc.flags = ERaytracingGeometryFlags::Opaque;
+
+			blasDesc.geomDescs.emplace_back(geomDesc);
+		}
+	}
+
 	if (accelStructure != nullptr) commandList->enqueueDeferredDealloc(accelStructure.release());
-	// Build acceleration structure.
+
 	accelStructure = UniquePtr<AccelerationStructure>(
-		commandList->buildRaytracingAccelerationStructure((uint32)blasDescArray.size(), blasDescArray.data()));
+		commandList->buildRaytracingAccelerationStructure(totalBLASInstances, (uint32)blasDescArray.size(), blasDescArray.data()));
+
+	GlobalBarrier globalBarrier = {
+		EBarrierSync::BUILD_RAYTRACING_ACCELERATION_STRUCTURE, EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING,
+		EBarrierAccess::RAYTRACING_ACCELERATION_STRUCTURE_WRITE, EBarrierAccess::RAYTRACING_ACCELERATION_STRUCTURE_READ
+	};
+	commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
+}
+
+void SceneRenderer::refitAccelerationStructure(RenderCommandList* commandList, const SceneProxy* scene)
+{
+	if (scene->totalDirtyTransforms == 0) return;
+
+	std::vector<BLASInstanceUpdateDesc> updateDescs;
+	updateDescs.reserve(scene->totalDirtyTransforms);
+
+	for (size_t i = 0; i < scene->staticMeshes.size(); ++i)
+	{
+		StaticMeshProxy* staticMesh = scene->staticMeshes[i];
+
+		if (staticMesh->isTransformDirty())
+		{
+			Float4x4 modelMatrix = staticMesh->getLocalToWorld(); // row-major
+
+			BLASInstanceUpdateDesc desc{};
+			desc.blasIndex = staticMesh->blasIndex;
+			desc.instanceIndex = 0;
+			memcpy(desc.instanceTransform[0], modelMatrix.m[0], sizeof(float) * 4);
+			memcpy(desc.instanceTransform[1], modelMatrix.m[1], sizeof(float) * 4);
+			memcpy(desc.instanceTransform[2], modelMatrix.m[2], sizeof(float) * 4);
+			
+			updateDescs.emplace_back(desc);
+		}
+	}
+
+	for (size_t i = 0; i < scene->instancedStaticMeshes.size(); ++i)
+	{
+		InstancedStaticMeshProxy* ism = scene->instancedStaticMeshes[i];
+		for (uint32 instanceIndex = 0; instanceIndex < ism->instanceCount; ++instanceIndex)
+		{
+			if (ism->isTransformDirty(instanceIndex))
+			{
+				Float4x4 modelMatrix = ism->getLocalToWorld(instanceIndex);
+
+				BLASInstanceUpdateDesc desc{};
+				desc.blasIndex = ism->blasIndex;
+				desc.instanceIndex = instanceIndex;
+				memcpy(desc.instanceTransform[0], modelMatrix.m[0], sizeof(float) * 4);
+				memcpy(desc.instanceTransform[1], modelMatrix.m[1], sizeof(float) * 4);
+				memcpy(desc.instanceTransform[2], modelMatrix.m[2], sizeof(float) * 4);
+
+				updateDescs.emplace_back(desc);
+			}
+		}
+	}
+
+	if (updateDescs.size() > 0)
+	{
+		// Keep all BLAS geometries and only update transforms of BLAS instances.
+		// #todo-async-compute: Building accel structure can be moved to async compute pipeline.
+		accelStructure->rebuildTLAS(commandList, (uint32)updateDescs.size(), updateDescs.data());
+
+		GlobalBarrier globalBarrier = {
+			EBarrierSync::BUILD_RAYTRACING_ACCELERATION_STRUCTURE, EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING,
+			EBarrierAccess::RAYTRACING_ACCELERATION_STRUCTURE_WRITE, EBarrierAccess::RAYTRACING_ACCELERATION_STRUCTURE_READ
+		};
+		commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
+	}
 }
 
 void SceneRenderer::createFinalBlitRTV(RenderCommandList* commandList, const RendererOptions& renderOptions)

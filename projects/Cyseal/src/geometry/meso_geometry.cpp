@@ -4,6 +4,7 @@
 #include "rhi/vertex_buffer_pool.h"
 #include "rhi/buffer.h"
 #include "render/static_mesh.h"
+#include "render/instanced_static_mesh.h"
 #include "world/gpu_resource_asset.h"
 
 // See VISIBILITY_BUFFER_PRIMITIVE_ID_BITS.
@@ -143,6 +144,18 @@ void MesoGeometryAssets::addStaticMeshSections(StaticMesh* mesh, uint32 lod, con
 {
 	for (size_t i = 0; i < assets.numMeso(); ++i)
 	{
+		mesh->addSection(lod,
+			assets.positionBufferAsset,
+			assets.nonPositionBufferAsset,
+			assets.indexBufferAsset[i],
+			material,
+			assets.localBounds[i]);
+	}
+}
+
+void MesoGeometryAssets::addInstancedStaticMeshSections(InstancedStaticMesh* mesh, uint32 lod, const MesoGeometryAssets& assets, SharedPtr<MaterialAsset> material)
+{
+	for (size_t i = 0; i < assets.numMeso(); ++i) {
 		mesh->addSection(lod,
 			assets.positionBufferAsset,
 			assets.nonPositionBufferAsset,

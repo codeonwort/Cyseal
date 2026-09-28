@@ -96,7 +96,17 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 		sceneItem.localMaxBounds,
 		transform.localToWorld);
 	
-	bool bInFrustum = hitTest_AABB_frustum(worldBounds, pushConstants.cameraFrustum);
+	bool bShouldDraw = true;
+	
+	if ((sceneItem.flags & GPU_SCENE_ITEM_FLAG_BIT_INSTANCING) != 0)
+	{
+		// #todo-instancing: How to cull instanced static meshes???
+	}
+	else
+	{
+		bool bInFrustum = hitTest_AABB_frustum(worldBounds, pushConstants.cameraFrustum);
+		bShouldDraw = bShouldDraw && bInFrustum;
+	}
 	
 #if 1
 	// #todo-barrier: Without it, gpu culling does not work properly on AMD Radeon RX 6700 XT.
@@ -106,7 +116,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	DeviceMemoryBarrier();
 #endif
 
-	if (bInFrustum)
+	if (bShouldDraw)
 	{
 		uint nextItemIndex;
 		InterlockedAdd(culledDrawCounterBuffer[0], 1, nextItemIndex);
