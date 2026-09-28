@@ -428,6 +428,11 @@ namespace UnitTest
 				if (errors[i] != 0) numInvalidImages += 1;
 #endif
 				render_test::saveRgba8uiImage(actualTag.data(), image.data(), actualImage.width, actualImage.height);
+
+				if (errors[i] != 0)
+				{
+					render_test::diffAndSaveRgba8uiImage(refTag.data(), actualTag.data(), image.data(), actualImage.width, actualImage.height);
+				}
 			}
 
 			std::wstring assertMsg = ToString(errors);
