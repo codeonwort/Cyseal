@@ -31,6 +31,7 @@
 #define WINDOW_TYPE          EWindowType::WINDOWED
 #define RAYTRACING_TIER      ERaytracingTier::MaxTier
 
+#define START_WORLD          EWorldIndex::World1
 // Camera position and direction can be overriden by world.
 #define CAMERA_POSITION      vec3(50.0f, 0.0f, 30.0f)
 #define CAMERA_LOOKAT        vec3(50.0f, 0.0f, 0.0f)
@@ -119,6 +120,8 @@ bool TestApplication::onInitialize()
 	newViewportHeight = getWindowHeight();
 
 	resetSceneAndCamera();
+
+	appState.currentWorldIndex = (int32)START_WORLD;
 
 	world = createWorldInstance((EWorldIndex)appState.currentWorldIndex);
 	world->preinitialize(&scene, &camera, &appState);
