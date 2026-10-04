@@ -10,6 +10,7 @@
 #include "rhi/texture_manager.h"
 #include "render/material.h"
 #include "render/static_mesh.h"
+#include "render/instanced_static_mesh.h"
 #include "geometry/primitive.h"
 #include "geometry/meso_geometry.h"
 #include "world/gpu_resource_asset.h"
@@ -22,10 +23,6 @@
 #include <filesystem>
 
 DEFINE_LOG_CATEGORY_STATIC(LogPBRT);
-
-// #todo-pbrt-object: Support instanced static mesh.
-// I don't have it, so creating one StaticMesh for each inst desc, but it causes abysmal performance drop for sanmiguel scene.
-#define ENABLE_PBRT_OBJECT_INSTANCE 0
 
 // -------------------------------------
 // PBRT4Scene
@@ -66,7 +63,7 @@ PBRT4Scene::ToCyseal PBRT4Scene::toCyseal(PBRT4Scene* pbrtScene)
 	StaticMesh* pbrtMesh = toStaticMesh(pbrtScene->triangleMeshes, pbrtScene->plyMeshes, fallbackMaterial);
 	ret.rootObjects.push_back(pbrtMesh);
 
-#if ENABLE_PBRT_OBJECT_INSTANCE
+	// Represents as InstancedStaticMesh.
 	for (auto& obj : pbrtScene->objectInstances)
 	{
 		if (obj.instanceTransforms.size() == 0)
@@ -74,40 +71,41 @@ PBRT4Scene::ToCyseal PBRT4Scene::toCyseal(PBRT4Scene* pbrtScene)
 			CYLOG(LogPBRT, Error, L"Object %S was declared but never instantiated", obj.objectName.c_str());
 			continue;
 		}
-		StaticMesh* proto = nullptr;
+
+		InstancedStaticMesh* ism = new InstancedStaticMesh((uint32)obj.instanceTransforms.size());
+
+		std::vector<Geometry*> geometries;
+		std::vector<SharedPtr<MaterialAsset>> materials;
+		toGeometriesAndMaterials(obj.triangleMeshes, obj.plyMeshes, fallbackMaterial, geometries, materials);
+		for (size_t i = 0; i < geometries.size(); ++i)
+		{
+			MesoGeometryAssets geomAssets = MesoGeometryAssets::createFrom(geometries[i]);
+			MesoGeometryAssets::addInstancedStaticMeshSections(ism, 0, geomAssets, materials[i]);
+		}
+
 		for (size_t i = 0; i < obj.instanceTransforms.size(); ++i)
 		{
-			if (i == 0)
-			{
-				proto = toStaticMesh(obj.triangleMeshes, obj.plyMeshes, fallbackMaterial);
-				ret.instancedObjects.push_back(proto);
-			}
-			else
-			{
-				StaticMesh* inst = new StaticMesh;
-				for (const auto& section : proto->getSections(0 /*LOD*/))
-				{
-					inst->addSection(0, section.positionBuffer, section.nonPositionBuffer, section.indexBuffer, section.material, section.localBounds);
-				}
-				ret.instancedObjects.push_back(inst);
-			}
+			Transform T = Transform::fromModelMatrix(obj.instanceTransforms[i]);
+			ism->setInstanceTransform((uint32)i, T);
 		}
+
+		ret.instancedObjects.push_back(ism);
 	}
-#endif
 
 	return ret;
 }
 
-StaticMesh* PBRT4Scene::toStaticMesh(std::vector<PBRT4TriangleMesh>& triangleMeshes, std::vector<PLYMesh*>& plyMeshes, const SharedPtr<MaterialAsset>& fallbackMaterial)
+void PBRT4Scene::toGeometriesAndMaterials(std::vector<PBRT4TriangleMesh>& triangleMeshes, std::vector<PLYMesh*>& plyMeshes, const SharedPtr<MaterialAsset>& fallbackMaterial,
+	std::vector<Geometry*>& outGeometries, std::vector<SharedPtr<MaterialAsset>>& outMaterials)
 {
 	const size_t numTriangleMeshes = triangleMeshes.size();
 	const size_t numPbrtMeshes = plyMeshes.size();
 	const size_t totalSubMeshes = numTriangleMeshes + numPbrtMeshes;
-	std::vector<Geometry*> pbrtGeometries(totalSubMeshes, nullptr);
-	std::vector<SharedPtr<MaterialAsset>> subMaterials(totalSubMeshes, nullptr);
+	outGeometries.resize(totalSubMeshes, nullptr);
+	outMaterials.resize(totalSubMeshes, nullptr);
 	for (size_t i = 0; i < totalSubMeshes; ++i)
 	{
-		Geometry* pbrtGeometry = pbrtGeometries[i] = new Geometry;
+		Geometry* pbrtGeometry = outGeometries[i] = new Geometry;
 
 		if (i < numTriangleMeshes)
 		{
@@ -120,7 +118,7 @@ StaticMesh* PBRT4Scene::toStaticMesh(std::vector<PBRT4TriangleMesh>& triangleMes
 			pbrtGeometry->recalculateNormals();
 			pbrtGeometry->finalize();
 
-			subMaterials[i] = triMesh.material;
+			outMaterials[i] = (triMesh.material != nullptr) ? triMesh.material : fallbackMaterial;
 		}
 		else
 		{
@@ -133,16 +131,22 @@ StaticMesh* PBRT4Scene::toStaticMesh(std::vector<PBRT4TriangleMesh>& triangleMes
 			pbrtGeometry->recalculateNormals();
 			pbrtGeometry->finalize();
 
-			subMaterials[i] = plyMesh->material;
+			outMaterials[i] = (plyMesh->material != nullptr) ? plyMesh->material : fallbackMaterial;
 		}
 	}
+}
+
+StaticMesh* PBRT4Scene::toStaticMesh(std::vector<PBRT4TriangleMesh>& triangleMeshes, std::vector<PLYMesh*>& plyMeshes, const SharedPtr<MaterialAsset>& fallbackMaterial)
+{
+	std::vector<Geometry*> pbrtGeometries;
+	std::vector<SharedPtr<MaterialAsset>> subMaterials;
+	toGeometriesAndMaterials(triangleMeshes, plyMeshes, fallbackMaterial, pbrtGeometries, subMaterials);
 
 	StaticMesh* staticMesh = new StaticMesh;
-	for (size_t i = 0; i < totalSubMeshes; ++i)
+	for (size_t i = 0; i < pbrtGeometries.size(); ++i)
 	{
-		auto material = (subMaterials[i] != nullptr) ? subMaterials[i] : fallbackMaterial;
 		MesoGeometryAssets geomAssets = MesoGeometryAssets::createFrom(pbrtGeometries[i]);
-		MesoGeometryAssets::addStaticMeshSections(staticMesh, 0, geomAssets, material);
+		MesoGeometryAssets::addStaticMeshSections(staticMesh, 0, geomAssets, subMaterials[i]);
 	}
 
 	return staticMesh;

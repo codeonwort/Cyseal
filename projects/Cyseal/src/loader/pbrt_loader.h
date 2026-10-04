@@ -13,6 +13,8 @@
 
 class PLYMesh;
 class StaticMesh;
+class InstancedStaticMesh;
+struct Geometry;
 
 struct PBRT4TriangleMesh
 {
@@ -53,9 +55,11 @@ public:
 	struct ToCyseal
 	{
 		std::vector<StaticMesh*> rootObjects;
-		std::vector<StaticMesh*> instancedObjects;
+		std::vector<InstancedStaticMesh*> instancedObjects;
 	};
 	static ToCyseal toCyseal(PBRT4Scene* inoutPbrtScene);
+	static void toGeometriesAndMaterials(std::vector<PBRT4TriangleMesh>& inoutTriangleMeshes, std::vector<PLYMesh*>& inoutPlyMeshes, const SharedPtr<MaterialAsset>& fallbackMaterial,
+		std::vector<Geometry*>& outGeometries, std::vector<SharedPtr<MaterialAsset>>& outMaterials);
 	static StaticMesh* toStaticMesh(std::vector<PBRT4TriangleMesh>& inoutTriangleMeshes, std::vector<PLYMesh*>& inoutPlyMeshes, const SharedPtr<MaterialAsset>& fallbackMaterial);
 };
 
