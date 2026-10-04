@@ -37,8 +37,9 @@ private:
 
 	uint32 pbrtLoadDelay = 0;
 	std::vector<StaticMesh*> pbrtMeshes;
-	std::vector<StaticMesh*> pbrtInstancedMeshes;
+	std::vector<InstancedStaticMesh*> pbrtInstancedMeshes;
 	std::vector<StaticMesh*> pbrtMeshesToDelete;
+	std::vector<InstancedStaticMesh*> pbrtInstancedMeshesToDelete;
 
 	float cameraAnimTimer = 0.0f;
 	std::vector<class MaterialAsset*> pbrtEmissives; // For PBRT bedroom only

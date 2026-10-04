@@ -5,6 +5,7 @@
 #include "rhi/vertex_buffer_pool.h"
 #include "rhi/texture_manager.h"
 #include "render/static_mesh.h"
+#include "render/instanced_static_mesh.h"
 #include "render/material.h"
 #include "geometry/primitive.h"
 #include "geometry/procedural.h"
@@ -117,11 +118,10 @@ void World1::onInitialize()
 
 void World1::onTick(float deltaSeconds)
 {
-	for (StaticMesh* sm : pbrtMeshesToDelete)
-	{
-		delete sm;
-	}
+	for (StaticMesh* sm : pbrtMeshesToDelete) delete sm;
+	for (InstancedStaticMesh* ism : pbrtInstancedMeshesToDelete) delete ism;
 	pbrtMeshesToDelete.clear();
+	pbrtInstancedMeshesToDelete.clear();
 
 	// Animate meshes.
 	if (appState->rendererOptions.pathTracing == EPathTracingMode::Disabled)
@@ -509,13 +509,13 @@ void World1::createPbrtResources()
 		}
 
 		pbrtInstancedMeshes = std::move(ret.instancedObjects);
-		for (StaticMesh* pbrtInst : pbrtInstancedMeshes)
+		for (InstancedStaticMesh* pbrtInst : pbrtInstancedMeshes)
 		{
 			pbrtInst->setPosition(modelDesc.position);
 			pbrtInst->setScale(modelDesc.scale);
 			pbrtInst->setRotation(modelDesc.axis, modelDesc.angle);
 
-			scene->addStaticMesh(pbrtInst);
+			scene->addInstancedStaticMesh(pbrtInst);
 		}
 
 		ENQUEUE_RENDER_COMMAND(DeallocPbrtScene)(
@@ -532,7 +532,7 @@ void World1::deletePbrtResources(bool bImmediate)
 	if (bImmediate)
 	{
 		for (StaticMesh* pbrtMesh : pbrtMeshes) delete pbrtMesh;
-		for (StaticMesh* pbrtInst : pbrtInstancedMeshes) delete pbrtInst;
+		for (InstancedStaticMesh* pbrtInst : pbrtInstancedMeshes) delete pbrtInst;
 	}
 	else
 	{
@@ -541,10 +541,10 @@ void World1::deletePbrtResources(bool bImmediate)
 			scene->removeStaticMesh(pbrtMesh);
 			pbrtMeshesToDelete.push_back(pbrtMesh);
 		}
-		for (StaticMesh* pbrtInst : pbrtInstancedMeshes)
+		for (InstancedStaticMesh* pbrtInst : pbrtInstancedMeshes)
 		{
-			scene->removeStaticMesh(pbrtInst);
-			pbrtMeshesToDelete.push_back(pbrtInst);
+			scene->removeInstancedStaticMesh(pbrtInst);
+			pbrtInstancedMeshesToDelete.push_back(pbrtInst);
 		}
 	}
 	pbrtMeshes.clear();

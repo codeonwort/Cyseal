@@ -7,9 +7,15 @@ class vec3
 {
 
 public:
-	float x;
-	float y;
-	float z;
+#pragma warning(push)
+#pragma warning(disable : 4201)
+	union
+	{
+		struct { float x, y, z; };
+		float data[3];
+	};
+#pragma warning(default : 4201)
+#pragma warning(pop)
 
 public:
 	vec3() : vec3(0.0f, 0.0f, 0.0f) {}
