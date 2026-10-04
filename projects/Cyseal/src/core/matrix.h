@@ -41,6 +41,11 @@ public:
 
 	Matrix transpose() const;
 
+	inline void copyFrom(const Matrix& other)
+	{
+		memcpy_s(m, sizeof(m), other.m, sizeof(m));
+	}
+
 	inline void copyFrom(float* data)
 	{
 		memcpy_s(m, sizeof(m), data, sizeof(m));
