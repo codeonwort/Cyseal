@@ -6,6 +6,9 @@
 // Traditional Scale-Rotation-Translation matrix
 class Transform
 {
+public:
+	// Assumes the matrix represents a rigid transform that only contains position, scale, and rotation.
+	static Transform fromModelMatrix(const Matrix& M);
 
 public:
 	Transform()
@@ -18,6 +21,7 @@ public:
 
 	void setPosition(const vec3& newPosition);
 
+	void setRotation(const quaternion& quat);
 	void setRotation(const vec3& axis, float angleInDegrees);
 	// Combined with current rotation.
 	void appendRotation(const vec3& axis, float angleInDegrees);

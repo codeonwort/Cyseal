@@ -10,10 +10,15 @@ class quaternion
 {
 
 public:
-	float x;
-	float y;
-	float z;
-	float w;
+#pragma warning(push)
+#pragma warning(disable : 4201)
+	union
+	{
+		struct { float x, y, z, w; };
+		float data[4];
+	};
+#pragma warning(default : 4201)
+#pragma warning(pop)
 
 	quaternion()
 		: x(0.0f), y(0.0f), z(0.0f), w(1.0f)
