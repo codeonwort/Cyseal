@@ -97,14 +97,18 @@ void D3DSwapChain::resize(uint32 newWidth, uint32 newHeight)
 
 	for (auto i = 0; i < SWAP_CHAIN_BUFFER_COUNT; ++i)
 	{
+		backBufferRTVs[i].reset();
 		swapChainBuffers[i]->setRawResource(nullptr);
+
 		rawSwapChainBuffers[i].Reset();
 	}
-	rawSwapChain->ResizeBuffers(
+
+	HRESULT hRet = rawSwapChain->ResizeBuffers(
 		SWAP_CHAIN_BUFFER_COUNT,
 		newWidth, newHeight,
 		into_d3d::pixelFormat(backbufferFormat),
-		(DXGI_SWAP_CHAIN_FLAG)0);
+		DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING);
+	HR(hRet);
 
 	createSwapchainImages();
 }

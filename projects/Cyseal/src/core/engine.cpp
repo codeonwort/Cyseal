@@ -251,6 +251,11 @@ bool CysealEngine::setDisplayResolution(uint32 newWidth, uint32 newHeight)
 
 	if (renderDevice->isHeadless()) return false;
 
+	// #todo-swapchain: I think I'm explicitly not doing any GPU work at this point
+	// (world tick -> swapchain resize -> execute renderer -> GPU work -> fence wait)
+	// but apparently there is...? Let's just flush the queue here.
+	renderDevice->flushCommandQueue();
+
 	void* hwnd = createParams.renderDevice.swapChainParams.nativeWindowHandle;
 	renderDevice->recreateSwapChain(hwnd, newWidth, newHeight);
 
