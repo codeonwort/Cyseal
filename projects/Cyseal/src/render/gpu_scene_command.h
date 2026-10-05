@@ -24,6 +24,7 @@ struct GPUSceneItem
 
 	uint32   indexCount;
 	uint32   transformIndex; // transformBuffer[gpuSceneItem.transformIndex]
+	// #wip: Replace with materialBufferOffset?
 	uint32   materialIndex; // materialBuffer[gpuSceneItem.materialIndex]
 	uint32   instanceCount; // 1 if standard static mesh, >= 1 if instanced.
 

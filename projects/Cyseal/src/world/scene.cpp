@@ -37,15 +37,15 @@ static MaterialConstants createMaterialConstants(MaterialAsset* material)
 	MaterialConstants constants{};
 	if (material != nullptr)
 	{
+		constants.materialID         = (uint32)material->getMaterialID();
+		constants.pipelineFreeNumber = material->getPipelineFreeNumber();
+		constants.pipelineKey        = material->getPipelineKey();
 		constants.albedoMultiplier   = material->getAlbedoMultiplier();
 		constants.roughness          = material->getRoughness();
 		constants.emission           = material->getEmission();
 		constants.metalMask          = material->getMetalMask();
-		constants.materialID         = (uint32)material->getMaterialID();
-		constants.indexOfRefraction  = material->getIndexOfRefraction();
-		constants.pipelineFreeNumber = material->getPipelineFreeNumber();
 		constants.transmittance      = material->getTransmittance();
-		constants.pipelineKey        = material->getPipelineKey();
+		constants.indexOfRefraction  = material->getIndexOfRefraction();
 	}
 	// Filled by GPUScene when processing gpu scene commands.
 	constants.albedoTextureIndex    = 0xffffffff;
