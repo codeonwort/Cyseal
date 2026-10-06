@@ -70,6 +70,7 @@ static void buildShaderParameterTable(
 		appendParameters(dstTable.rwBuffers,              srcTable.rwBuffers,              d3dShader);
 		appendParameters(dstTable.structuredBuffers,      srcTable.structuredBuffers,      d3dShader);
 		appendParameters(dstTable.byteAddressBuffers,     srcTable.byteAddressBuffers,     d3dShader);
+		appendParameters(dstTable.rwByteAddressBuffers,   srcTable.rwByteAddressBuffers,   d3dShader);
 		appendParameters(dstTable.textures,               srcTable.textures,               d3dShader);
 		appendParameters(dstTable.samplers,               srcTable.samplers,               d3dShader);
 		appendParameters(dstTable.accelerationStructures, srcTable.accelerationStructures, d3dShader);
@@ -214,6 +215,25 @@ static void createRootSignatureFromParameterTable(
 		{
 			D3D12_DESCRIPTOR_RANGE descriptor{
 				.RangeType          = D3D12_DESCRIPTOR_RANGE_TYPE_SRV,
+				.NumDescriptors     = param.numDescriptors,
+				.BaseShaderRegister = param.registerSlot,
+				.RegisterSpace      = param.registerSpace,
+				.OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND,
+			};
+			descriptorRanges.emplace_back(descriptor);
+
+			rootParameters[p].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+			rootParameters[p].DescriptorTable.NumDescriptorRanges = 1;
+			rootParameters[p].DescriptorTable.pDescriptorRanges = lastDescriptorPtr(descriptorRanges);
+			rootParameters[p].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+
+			param.rootParameterIndex = p;
+			++p;
+		}
+		for (auto& param : parameterTable.rwByteAddressBuffers)
+		{
+			D3D12_DESCRIPTOR_RANGE descriptor{
+				.RangeType          = D3D12_DESCRIPTOR_RANGE_TYPE_UAV,
 				.NumDescriptors     = param.numDescriptors,
 				.BaseShaderRegister = param.registerSlot,
 				.RegisterSpace      = param.registerSpace,
@@ -374,6 +394,7 @@ static void createShaderParameterHashMap(std::map<std::string, const D3DShaderPa
 	build(parameterTable.rwBuffers);
 	build(parameterTable.structuredBuffers);
 	build(parameterTable.byteAddressBuffers);
+	build(parameterTable.rwByteAddressBuffers);
 	build(parameterTable.textures);
 	build(parameterTable.accelerationStructures);
 	build(parameterTable.samplers);

@@ -323,7 +323,7 @@ void D3DShaderStage::addToShaderParameterTable(const D3D12_SHADER_INPUT_BIND_DES
 			parameterTable.byteAddressBuffers.emplace_back(parameter);
 			break;
 		case D3D_SIT_UAV_RWBYTEADDRESS: // RWByteAddressBuffer
-			CHECK_NO_ENTRY();
+			parameterTable.rwByteAddressBuffers.emplace_back(parameter);
 			break;
 		case D3D_SIT_UAV_APPEND_STRUCTURED: // AppendStructuredBuffer
 			CHECK_NO_ENTRY();
