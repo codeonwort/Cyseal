@@ -11,47 +11,11 @@
 #include "gpu_resource.h"
 #include "gpu_resource_binding.h"
 #include "core/smart_pointer.h"
-
-#include <list>
+#include "memory/suballoc_emu.h"
 
 class VertexBuffer;
 class IndexBuffer;
 class ShaderResourceView;
-
-struct BufferPoolItem
-{
-	uint64 offset;
-	uint32 size;
-
-	inline bool isValid() const { return size > 0; }
-
-	inline bool operator==(const BufferPoolItem& other) const { return offset == other.offset && size == other.size; }
-	inline bool operator!=(const BufferPoolItem& other) const { return !(*this == other); }
-};
-
-class BufferPoolAllocator
-{
-public:
-	void initialize(uint64 inTotalBytes)
-	{
-		bytesTotal = inTotalBytes;
-		items.clear();
-	}
-
-	BufferPoolItem allocate(uint32 sizeInBytes);
-
-	bool release(const BufferPoolItem& item);
-
-	inline uint64 getTotalBytes() const { return bytesTotal; }
-	inline uint64 getUsedBytes() const { return bytesAllocated; }
-	// Does not guarantee that we can further allocate all of them due to internal fragmentation.
-	inline uint64 getAvailableBytes() const { return bytesTotal - bytesAllocated; }
-
-private:
-	std::list<BufferPoolItem> items; // ascending order by BufferPoolItem::offset.
-	uint64 bytesTotal = 0;
-	uint64 bytesAllocated = 0;
-};
 
 class VertexBufferPool final
 {
@@ -77,7 +41,7 @@ private:
 	VertexBuffer* pool = nullptr;
 	UniquePtr<ShaderResourceView> srv; // ByteAddressBuffer view
 
-	BufferPoolAllocator allocator;
+	SuballocEmulator allocator;
 };
 
 class IndexBufferPool final
@@ -104,7 +68,7 @@ private:
 	IndexBuffer* pool = nullptr;
 	UniquePtr<ShaderResourceView> srv; // ByteAddressBuffer view
 
-	BufferPoolAllocator allocator;
+	SuballocEmulator allocator;
 };
 
 extern VertexBufferPool* gVertexBufferPool;

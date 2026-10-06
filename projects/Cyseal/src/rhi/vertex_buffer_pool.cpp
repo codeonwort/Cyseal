@@ -9,61 +9,6 @@ VertexBufferPool* gVertexBufferPool = nullptr;
 IndexBufferPool* gIndexBufferPool = nullptr;
 
 // --------------------------------------------------------
-// BufferPoolAllocator
-
-// Do [x0, x1) and [y0, y1) intersect?
-static bool rangeOverlaps(uint64 x0, uint64 x1, uint64 y0, uint64 y1)
-{
-	return x1 > y0 && y1 > x0;
-}
-
-// #todo-vram-pool: Implement better data structure.
-// I have other things to do so here's a super naive linked list approach written in 5 minutes :(
-BufferPoolItem BufferPoolAllocator::allocate(uint32 sizeInBytes)
-{
-	uint64 offset = 0;
-	auto it = items.begin();
-	for (; it != items.end(); ++it)
-	{
-		if (rangeOverlaps(offset, offset + sizeInBytes, it->offset, it->offset + it->size))
-		{
-			offset = it->offset + it->size;
-		}
-		else
-		{
-			break;
-		}
-	}
-	if (it != items.end())
-	{
-		BufferPoolItem item{ offset, sizeInBytes };
-		items.insert(it, item);
-		bytesAllocated += sizeInBytes;
-		return item;
-	}
-	if (offset + sizeInBytes <= bytesTotal)
-	{
-		BufferPoolItem item{ offset, sizeInBytes };
-		items.push_back(item);
-		bytesAllocated += sizeInBytes;
-		return item;
-	}
-	return BufferPoolItem{ 0, 0 };
-}
-
-
-bool BufferPoolAllocator::release(const BufferPoolItem& item)
-{
-	auto it = std::find(items.begin(), items.end(), item);
-	if (it != items.end())
-	{
-		items.erase(it);
-		return true;
-	}
-	return false;
-}
-
-// --------------------------------------------------------
 // VertexBufferPool
 
 void VertexBufferPool::initialize(uint64 totalBytes)
@@ -104,7 +49,7 @@ void VertexBufferPool::destroy()
 
 VertexBuffer* VertexBufferPool::suballocate(uint32 sizeInBytes)
 {
-	BufferPoolItem item = allocator.allocate(sizeInBytes);
+	SuballocItem item = allocator.allocate(sizeInBytes);
 	if (item.isValid() == false)
 	{
 		CHECK_NO_ENTRY();
@@ -118,7 +63,7 @@ VertexBuffer* VertexBufferPool::suballocate(uint32 sizeInBytes)
 bool VertexBufferPool::release(VertexBuffer* buffer)
 {
 	CHECK(buffer->internal_getParentPool() == this);
-	BufferPoolItem item{ buffer->getBufferOffsetInBytes(), buffer->getBufferSizeInBytes() };
+	SuballocItem item{ buffer->getBufferOffsetInBytes(), buffer->getBufferSizeInBytes() };
 	return allocator.release(item);
 }
 
@@ -172,7 +117,7 @@ void IndexBufferPool::destroy()
 
 IndexBuffer* IndexBufferPool::suballocate(uint32 sizeInBytes, EPixelFormat format)
 {
-	BufferPoolItem item = allocator.allocate(sizeInBytes);
+	SuballocItem item = allocator.allocate(sizeInBytes);
 	if (item.isValid() == false)
 	{
 		CHECK_NO_ENTRY();
@@ -186,7 +131,7 @@ IndexBuffer* IndexBufferPool::suballocate(uint32 sizeInBytes, EPixelFormat forma
 bool IndexBufferPool::release(IndexBuffer* buffer)
 {
 	CHECK(buffer->internal_getParentPool() == this);
-	BufferPoolItem item{ buffer->getBufferOffsetInBytes(), buffer->getBufferSizeInBytes() };
+	SuballocItem item{ buffer->getBufferOffsetInBytes(), buffer->getBufferSizeInBytes() };
 	return allocator.release(item);
 }
 
