@@ -84,6 +84,7 @@ private:
 		const wchar_t*                  oldBufferRename;
 		uint32                          viewStride;
 		uint32                          maxElements;
+		bool                            bRawBuffer;
 	};
 	void resizeElementBufferUtil(RenderCommandList* commandList, const ResizeElementBufferParams& params);
 
@@ -146,7 +147,7 @@ private:
 	using BindlessTextureIndexAllocator = GPUSceneAssetIndexAllocator<TextureAsset>;
 
 	uint32                                materialMaxElements = 0;
-	UniquePtr<Buffer>                     materialBuffer; // materialBuffer[gpuSceneItem.materialIx] = material
+	UniquePtr<Buffer>                     materialBuffer; // materialBuffer.Load<Material>(gpuSceneItem.materialBufferOffset) = material
 	UniquePtr<ShaderResourceView>         materialBufferSRV;
 	UniquePtr<UnorderedAccessView>        materialBufferUAV;
 

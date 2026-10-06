@@ -64,3 +64,21 @@ struct MaterialConstants
 	vec3   transmittance      = vec3(0.0f);
 	float  indexOfRefraction  = 1.0f;
 };
+
+// #wip: MaterialConstants_Glass
+struct MaterialConstants_Glass
+{
+	uint32 materialID         = (uint32)EMaterialId::DefaultLit;
+	uint32 pipelineFreeNumber = 0xffffffff; // MaterialShaderDatabase::getFreeNumberForPipelineKey
+	uint32 pipelineKey        = 0xffffffff;
+	uint32 albedoTextureIndex = 0xffffffff;
+
+	vec3   albedoMultiplier   = vec3(1.0f, 1.0f, 1.0f);
+	float  roughness          = 0.0f; // Linear roughness (= perceptualRoughness * perceptualRoughness). BRDF expects linear roughness.
+	
+	vec3   emission           = vec3(0.0f, 0.0f, 0.0f);
+	float  metalMask          = 0.0f;
+	
+	vec3   transmittance      = vec3(0.0f);
+	float  indexOfRefraction  = 1.0f;
+};

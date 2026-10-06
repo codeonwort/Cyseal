@@ -58,7 +58,7 @@ ByteAddressBuffer                   gIndexBuffer         : register(t1, space0);
 ByteAddressBuffer                   gVertexBuffer        : register(t2, space0);
 StructuredBuffer<GPUSceneItem>      gpuSceneBuffer       : register(t3, space0);
 StructuredBuffer<GPUSceneTransform> transformBuffer      : register(t4, space0);
-StructuredBuffer<Material>          materials            : register(t5, space0);
+ByteAddressBuffer                   materialBuffer       : register(t5, space0);
 TextureCube                         skybox               : register(t6, space0);
 Texture2D                           sceneDepthTexture    : register(t7, space0);
 RWTexture2D<float4>                 rwRaytracingTexture0 : register(u0, space0);
@@ -486,7 +486,7 @@ void MainClosestHit(inout RayPayload payload, in IntersectionAttributes attr)
 	hwrt::PrimitiveHitResult hitResult = hwrt::onPrimitiveHit(
 		PrimitiveIndex(), attr.barycentrics, sceneItem, transform, gVertexBuffer, gIndexBuffer);
 
-	Material material = materials.Load(sceneItem.materialIndex);
+	Material material = materialBuffer.Load<Material>(sceneItem.materialBufferOffset);
 	Texture2D albedoTex = albedoTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
 	float3 albedo = albedoTex.SampleLevel(albedoSampler, hitResult.texcoord, 0.0).rgb * material.albedoMultiplier.rgb;
 	

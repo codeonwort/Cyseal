@@ -348,6 +348,7 @@ void GPUScene::resizeGPUSceneItemAndTransformBuffers(RenderCommandList* commandL
 			.oldBufferRename = L"Buffer_GPUScene_MarkedForDeath",
 			.viewStride      = sizeof(GPUSceneItem),
 			.maxElements     = gpuSceneMaxElements,
+			.bRawBuffer      = false,
 		});
 	}
 	if (transformMaxElements < inMaxTransformElements)
@@ -361,6 +362,7 @@ void GPUScene::resizeGPUSceneItemAndTransformBuffers(RenderCommandList* commandL
 			.oldBufferRename = L"Buffer_Transform_MarkedForDeath",
 			.viewStride      = sizeof(TransformItem),
 			.maxElements     = transformMaxElements,
+			.bRawBuffer      = false,
 		});
 	}
 }
@@ -572,8 +574,9 @@ void GPUScene::resizeMaterialBuffer(RenderCommandList* commandList, uint32 inMax
 			.uav             = materialBufferUAV,
 			.bufferName      = L"Buffer_MaterialBuffer",
 			.oldBufferRename = L"Buffer_MaterialBuffer_MarkedForDeath",
-			.viewStride      = sizeof(MaterialConstants),
-			.maxElements     = materialMaxElements,
+			.viewStride      = 0,
+			.maxElements     = (uint32)(materialMaxElements * sizeof(MaterialConstants) / 4),
+			.bRawBuffer      = true,
 		});
 	}
 }
@@ -914,6 +917,11 @@ void GPUScene::resizeDrawcallBuffer(RenderCommandList* commandList, const SceneP
 
 void GPUScene::resizeElementBufferUtil(RenderCommandList* commandList, const ResizeElementBufferParams& params)
 {
+	if (params.bRawBuffer)
+	{
+		CHECK(params.viewStride == 0);
+	}
+
 	Buffer* oldBuffer = nullptr;
 	if (params.buffer != nullptr)
 	{
@@ -928,7 +936,7 @@ void GPUScene::resizeElementBufferUtil(RenderCommandList* commandList, const Res
 
 	params.buffer = UniquePtr<Buffer>(device->createBuffer(
 		BufferCreateParams{
-			.sizeInBytes = params.viewStride * params.maxElements,
+			.sizeInBytes = params.maxElements * (params.bRawBuffer ? sizeof(uint32) : params.viewStride),
 			.alignment   = 0,
 			.accessFlags = EBufferAccessFlags::SRV | EBufferAccessFlags::UAV,
 		}
@@ -954,26 +962,26 @@ void GPUScene::resizeElementBufferUtil(RenderCommandList* commandList, const Res
 	}
 
 	ShaderResourceViewDesc srvDesc{
-		.format         = EPixelFormat::UNKNOWN,
+		.format         = params.bRawBuffer ? EPixelFormat::R32_TYPELESS : EPixelFormat::UNKNOWN,
 		.viewDimension  = ESRVDimension::Buffer,
 		.buffer         = BufferSRVDesc{
 			.firstElement        = 0,
 			.numElements         = params.maxElements,
 			.structureByteStride = params.viewStride,
-			.flags               = EBufferSRVFlags::None,
+			.flags               = params.bRawBuffer ? EBufferSRVFlags::Raw : EBufferSRVFlags::None,
 		}
 	};
 	params.srv = UniquePtr<ShaderResourceView>(device->createSRV(params.buffer.get(), srvDesc));
 	
 	UnorderedAccessViewDesc uavDesc{
-		.format        = EPixelFormat::UNKNOWN,
+		.format        = params.bRawBuffer ? EPixelFormat::R32_TYPELESS : EPixelFormat::UNKNOWN,
 		.viewDimension = EUAVDimension::Buffer,
 		.buffer        = BufferUAVDesc{
 			.firstElement         = 0,
 			.numElements          = params.maxElements,
 			.structureByteStride  = params.viewStride,
 			.counterOffsetInBytes = 0,
-			.flags                = EBufferUAVFlags::None,
+			.flags                = params.bRawBuffer ? EBufferUAVFlags::Raw : EBufferUAVFlags::None,
 		}
 	};
 	params.uav = UniquePtr<UnorderedAccessView>(device->createUAV(params.buffer.get(), uavDesc));

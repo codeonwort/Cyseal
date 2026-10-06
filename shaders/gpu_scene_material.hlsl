@@ -2,7 +2,7 @@
 
 struct MaterialCommand
 {
-	uint         itemIndex;
+	uint         byteOffset;
 	uint         _pad0;
 	uint         _pad1;
 	uint         _pad2;
@@ -20,7 +20,7 @@ struct PushConstants
 [[vk::push_constant]]
 ConstantBuffer<PushConstants>     pushConstants;
 
-RWStructuredBuffer<Material>      materialBuffer;
+RWByteAddressBuffer               materialBuffer;
 StructuredBuffer<MaterialCommand> commandBuffer;
 
 // ------------------------------------------------------------------------
@@ -36,5 +36,5 @@ void mainCS(uint3 tid: SV_DispatchThreadID)
     }
 
 	MaterialCommand cmd = commandBuffer.Load(commandID);
-	materialBuffer[cmd.itemIndex] = cmd.materialData;
+	materialBuffer.Store(cmd.byteOffset, cmd.materialData);
 }

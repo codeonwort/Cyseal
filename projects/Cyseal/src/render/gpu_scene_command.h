@@ -24,11 +24,10 @@ struct GPUSceneItem
 
 	uint32   indexCount;
 	uint32   transformIndex; // transformBuffer[gpuSceneItem.transformIndex]
-	// #wip: Replace with materialBufferOffset?
-	uint32   materialIndex; // materialBuffer[gpuSceneItem.materialIndex]
-	uint32   instanceCount; // 1 if standard static mesh, >= 1 if instanced.
+	uint32   materialBufferOffset; // Read material buffer as ByteAddressBuffer. It's guaranteed that first few fields are fixed regardless of material variation. See GPUSceneMaterialCommand.
+	uint32   materialConstantsSize;
 
-	uint32   _pad0;
+	uint32   instanceCount; // 1 if standard static mesh, >= 1 if instanced.
 	uint32   _pad1;
 	uint32   _pad2;
 	FlagBits flags;
@@ -65,9 +64,10 @@ struct GPUSceneTransformCommand
 	Float4x4     prevLocalToWorld;
 };
 
+// #wip: Needs to be variadic too...
 struct GPUSceneMaterialCommand
 {
-	uint32            materialIndex;
+	uint32            byteOffset;
 	uint32            _pad0;
 	uint32            _pad1;
 	uint32            _pad2;

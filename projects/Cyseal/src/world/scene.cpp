@@ -184,7 +184,7 @@ SceneProxy* Scene::createProxy()
 			gpuSceneAllocators.materialIndexAllocator.getOrAllocAsset(materialPtr, &index);
 
 			GPUSceneMaterialCommand materialCmd{
-				.materialIndex = index,
+				.byteOffset    = (uint32)(index * sizeof(MaterialConstants)),
 				.materialData  = createMaterialConstants(materialAsset),
 			};
 			GPUSceneTexturesCommand texturesCmd{

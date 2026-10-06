@@ -31,7 +31,7 @@ ConstantBuffer<SceneUniform>        sceneUniform    : register(b1);
 StructuredBuffer<GPUSceneItem>      gpuSceneBuffer  : register(t0);
 StructuredBuffer<GPUSceneTransform> transformBuffer : register(t1);
 #if !DEPTH_PREPASS
-StructuredBuffer<Material>          materials       : register(t2);
+ByteAddressBuffer                   materialBuffer  : register(t2);
 Texture2D                           shadowMask      : register(t3);
 #endif
 
@@ -49,7 +49,7 @@ SamplerState albedoSampler                    : register(s0);
 Material getMaterial()
 {
 	GPUSceneItem sceneItem = getGPUSceneItem();
-	Material material = materials.Load(sceneItem.materialIndex);
+	Material material = materialBuffer.Load<Material>(sceneItem.materialBufferOffset);
 	return material;
 }
 #endif

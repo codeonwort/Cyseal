@@ -22,7 +22,8 @@ static GPUSceneItem createGPUSceneItem(const StaticMeshSection& section, uint32 
 		.indexSizeAndFormatPacked        = static_mesh::packIndexSizeAndFormat(ixBuffer->getBufferSizeInBytes(), ixBuffer->getIndexFormat()),
 		.indexCount                      = ixBuffer->getIndexCount(),
 		.transformIndex                  = transformIndex,
-		.materialIndex                   = materialIndex,
+		.materialBufferOffset            = (uint32)(materialIndex * sizeof(MaterialConstants)), // #wip: Change later
+		.materialConstantsSize           = sizeof(MaterialConstants),
 		.instanceCount                   = 1,
 		.flags                           = GPUSceneItem::FlagBits::IsValid,
 	};

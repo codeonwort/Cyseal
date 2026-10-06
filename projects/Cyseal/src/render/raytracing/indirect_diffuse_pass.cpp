@@ -434,7 +434,7 @@ void IndirectDiffusePass::raytracingPhase(RenderCommandList* commandList, const 
 		SPT.byteAddressBuffer("gVertexBuffer", gVertexBufferPool->getByteAddressBufferView());
 		SPT.structuredBuffer("gpuSceneBuffer", passInput.gpuScene->getGPUSceneBufferSRV());
 		SPT.structuredBuffer("transformBuffer", passInput.gpuScene->getTransformBufferSRV());
-		SPT.structuredBuffer("materials", gpuSceneDesc.materialBufferSRV);
+		SPT.structuredBuffer("materialBuffer", gpuSceneDesc.materialBufferSRV);
 		SPT.texture("skybox", passInput.skyboxSRV);
 		SPT.texture("stbnTexture", stbnSRV.get());
 		SPT.texture("gbuffer0", passInput.gbufferSRVs[0]);
