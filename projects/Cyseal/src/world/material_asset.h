@@ -12,6 +12,8 @@ public:
 	uint32 getPipelineKey() const;
 	uint32 getPipelineFreeNumber() const;
 
+	uint32 getMaterialUniformBytes() const;
+
 	inline bool isDirty() const { return bDirty; }
 	inline void setDirtyFlag() { bDirty = true; }
 	inline void clearDirtyFlag() { bDirty = false; }
@@ -34,6 +36,7 @@ public:
 		return inst;
 	}
 
+// #wip: Need generic getters & setters, not each property hardcoded.
 // Material property getters & setters //
 public:
 	inline EMaterialId getMaterialID() const { return materialID; }

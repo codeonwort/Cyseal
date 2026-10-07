@@ -17,6 +17,12 @@ uint32 MaterialAsset::getPipelineFreeNumber() const
 	return pipelineFreeNumber;
 }
 
+uint32 MaterialAsset::getMaterialUniformBytes() const
+{
+	// #wip: Compute the uniform size of associated material shader.
+	return (uint32)sizeof(MaterialConstants);
+}
+
 float MaterialAsset::getPerceptualRoughness() const
 {
 	return Cymath::sqrt(getRoughness());

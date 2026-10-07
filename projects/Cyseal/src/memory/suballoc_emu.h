@@ -36,6 +36,15 @@ public:
 	// Does not guarantee that we can further allocate all of them due to internal fragmentation.
 	inline uint64 getAvailableBytes() const { return bytesTotal - bytesAllocated; }
 
+	inline uint64 getLastUsedByte() const
+	{
+		if (items.size() == 0) return 0;
+		const SuballocItem& item = items.back();
+		return item.offset + item.size;
+	}
+
+	inline size_t getAllocationCount() const { return items.size(); }
+
 private:
 	std::list<SuballocItem> items; // ascending order by SuballocItem::offset.
 	uint64 bytesTotal = 0;

@@ -135,9 +135,9 @@ SceneProxy* Scene::createProxy()
 			uint32 pipelineFN = material->getPipelineFreeNumber();
 			sceneItemsPerPipeline[pipelineFN] += 1;
 
-			uint32 materialIndex;
-			gpuSceneAllocators.materialIndexAllocator.queryAsset(materialPtr, &materialIndex);
-			if (material->isDirty() || materialIndex == GPUSceneIndexAllocator::INVALID_INDEX)
+			uint32 materialBufferOffset, materialUniformSize;
+			bool bAllocated = gpuSceneAllocators.materialBufferOffsetAllocator.queryAsset(materialPtr, &materialBufferOffset, &materialUniformSize);
+			if (material->isDirty() || bAllocated == false)
 			{
 				material->setDirtyFlag();
 				materialsToUpdate.push_back(material);
@@ -161,9 +161,9 @@ SceneProxy* Scene::createProxy()
 			uint32 pipelineFN = material->getPipelineFreeNumber();
 			sceneItemsPerPipeline[pipelineFN] += 1;
 
-			uint32 materialIndex;
-			gpuSceneAllocators.materialIndexAllocator.queryAsset(materialPtr, &materialIndex);
-			if (material->isDirty() || materialIndex == GPUSceneIndexAllocator::INVALID_INDEX)
+			uint32 materialBufferOffset, materialUniformSize;
+			bool bAllocated = gpuSceneAllocators.materialBufferOffsetAllocator.queryAsset(materialPtr, &materialBufferOffset, &materialUniformSize);
+			if (material->isDirty() || bAllocated == false)
 			{
 				material->setDirtyFlag();
 				materialsToUpdate.push_back(material);
@@ -180,11 +180,13 @@ SceneProxy* Scene::createProxy()
 		const auto& materialPtr = materialPtrsToUpdate[i];
 		if (materialAsset->isDirty())
 		{
-			uint32 index;
-			gpuSceneAllocators.materialIndexAllocator.getOrAllocAsset(materialPtr, &index);
+			uint32 materialUniformSize = materialAsset->getMaterialUniformBytes();
+			uint32 materialBufferOffset;
+			bool bAllocated = gpuSceneAllocators.materialBufferOffsetAllocator.getOrAllocAsset(materialPtr, &materialBufferOffset, &materialUniformSize);
+			CHECK(bAllocated);
 
 			GPUSceneMaterialCommand materialCmd{
-				.byteOffset    = (uint32)(index * sizeof(MaterialConstants)),
+				.byteOffset    = materialBufferOffset,
 				.materialData  = createMaterialConstants(materialAsset),
 			};
 			GPUSceneTexturesCommand texturesCmd{
@@ -259,8 +261,7 @@ SceneProxy* Scene::createProxy()
 	proxy->gpuSceneItemMaxValidIndex      = gpuSceneAllocators.itemIndexAllocator.getMaxValidIndex();
 	proxy->gpuSceneTransformMinValidIndex = gpuSceneAllocators.transformIndexAllocator.getMinValidIndex();
 	proxy->gpuSceneTransformMaxValidIndex = gpuSceneAllocators.transformIndexAllocator.getMaxValidIndex();
-	proxy->gpuSceneMaterialMinValidIndex  = gpuSceneAllocators.materialIndexAllocator.getMinValidIndex();
-	proxy->gpuSceneMaterialMaxValidIndex  = gpuSceneAllocators.materialIndexAllocator.getMaxValidIndex();
+	proxy->gpuSceneMaterialBufferMinBytes = gpuSceneAllocators.materialBufferOffsetAllocator.getRequiredBufferSize();
 
 	// Clear flags.
 	bRebuildGPUScene = false;
@@ -275,9 +276,9 @@ SceneProxy* Scene::createProxy()
 		ism->clearTransformDirtyFlags();
 	}
 
-	// Garbage collect material index allocator.
+	// Garbage collect material offset allocator.
 	uint32 numDeletedMaterials;
-	gpuSceneAllocators.materialIndexAllocator.garbageCollect(&numDeletedMaterials, nullptr);
+	gpuSceneAllocators.materialBufferOffsetAllocator.garbageCollect(&numDeletedMaterials, nullptr, nullptr);
 
 	return proxy;
 }

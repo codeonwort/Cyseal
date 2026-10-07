@@ -205,13 +205,13 @@ void GPUScene::renderGPUScene(RenderCommandList* commandList, const FrameInfo& f
 
 	const uint32 maxElements = computeMaxElements(numMeshSections, scene->gpuSceneItemMaxValidIndex);
 	const uint32 maxTransformElements = computeMaxElements(1, scene->gpuSceneTransformMaxValidIndex);
-	const uint32 maxMaterialElements = computeMaxElements(1, scene->gpuSceneMaterialMaxValidIndex);
+	const uint64 materialBufferRequiredBytes = std::max((uint64)16, scene->gpuSceneMaterialBufferMinBytes);
 
 	resizeGPUSceneItemAndTransformBuffers(commandList, maxElements, maxTransformElements);
 	resizeGPUSceneCommandBuffers(frameInfo, scene);
 	resizeTransformCommandBuffers(frameInfo, scene);
 
-	resizeMaterialBuffer(commandList, maxMaterialElements);
+	resizeMaterialBuffer(commandList, materialBufferRequiredBytes);
 	resizeMaterialCommandBuffer(frameInfo, scene);
 	
 	executeGPUSceneCommands(commandList, frameInfo, scene);
@@ -563,11 +563,10 @@ void GPUScene::executeTransformCommands(RenderCommandList* commandList, const Fr
 	commandList->barrierAuto(_countof(barriersAfter), barriersAfter, 0, nullptr, 0, nullptr);
 }
 
-void GPUScene::resizeMaterialBuffer(RenderCommandList* commandList, uint32 inMaxElements)
+void GPUScene::resizeMaterialBuffer(RenderCommandList* commandList, uint64 inRequiredBytes)
 {
-	if (materialMaxElements < inMaxElements)
+	if (materialBuffer == nullptr || materialBuffer->getCreateParams().sizeInBytes < inRequiredBytes)
 	{
-		materialMaxElements = inMaxElements;
 		resizeElementBufferUtil(commandList, ResizeElementBufferParams{
 			.buffer          = materialBuffer,
 			.srv             = materialBufferSRV,
@@ -575,7 +574,7 @@ void GPUScene::resizeMaterialBuffer(RenderCommandList* commandList, uint32 inMax
 			.bufferName      = L"Buffer_MaterialBuffer",
 			.oldBufferRename = L"Buffer_MaterialBuffer_MarkedForDeath",
 			.viewStride      = 0,
-			.maxElements     = (uint32)(materialMaxElements * sizeof(MaterialConstants) / 4),
+			.maxElements     = (uint32)(inRequiredBytes / 4),
 			.bRawBuffer      = true,
 		});
 	}

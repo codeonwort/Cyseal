@@ -5,7 +5,7 @@
 #include "memory/custom_new_delete.h"
 #include "memory/mem_alloc.h"
 
-static GPUSceneItem createGPUSceneItem(const StaticMeshSection& section, uint32 transformIndex, uint32 materialIndex, uint32 instanceCount)
+static GPUSceneItem createGPUSceneItem(const StaticMeshSection& section, uint32 transformIndex, uint32 materialBufferOffset, uint32 materialUniformSize, uint32 instanceCount)
 {
 	VertexBuffer* posBuffer = section.positionBuffer->getGPUResource().get();
 	VertexBuffer* nonPosBuffer = section.nonPositionBuffer->getGPUResource().get();
@@ -22,8 +22,8 @@ static GPUSceneItem createGPUSceneItem(const StaticMeshSection& section, uint32 
 		.indexSizeAndFormatPacked        = static_mesh::packIndexSizeAndFormat(ixBuffer->getBufferSizeInBytes(), ixBuffer->getIndexFormat()),
 		.indexCount                      = ixBuffer->getIndexCount(),
 		.transformIndex                  = transformIndex, // start index
-		.materialBufferOffset            = (uint32)(materialIndex * sizeof(MaterialConstants)), // #wip: Change later
-		.materialConstantsSize           = sizeof(MaterialConstants),
+		.materialBufferOffset            = materialBufferOffset,
+		.materialConstantsSize           = materialUniformSize,
 		.instanceCount                   = instanceCount,
 		.flags                           = GPUSceneItem::FlagBits::IsValid | GPUSceneItem::FlagBits::Instancing,
 	};
@@ -171,13 +171,13 @@ void InstancedStaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSce
 					MaterialAsset* const materialAsset = section.material.get();
 					WeakPtr<MaterialAsset> materialAssetPtr = WeakPtr<MaterialAsset>(section.material);
 
-					uint32 materialIndex;
-					gpuSceneAllocators->materialIndexAllocator.queryAsset(materialAssetPtr, &materialIndex);
-					CHECK(materialIndex != GPUSceneIndexAllocator::INVALID_INDEX);
+					uint32 materialBufferOffset, materialUniformSize;
+					bool bQuery = gpuSceneAllocators->materialBufferOffsetAllocator.queryAsset(materialAssetPtr, &materialBufferOffset, &materialUniformSize);
+					CHECK(bQuery);
 
 					GPUSceneAllocCommand allocCmd{
 						.sceneItemIndex = gpuSceneResidency.itemIndexStart + (uint32)i,
-						.sceneItem      = createGPUSceneItem(section, gpuSceneResidency.transformIndexStart, materialIndex, instanceCount),
+						.sceneItem      = createGPUSceneItem(section, gpuSceneResidency.transformIndexStart, materialBufferOffset, materialUniformSize, instanceCount),
 					};
 					sceneProxy->gpuSceneAllocCommands.emplace_back(allocCmd);
 				}
@@ -252,13 +252,13 @@ void InstancedStaticMesh::updateGPUSceneResidency(SceneProxy* sceneProxy, GPUSce
 						MaterialAsset* const materialAsset = section.material.get();
 						WeakPtr<MaterialAsset> materialAssetPtr = WeakPtr<MaterialAsset>(section.material);
 
-						uint32 materialIndex;
-						gpuSceneAllocators->materialIndexAllocator.queryAsset(materialAssetPtr, &materialIndex);
-						CHECK(materialIndex != GPUSceneIndexAllocator::INVALID_INDEX);
+						uint32 materialBufferOffset, materialUniformSize;
+						bool bQuery = gpuSceneAllocators->materialBufferOffsetAllocator.queryAsset(materialAssetPtr, &materialBufferOffset, &materialUniformSize);
+						CHECK(bQuery);
 
 						GPUSceneAllocCommand allocCmd{
 							.sceneItemIndex = gpuSceneResidency.itemIndexStart + (uint32)i,
-							.sceneItem      = createGPUSceneItem(section, gpuSceneResidency.transformIndexStart, materialIndex, instanceCount),
+							.sceneItem      = createGPUSceneItem(section, gpuSceneResidency.transformIndexStart, materialBufferOffset, materialUniformSize, instanceCount),
 						};
 						sceneProxy->gpuSceneAllocCommands.emplace_back(allocCmd);
 					}
