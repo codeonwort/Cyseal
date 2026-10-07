@@ -65,7 +65,7 @@ private:
 	void resizeTransformCommandBuffers(const FrameInfo& frameInfo, const SceneProxy* scene);
 	void executeTransformCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene);
 
-	void resizeMaterialBuffer(RenderCommandList* commandList, uint32 maxNewElements);
+	void resizeMaterialBuffer(RenderCommandList* commandList, uint64 inRequiredBytes);
 	void resizeNewBindlessTextures(RenderCommandList* commandList, uint32 maxElements);
 	void resizeMaterialCommandBuffer(const FrameInfo& frameInfo, const SceneProxy* scene);
 	void executeMaterialCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene);
@@ -84,6 +84,7 @@ private:
 		const wchar_t*                  oldBufferRename;
 		uint32                          viewStride;
 		uint32                          maxElements;
+		bool                            bRawBuffer;
 	};
 	void resizeElementBufferUtil(RenderCommandList* commandList, const ResizeElementBufferParams& params);
 
@@ -145,8 +146,7 @@ private:
 	using UniqueSrvVec = std::vector<UniquePtr<ShaderResourceView>>;
 	using BindlessTextureIndexAllocator = GPUSceneAssetIndexAllocator<TextureAsset>;
 
-	uint32                                materialMaxElements = 0;
-	UniquePtr<Buffer>                     materialBuffer; // materialBuffer[gpuSceneItem.materialIx] = material
+	UniquePtr<Buffer>                     materialBuffer; // materialBuffer.Load<Material>(gpuSceneItem.materialBufferOffset) = material
 	UniquePtr<ShaderResourceView>         materialBufferSRV;
 	UniquePtr<UnorderedAccessView>        materialBufferUAV;
 

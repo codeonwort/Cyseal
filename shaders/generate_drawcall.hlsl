@@ -19,7 +19,7 @@ struct PassUniform
 
 ConstantBuffer<PassUniform>      passUniform;
 StructuredBuffer<GPUSceneItem>   gpuSceneBuffer;
-StructuredBuffer<Material>       materialBuffer;
+ByteAddressBuffer                materialBuffer;
 StructuredBuffer<uint>           drawOffsetBuffer;
 RWStructuredBuffer<IDrawCommand> drawCommandBuffer;
 RWBuffer<uint>                   drawCounterBuffer;
@@ -79,7 +79,7 @@ void writeDrawcall(uint sceneItemIx)
 		return;
 	}
 	
-	Material material = materialBuffer.Load(sceneItem.materialIndex);
+	Material material = materialBuffer.Load<Material>(sceneItem.materialBufferOffset);
 	
 	uint drawID;
 	InterlockedAdd(drawCounterBuffer[material.pipelineFreeNumber], 1, drawID);

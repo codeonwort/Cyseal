@@ -35,8 +35,7 @@ public:
 	uint32 gpuSceneItemMaxValidIndex      = 0xffffffff;
 	uint32 gpuSceneTransformMinValidIndex = 0xffffffff;
 	uint32 gpuSceneTransformMaxValidIndex = 0xffffffff;
-	uint32 gpuSceneMaterialMinValidIndex  = 0xffffffff;
-	uint32 gpuSceneMaterialMaxValidIndex  = 0xffffffff;
+	uint64 gpuSceneMaterialBufferMinBytes = 0;
 
 	StackAllocator* staticMeshProxyAllocator;
 	StackAllocator* instancedStaticMeshProxyAllocator;

@@ -19,7 +19,7 @@ ByteAddressBuffer                   gIndexBuffer;
 ByteAddressBuffer                   gVertexBuffer;
 StructuredBuffer<GPUSceneItem>      gpuSceneBuffer;
 StructuredBuffer<GPUSceneTransform> transformBuffer;
-StructuredBuffer<Material>          materialBuffer;
+ByteAddressBuffer                   materialBuffer;
 
 Texture2D                           sceneDepthTexture;
 Texture2D<uint>                     visBuffer0Texture;
@@ -236,10 +236,10 @@ void mainCS(uint3 tid: SV_DispatchThreadID)
 		primData.uv0, primData.uv1, primData.uv2,
 		cameraPos, cameraDir);
 	
-	// #todo-visibility: Redundant with base_pass.hlsl
+	// #todo-material: Redundant with base_pass.hlsl
 	// Material properties
 	GPUSceneItem gpuSceneItem = gpuSceneBuffer.Load(visUnpacked.objectID);
-	Material material = materialBuffer.Load(gpuSceneItem.materialIndex);
+	Material material = materialBuffer.Load<Material>(gpuSceneItem.materialBufferOffset);
 	Texture2D albedoTex = albedoTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
 	float3 albedo = albedoTex.SampleLevel(albedoSampler, hitResult.texcoord, 0.0).rgb;
 	albedo *= material.albedoMultiplier.rgb;

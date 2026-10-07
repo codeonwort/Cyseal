@@ -43,12 +43,13 @@ struct D3DShaderParameterTable
 	std::vector<D3DShaderParameter> rwBuffers;
 	std::vector<D3DShaderParameter> structuredBuffers;
 	std::vector<D3DShaderParameter> byteAddressBuffers;
+	std::vector<D3DShaderParameter> rwByteAddressBuffers;
 	std::vector<D3DShaderParameter> textures;
 	std::vector<D3DShaderParameter> samplers;
 	std::vector<D3DShaderParameter> accelerationStructures;
 
 	inline size_t totalRootConstants() const { return rootConstants.size(); }
-	inline size_t totalBuffers() const { return constantBuffers.size() + rwStructuredBuffers.size() + rwBuffers.size() + structuredBuffers.size() + byteAddressBuffers.size(); }
+	inline size_t totalBuffers() const { return constantBuffers.size() + rwStructuredBuffers.size() + rwBuffers.size() + structuredBuffers.size() + byteAddressBuffers.size() + rwByteAddressBuffers.size(); }
 	inline size_t totalTextures() const { return textures.size(); }
 	inline size_t totalAccelerationStructures() const { return accelerationStructures.size(); }
 };

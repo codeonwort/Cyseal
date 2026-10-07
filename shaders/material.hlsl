@@ -11,16 +11,16 @@
 // Should match with MaterialConstants in material.h.
 struct Material
 {
-    float3 albedoMultiplier;
-    float  roughness;
-    uint   albedoTextureIndex;
-    float3 emission;
-    float  metalMask;
-    uint   materialID;
-    float  indexOfRefraction;
-    uint   pipelineFreeNumber;
-    float3 transmittance;
-    uint   pipelineKey;
+	uint   materialID;
+	uint   pipelineFreeNumber;
+	uint   pipelineKey;
+	uint   albedoTextureIndex;
+	float3 albedoMultiplier;
+	float  roughness;
+	float3 emission;
+	float  metalMask;
+	float3 transmittance;
+	float  indexOfRefraction;
 };
 
 #endif // _MATERIAL_H

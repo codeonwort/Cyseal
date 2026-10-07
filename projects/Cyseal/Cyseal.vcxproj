@@ -120,6 +120,7 @@
     <ClInclude Include="src\memory\free_number_list.h" />
     <ClInclude Include="src\memory\memory_tracker.h" />
     <ClInclude Include="src\memory\mem_alloc.h" />
+    <ClInclude Include="src\memory\suballoc_emu.h" />
     <ClInclude Include="src\pch.h" />
     <ClInclude Include="src\render\base_pass.h" />
     <ClInclude Include="src\render\instanced_static_mesh.h" />
@@ -248,6 +249,7 @@
     <ClCompile Include="src\memory\free_number_list.cpp" />
     <ClCompile Include="src\memory\memory_tracker.cpp" />
     <ClCompile Include="src\memory\mem_alloc.cpp" />
+    <ClCompile Include="src\memory\suballoc_emu.cpp" />
     <ClCompile Include="src\pch.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>

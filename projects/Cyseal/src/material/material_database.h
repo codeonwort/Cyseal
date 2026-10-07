@@ -27,6 +27,7 @@ public:
 
 	void destroyMaterials();
 
+	// #todo-material: Add material ID parameter.
 	const MaterialShaderPasses* findPasses(GraphicsPipelineKey key) const;
 
 	/// <summary>

@@ -166,10 +166,10 @@ struct GPUSceneItem
 	
 	uint     indexCount;
 	uint     transformIndex;
-	uint     materialIndex;
-	uint     instanceCount;
+	uint     materialBufferOffset;
+	uint     materialConstantsSize;
 	
-	uint     _pad0;
+	uint     instanceCount;
 	uint     _pad1;
 	uint     _pad2;
 	uint     flags; // Bitflags of GPU_SCENE_ITEM_FLAG_BIT_...
