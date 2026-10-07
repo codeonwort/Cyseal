@@ -19,7 +19,7 @@ uint32 MaterialAsset::getPipelineFreeNumber() const
 
 uint32 MaterialAsset::getMaterialUniformBytes() const
 {
-	// #wip: Compute the uniform size of associated material shader.
+	// #todo-material: Compute the uniform size of associated material shader.
 	return (uint32)sizeof(MaterialConstants);
 }
 

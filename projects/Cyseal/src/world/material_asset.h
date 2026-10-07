@@ -36,7 +36,7 @@ public:
 		return inst;
 	}
 
-// #wip: Need generic getters & setters, not each property hardcoded.
+// #todo-material: Need generic getters & setters, not each property hardcoded.
 // Material property getters & setters //
 public:
 	inline EMaterialId getMaterialID() const { return materialID; }

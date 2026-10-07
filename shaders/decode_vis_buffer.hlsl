@@ -236,7 +236,7 @@ void mainCS(uint3 tid: SV_DispatchThreadID)
 		primData.uv0, primData.uv1, primData.uv2,
 		cameraPos, cameraDir);
 	
-	// #wip: Redundant with base_pass.hlsl
+	// #todo-material: Redundant with base_pass.hlsl
 	// Material properties
 	GPUSceneItem gpuSceneItem = gpuSceneBuffer.Load(visUnpacked.objectID);
 	Material material = materialBuffer.Load<Material>(gpuSceneItem.materialBufferOffset);

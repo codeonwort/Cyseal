@@ -64,7 +64,7 @@ struct GPUSceneTransformCommand
 	Float4x4     prevLocalToWorld;
 };
 
-// #wip: Needs to be variadic too...
+// #todo-material: Needs to be variadic too...
 struct GPUSceneMaterialCommand
 {
 	uint32            byteOffset;
