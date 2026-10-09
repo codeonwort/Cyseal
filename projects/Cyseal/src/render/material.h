@@ -48,7 +48,6 @@ namespace IoR
 }
 
 // #todo-material: MaterialConstants layout should not be hard-coded
-// Should match with Material in material.hlsl.
 struct MaterialConstants
 {
 	uint32 materialID         = (uint32)EMaterialId::DefaultLit;

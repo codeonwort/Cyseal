@@ -2,7 +2,9 @@
 
 #include "gpu_resource.h"
 #include "gpu_resource_binding.h"
+// #todo-rhi: rhi references world ???
 #include "world/gpu_resource_asset.h"
+#include "world/gpu_scene_allocators.h"
 #include "core/smart_pointer.h"
 
 // #todo-renderdevice: Manage all texture memory here?
@@ -15,6 +17,8 @@ public:
 
 	void initialize();
 	void destroy();
+
+	void updateBindlessTextureIndices(BindlessTextureIndexAllocator* allocator);
 
 	inline SharedPtr<TextureAsset> getSystemTextureGrey2D()    const { return systemTexture_grey2D;    }
 	inline SharedPtr<TextureAsset> getSystemTextureWhite2D()   const { return systemTexture_white2D;   }

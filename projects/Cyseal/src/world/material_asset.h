@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gpu_resource_asset.h"
+#include "gpu_scene_allocators.h"
 #include "render/material.h"
 #include "material/material_shader.h"
 
@@ -8,11 +9,6 @@ class MaterialAsset
 {
 public:
 	MaterialAsset();
-
-	uint32 getPipelineKey() const;
-	uint32 getPipelineFreeNumber() const;
-
-	uint32 getMaterialUniformBytes() const;
 
 	inline bool isDirty() const { return bDirty; }
 	inline void setDirtyFlag() { bDirty = true; }
@@ -33,8 +29,21 @@ public:
 		inst->pipelineKey        = this->pipelineKey        ;
 		inst->pipelineFreeNumber = this->pipelineFreeNumber ;
 		inst->bDirty             = this->bDirty             ;
+		inst->albedoSRVIndex     = this->albedoSRVIndex     ;
 		return inst;
 	}
+
+// API to upload to GPU material buffer.
+public:
+	uint32 getPipelineKey() const;
+	uint32 getPipelineFreeNumber() const;
+
+	uint32 getMaterialUniformBytes() const;
+
+	void updateBindlessTextureIndices(BindlessTextureIndexAllocator& allocator);
+
+	void writeMaterialUniform(void* baseAddr);
+	void writeTextureWeakPtrs(struct GPUSceneTexturesCommand* command);
 
 // #todo-material: Need generic getters & setters, not each property hardcoded.
 // Material property getters & setters //
@@ -88,4 +97,6 @@ private:
 	GraphicsPipelineKey     pipelineKey;
 	uint32                  pipelineFreeNumber;
 	bool                    bDirty              = true;
+
+	uint32                  albedoSRVIndex      = 0xffffffff;
 };

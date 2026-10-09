@@ -647,6 +647,23 @@ ShaderResourceView* D3DDevice::createSRV(GPUResource* gpuResource, DescriptorHea
 	return new(EMemoryTag::RHI) D3DShaderResourceView(gpuResource, descriptorHeap, descriptorIndex, cpuHandle);
 }
 
+ShaderResourceView* D3DDevice::createSRVAtIndex(GPUResource* gpuResource, DescriptorHeap* descriptorHeap, uint32 descriptorIndex, const ShaderResourceViewDesc& createParams)
+{
+	CHECK(descriptorHeap->getCreateParams().type == EDescriptorHeapType::SRV || descriptorHeap->getCreateParams().type == EDescriptorHeapType::CBV_SRV_UAV);
+
+	ID3D12DescriptorHeap* d3dHeap = static_cast<D3DDescriptorHeap*>(descriptorHeap)->getRaw();
+	bool bAllocated = descriptorHeap->allocateDescriptorIndexAt(descriptorIndex);
+	CHECK(bAllocated);
+
+	ID3D12Resource* d3dResource = into_d3d::id3d12Resource(gpuResource);
+	D3D12_SHADER_RESOURCE_VIEW_DESC d3dDesc = into_d3d::srvDesc(createParams);
+	D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = d3dHeap->GetCPUDescriptorHandleForHeapStart();
+	cpuHandle.ptr += SIZE_T(descriptorIndex) * SIZE_T(descSizeCBV_SRV_UAV);
+	device->CreateShaderResourceView(d3dResource, &d3dDesc, cpuHandle);
+
+	return new(EMemoryTag::RHI) D3DShaderResourceView(gpuResource, descriptorHeap, descriptorIndex, cpuHandle);
+}
+
 ShaderResourceView* D3DDevice::createSRV(GPUResource* gpuResource, const ShaderResourceViewDesc& createParams)
 {
 	return createSRV(gpuResource, gDescriptorHeaps->getSRVHeap(), createParams);

@@ -5,7 +5,6 @@
 
 // Possible improvements
 // 1. Binary search the intervals to alloc/dealloc.
-// 2. Implement a method to allocate several numbers at once.
 
 // Dynamic allocator for positive integers.
 class FreeNumberList
@@ -38,6 +37,11 @@ public:
 	/// @param count The allocation count.
 	/// @return The start value of allocated numbers. For example, if x = allocateChunk(100), then [x, x + 100) were allocated. 0 is returned if failed.
 	uint32 allocateChunk(uint32 count);
+
+	/// <summary>Instead of getting a random number, try allocating a specific number.</summary>
+	/// <param name="number">The free number you want to allocate, greater than 0.</param>
+	/// <returns>true if successful, false if already occupied or out of range.</returns>
+	bool allocateAt(uint32 number);
 
 	/// Puts back the number to the free list.
 	/// Fail if it's not a free number.

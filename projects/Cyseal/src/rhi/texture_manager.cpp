@@ -46,6 +46,21 @@ void TextureManager::destroy()
 	blueNoise_vec3cosine.reset();
 }
 
+void TextureManager::updateBindlessTextureIndices(BindlessTextureIndexAllocator* allocator)
+{
+	uint32 unused;
+
+	allocator->getOrAllocAsset(systemTexture_grey2D, &unused);
+	allocator->getOrAllocAsset(systemTexture_white2D, &unused);
+	allocator->getOrAllocAsset(systemTexture_black2D, &unused);
+	allocator->getOrAllocAsset(systemTexture_red2D, &unused);
+	allocator->getOrAllocAsset(systemTexture_green2D, &unused);
+	allocator->getOrAllocAsset(systemTexture_blue2D, &unused);
+	allocator->getOrAllocAsset(systemTexture_blackCube, &unused);
+
+	allocator->getOrAllocAsset(blueNoise_vec3cosine, &unused);
+}
+
 void TextureManager::createSystemTextures()
 {
 	struct InitSysTex

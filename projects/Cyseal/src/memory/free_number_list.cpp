@@ -62,6 +62,69 @@ uint32 FreeNumberList::allocateChunk(uint32 count)
 	return 0;
 }
 
+bool FreeNumberList::allocateAt(uint32 number)
+{
+	// Invalid input.
+	if (number == 0 || number > maxNumber) return false;
+	
+	// Special cases that touch the head.
+	if (head == nullptr)
+	{
+		head = new(memoryTag) Range{ number, number, nullptr };
+		return true;
+	}
+	else if (number == head->a - 1)
+	{
+		head->a -= 1;
+		return true;
+	}
+	else if (number < head->a - 1)
+	{
+		Range* oldHead = head;
+		head = new(memoryTag) Range{ number, number, oldHead };
+	}
+
+	Range* cand = head;
+	while (cand != nullptr)
+	{
+		if (cand->a <= number && number <= cand->b) return false;
+
+		Range* next = cand->next;
+
+		if (number == cand->a - 1)
+		{
+			cand->a -= 1;
+			return true;
+		}
+		else if (number == cand->b + 1)
+		{
+			cand->b += 1;
+			if ((next != nullptr) && (cand->b == next->a))
+			{
+				cand->b = next->b;
+				cand->next = next->next;
+				delete next;
+			}
+			return true;
+		}
+		else if (cand->next == nullptr)
+		{
+			cand->next = new(memoryTag) Range{ number, number, nullptr };
+			return true;
+		}
+		else if (cand->b < number && number < next->a)
+		{
+			cand->next = new(memoryTag) Range{ number, number, next };
+			cand->next->next = next;
+			return true;
+		}
+
+		cand = next;
+	}
+
+	return false;
+}
+
 bool FreeNumberList::deallocate(uint32 number)
 {
 	return deallocateChunk(number, 1);

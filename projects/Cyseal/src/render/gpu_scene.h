@@ -70,7 +70,7 @@ private:
 	void resizeMaterialCommandBuffer(const FrameInfo& frameInfo, const SceneProxy* scene);
 	void executeMaterialCommands(RenderCommandList* commandList, const FrameInfo& frameInfo, const SceneProxy* scene);
 
-	void garbageCollectBindlessTextures();
+	void garbageCollectBindlessTextures(BindlessTextureIndexAllocator* allocator);
 
 	void resizeDrawcallBuffer(RenderCommandList* commandList, const SceneProxy* scene);
 
@@ -150,7 +150,6 @@ private:
 	UniquePtr<ShaderResourceView>         materialBufferSRV;
 	UniquePtr<UnorderedAccessView>        materialBufferUAV;
 
-	BindlessTextureIndexAllocator         bindlessTextureIndexAllocator;
 	UniquePtr<DescriptorHeap>             bindlessTextureHeap;
 	UniqueSrvVec                          bindlessSRVs;
 

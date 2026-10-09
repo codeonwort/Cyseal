@@ -12,6 +12,7 @@
 #include "core/matrix.h"
 #include "world/scene_proxy.h"
 #include "world/gpu_resource_asset.h"
+#include "world/gpu_scene_allocators.h"
 #include "util/logging.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogGPUScene);
@@ -218,7 +219,7 @@ void GPUScene::renderGPUScene(RenderCommandList* commandList, const FrameInfo& f
 	executeTransformCommands(commandList, frameInfo, scene);
 	executeMaterialCommands(commandList, frameInfo, scene);
 
-	garbageCollectBindlessTextures();
+	garbageCollectBindlessTextures(scene->bindlessTextureIndexAllocator);
 }
 
 void GPUScene::generateDrawcalls(RenderCommandList* commandList, const FrameInfo& frameInfo, const GPUSceneInput& passInput)
@@ -651,22 +652,9 @@ void GPUScene::executeMaterialCommands(RenderCommandList* commandList, const Fra
 	// ---------------------------------------------------------------------
 	// Update bindless textures.
 
-	// Precompute new max size of texture heap.
-	// To do so, preallocate all texture indices before creating SRVs.
-	WeakPtr<TextureAsset> fallback = gTextureManager->getSystemTextureGrey2D();
-	{
-		uint32 texIndex;
-		bindlessTextureIndexAllocator.getOrAllocAsset(fallback, &texIndex);
-	}
-	for (size_t i = 0; i < scene->gpuSceneMaterialCommands.size(); ++i)
-	{
-		const GPUSceneTexturesCommand& texturesCmd = scene->gpuSceneTexturesCommands[i];
-		if (texturesCmd.albedo.lock() == nullptr) continue;
+	WeakPtr<TextureAsset> fallbackTex = gTextureManager->getSystemTextureGrey2D();
 
-		uint32 texIndex;
-		bindlessTextureIndexAllocator.getOrAllocAsset(texturesCmd.albedo, &texIndex);
-	}
-	uint32 requiredMaxDescriptors = bindlessTextureIndexAllocator.getMaxValidIndex() + 1;
+	uint32 requiredMaxDescriptors = scene->bindlessTextureIndexAllocator->getMaxValidIndex() + 1;
 	if (requiredMaxDescriptors == 0) requiredMaxDescriptors = 1;
 	resizeNewBindlessTextures(commandList, requiredMaxDescriptors);
 
@@ -676,15 +664,14 @@ void GPUScene::executeMaterialCommands(RenderCommandList* commandList, const Fra
 		const GPUSceneTexturesCommand& texturesCmd = scene->gpuSceneTexturesCommands[i];
 
 		WeakPtr<TextureAsset> albedoTexture = texturesCmd.albedo;
-		if (albedoTexture.lock() == nullptr) albedoTexture = fallback;
+		if (albedoTexture.lock() == nullptr) albedoTexture = fallbackTex;
 
-		// #todo-gpuscene: texIndex is not an index in descriptor heap, but just a random index
-		// to identify a SRV related to a texture asset. Is this best data structure?
-		uint32 texIndex;
-		bindlessTextureIndexAllocator.queryAsset(albedoTexture, &texIndex); // getOrAllocAsset() already above, safe to just query
+		uint32 srvIndex;
+		scene->bindlessTextureIndexAllocator->queryAsset(albedoTexture, &srvIndex);
+		// SRV indices should have been allocated when creating SceneProxy.
+		CHECK(srvIndex != GPUSceneIndexAllocator::INVALID_INDEX);
 
-		ShaderResourceView* srv = bindlessSRVs[texIndex].get();
-		// Due to precomputation with getOrAllocAsset(), numRef > 0 is possible when there's no srv. Just null check srv.
+		ShaderResourceView* srv = bindlessSRVs[srvIndex].get();
 		if (srv == nullptr)
 		{
 			Texture* texture = albedoTexture.lock()->getGPUResource().get();
@@ -699,10 +686,9 @@ void GPUScene::executeMaterialCommands(RenderCommandList* commandList, const Fra
 					.minLODClamp     = 0.0f,
 				}
 			};
-			srv = device->createSRV(texture, bindlessTextureHeap.get(), srvDesc);
-			bindlessSRVs[texIndex] = UniquePtr<ShaderResourceView>(srv);
+			srv = device->createSRVAtIndex(texture, bindlessTextureHeap.get(), srvIndex, srvDesc);
+			bindlessSRVs[srvIndex] = UniquePtr<ShaderResourceView>(srv);
 		}
-		materialCmd.materialData.albedoTextureIndex = srv->getDescriptorIndexInHeap();
 	}
 
 	// ---------------------------------------------------------------------
@@ -771,11 +757,11 @@ void GPUScene::executeMaterialCommands(RenderCommandList* commandList, const Fra
 	commandList->barrierAuto(_countof(barriersAfter), barriersAfter, 0, nullptr, 0, nullptr);
 }
 
-void GPUScene::garbageCollectBindlessTextures()
+void GPUScene::garbageCollectBindlessTextures(BindlessTextureIndexAllocator* allocator)
 {
 	uint32 count;
-	std::vector<uint32> indices(bindlessTextureIndexAllocator.getMaxValidIndex() + 1);
-	bindlessTextureIndexAllocator.garbageCollect(&count, indices.data());
+	std::vector<uint32> indices(allocator->getMaxValidIndex() + 1);
+	allocator->garbageCollect(&count, indices.data());
 
 	for (uint32 i = 0; i < count; ++i)
 	{

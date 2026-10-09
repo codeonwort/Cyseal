@@ -40,7 +40,9 @@ struct TransformItem
 	Float4x4 prevLocalToWorld;
 };
 
+// --------------------------------------------------------
 // Should match with definitions in gpu_scene.hlsl
+
 struct GPUSceneEvictCommand
 {
 	uint32       sceneItemIndex;
@@ -64,7 +66,9 @@ struct GPUSceneTransformCommand
 	Float4x4     prevLocalToWorld;
 };
 
-// #todo-material: Needs to be variadic too...
+// --------------------------------------------------------
+
+// #todo-material: Needs to be variadic...
 struct GPUSceneMaterialCommand
 {
 	uint32            byteOffset;
