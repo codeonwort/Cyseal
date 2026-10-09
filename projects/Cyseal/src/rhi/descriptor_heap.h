@@ -73,6 +73,11 @@ public:
 		return ix - 1;
 	}
 
+	bool allocateDescriptorIndexAt(uint32 ix)
+	{
+		return freeNumberList.allocateAt(ix + 1);
+	}
+
 	// #todo-rhi: Related views (SRV, RTV, ...) must be free'd manually. More convenient way?
 	bool releaseDescriptorIndex(uint32 index)
 	{
