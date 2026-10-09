@@ -2,6 +2,7 @@
 
 #include "light.h"
 #include "gpu_resource_asset.h"
+#include "gpu_scene_allocators.h"
 #include "core/smart_pointer.h"
 #include "render/gpu_scene_command.h"
 #include "material/material_shader.h"
@@ -37,8 +38,11 @@ public:
 	uint32 gpuSceneTransformMaxValidIndex = 0xffffffff;
 	uint64 gpuSceneMaterialBufferMinBytes = 0;
 
+	// Owned by SceneProxy
 	StackAllocator* staticMeshProxyAllocator;
 	StackAllocator* instancedStaticMeshProxyAllocator;
+	// Owned by Scene
+	BindlessTextureIndexAllocator* bindlessTextureIndexAllocator;
 
 public:
 	inline bool hasAnyGPUSceneCommands() const

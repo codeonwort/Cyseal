@@ -242,10 +242,14 @@ private:
 	SuballocEmulator offsetAllocator;
 };
 
+using BindlessTextureIndexAllocator = GPUSceneAssetIndexAllocator<TextureAsset>;
+using MaterialBufferOffsetAllocator = GPUSceneAssetMemoryOffsetAllocator<MaterialAsset>;
+
 class GPUSceneAllocators
 {
 public:
 	GPUSceneIndexAllocator itemIndexAllocator;
 	GPUSceneIndexAllocator transformIndexAllocator;
-	GPUSceneAssetMemoryOffsetAllocator<MaterialAsset> materialBufferOffsetAllocator;
+	BindlessTextureIndexAllocator bindlessTextureIndexAllocator;
+	MaterialBufferOffsetAllocator materialBufferOffsetAllocator;
 };

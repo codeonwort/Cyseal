@@ -2,6 +2,7 @@
 #include "scene_proxy.h"
 #include "render/static_mesh.h"
 #include "render/instanced_static_mesh.h"
+#include "rhi/texture_manager.h"
 #include "memory/mem_alloc.h"
 
 static uint32 calculateLOD(const StaticMesh* mesh, const Camera& camera)
@@ -30,35 +31,6 @@ static uint32 calculateLOD(const InstancedStaticMesh* mesh, const Camera& camera
 	// Clamp LOD
 	if (lod >= numLODs) lod = (uint32)(numLODs - 1);
 	return lod;
-}
-
-static MaterialConstants createMaterialConstants(MaterialAsset* material)
-{
-	MaterialConstants constants{};
-	if (material != nullptr)
-	{
-		constants.materialID         = (uint32)material->getMaterialID();
-		constants.pipelineFreeNumber = material->getPipelineFreeNumber();
-		constants.pipelineKey        = material->getPipelineKey();
-		constants.albedoMultiplier   = material->getAlbedoMultiplier();
-		constants.roughness          = material->getRoughness();
-		constants.emission           = material->getEmission();
-		constants.metalMask          = material->getMetalMask();
-		constants.transmittance      = material->getTransmittance();
-		constants.indexOfRefraction  = material->getIndexOfRefraction();
-	}
-	// Filled by GPUScene when processing gpu scene commands.
-	constants.albedoTextureIndex    = 0xffffffff;
-
-	return constants;
-}
-static WeakPtr<TextureAsset> getAlbedoTextureAssetWeakPtr(const MaterialAsset* material)
-{
-	if (material != nullptr && material->getAlbedoTexture() != nullptr)
-	{
-		return WeakPtr<TextureAsset>(material->getAlbedoTexture());
-	}
-	return WeakPtr<TextureAsset>();
 }
 
 Scene::~Scene()
@@ -174,12 +146,16 @@ SceneProxy* Scene::createProxy()
 
 	// Update materials.
 
+	gTextureManager->updateBindlessTextureIndices(&gpuSceneAllocators.bindlessTextureIndexAllocator);
+
 	for (size_t i = 0; i < materialsToUpdate.size(); ++i)
 	{
 		MaterialAsset* materialAsset = materialsToUpdate[i];
 		const auto& materialPtr = materialPtrsToUpdate[i];
 		if (materialAsset->isDirty())
 		{
+			materialAsset->updateBindlessTextureIndices(gpuSceneAllocators.bindlessTextureIndexAllocator);
+
 			uint32 materialUniformSize = materialAsset->getMaterialUniformBytes();
 			uint32 materialBufferOffset;
 			bool bAllocated = gpuSceneAllocators.materialBufferOffsetAllocator.getOrAllocAsset(materialPtr, &materialBufferOffset, &materialUniformSize);
@@ -187,11 +163,11 @@ SceneProxy* Scene::createProxy()
 
 			GPUSceneMaterialCommand materialCmd{
 				.byteOffset    = materialBufferOffset,
-				.materialData  = createMaterialConstants(materialAsset),
 			};
-			GPUSceneTexturesCommand texturesCmd{
-				.albedo        = getAlbedoTextureAssetWeakPtr(materialAsset),
-			};
+			GPUSceneTexturesCommand texturesCmd{};
+			materialAsset->writeMaterialUniform(&materialCmd.materialData);
+			materialAsset->writeTextureWeakPtrs(&texturesCmd);
+
 			proxy->gpuSceneMaterialCommands.emplace_back(materialCmd);
 			proxy->gpuSceneTexturesCommands.emplace_back(texturesCmd);
 
@@ -262,6 +238,7 @@ SceneProxy* Scene::createProxy()
 	proxy->gpuSceneTransformMinValidIndex = gpuSceneAllocators.transformIndexAllocator.getMinValidIndex();
 	proxy->gpuSceneTransformMaxValidIndex = gpuSceneAllocators.transformIndexAllocator.getMaxValidIndex();
 	proxy->gpuSceneMaterialBufferMinBytes = gpuSceneAllocators.materialBufferOffsetAllocator.getRequiredBufferSize();
+	proxy->bindlessTextureIndexAllocator  = &gpuSceneAllocators.bindlessTextureIndexAllocator;
 
 	// Clear flags.
 	bRebuildGPUScene = false;
