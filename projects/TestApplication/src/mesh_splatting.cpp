@@ -24,7 +24,7 @@ void MeshSplatting::createResources(const CreateParams& createParams)
 
 	for (const auto& baseTex : baseTextures)
 	{
-		auto material = makeShared<MaterialAsset>();
+		auto material = makeShared<MaterialAsset>(EMaterialId::DefaultLit);
 		material->setAlbedoTexture(baseTex);
 		material->setAlbedoMultiplier(vec3(0.5f));
 		material->setPerceptualRoughness((materialIx & 1) ? 0.9f : 0.01f);

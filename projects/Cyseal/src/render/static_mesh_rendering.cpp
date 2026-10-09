@@ -10,27 +10,6 @@
 #define kMaxIndirectDrawCommandCount 256
 
 // -----------------------------------------
-// GraphicsPipelineKeyDesc
-
-const GraphicsPipelineKeyDesc GraphicsPipelineKeyDesc::kDefaultPipelineKeyDesc{ ECullMode::Back };
-const GraphicsPipelineKeyDesc GraphicsPipelineKeyDesc::kNoCullPipelineKeyDesc{ ECullMode::None };
-const GraphicsPipelineKeyDesc GraphicsPipelineKeyDesc::kPipelineKeyDescs[] = {
-	kDefaultPipelineKeyDesc, kNoCullPipelineKeyDesc,
-};
-
-size_t GraphicsPipelineKeyDesc::numPipelineKeyDescs()
-{
-	return _countof(kPipelineKeyDescs);
-}
-
-GraphicsPipelineKey GraphicsPipelineKeyDesc::assemblePipelineKey(const GraphicsPipelineKeyDesc& desc)
-{
-	GraphicsPipelineKey key = 0;
-	key |= (uint32)(desc.cullMode) - 1;
-	return key;
-}
-
-// -----------------------------------------
 // IndirectDrawHelper
 
 void IndirectDrawHelper::initialize(
@@ -219,7 +198,7 @@ void StaticMeshRendering::renderStaticMeshes(
 	const StaticMeshRenderingInput& input)
 {
 	// #todo-renderer: Need smarter way to generate drawlists per pipeline if permutation blows up.
-	size_t kNumKeys = GraphicsPipelineKeyDesc::numPipelineKeyDescs();
+	size_t kNumKeys = MaterialShaderDatabase::get().totalPipelineCount();
 	std::vector<StaticMeshDrawList> drawsForPipelines(kNumKeys);
 
 	if (input.indirectDrawMode != EIndirectDrawMode::PopulateOnGPU)
@@ -246,9 +225,11 @@ void StaticMeshRendering::renderStaticMeshes(
 
 	for (size_t i = 0; i < kNumKeys; ++i)
 	{
-		const auto& keyDesc = GraphicsPipelineKeyDesc::kPipelineKeyDescs[i];
-		const GraphicsPipelineKey key = GraphicsPipelineKeyDesc::assemblePipelineKey(keyDesc);
-		renderForPipeline(commandList, frameInfo, input, key, drawsForPipelines[i]);
+		GraphicsPipelineKey pipelineKey;
+		MaterialShaderPasses passes;
+		MaterialShaderDatabase::get().getPipeline(i, &pipelineKey, &passes);
+
+		renderForPipeline(commandList, frameInfo, input, pipelineKey, drawsForPipelines[i]);
 	}
 }
 

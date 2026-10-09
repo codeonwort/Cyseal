@@ -38,7 +38,7 @@ void World2::onInitialize()
 
 		MesoGeometryAssets geomAssets = MesoGeometryAssets::createFrom(planeGeometry);
 
-		auto material = makeShared<MaterialAsset>();
+		auto material = makeShared<MaterialAsset>(EMaterialId::DefaultLit);
 		material->setAlbedoMultiplier(vec3(1.0f, 1.0f, 1.0f));
 		material->setAlbedoTexture(gTextureManager->getSystemTextureGrey2D());
 		material->setRoughness(1.0f);
@@ -63,7 +63,7 @@ void World2::onInitialize()
 		std::vector<SharedPtr<MaterialAsset>> baseMaterials;
 		for (const auto& baseTex : baseTextures)
 		{
-			auto material = makeShared<MaterialAsset>();
+			auto material = makeShared<MaterialAsset>(EMaterialId::DefaultLit);
 			material->setAlbedoTexture(baseTex);
 			material->setAlbedoMultiplier(vec3(0.5f, 0.5f, 0.5f));
 			material->setRoughness(1.0f);
@@ -111,7 +111,7 @@ void World2::onInitialize()
 		}
 		ism->setScale(2.0f);
 
-		auto material = makeShared<MaterialAsset>();
+		auto material = makeShared<MaterialAsset>(EMaterialId::DefaultLit);
 		material->setAlbedoTexture(gTextureManager->getSystemTextureRed2D());
 		material->setAlbedoMultiplier(vec3(0.5f, 0.5f, 0.5f));
 		material->setRoughness(1.0f);

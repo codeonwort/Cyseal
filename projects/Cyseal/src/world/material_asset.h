@@ -8,7 +8,7 @@
 class MaterialAsset
 {
 public:
-	MaterialAsset();
+	MaterialAsset(EMaterialId inMaterialID);
 
 	inline bool isDirty() const { return bDirty; }
 	inline void setDirtyFlag() { bDirty = true; }
@@ -16,8 +16,13 @@ public:
 
 	SharedPtr<MaterialAsset> clone()
 	{
-		SharedPtr<MaterialAsset> inst = makeShared<MaterialAsset>();
-		inst->materialID         = this->materialID         ;
+		SharedPtr<MaterialAsset> inst = makeShared<MaterialAsset>(materialID);
+		inst->pipelineDesc       = this->pipelineDesc       ;
+		inst->pipelineKey        = this->pipelineKey        ;
+		inst->pipelineFreeNumber = this->pipelineFreeNumber ;
+		inst->bDoubleSided       = this->bDoubleSided       ;
+		inst->bDirty             = this->bDirty             ;
+
 		inst->albedoTexture      = this->albedoTexture      ;
 		inst->albedoMultiplier   = this->albedoMultiplier   ;
 		inst->roughness          = this->roughness          ;
@@ -25,10 +30,6 @@ public:
 		inst->emission           = this->emission           ;
 		inst->indexOfRefraction  = this->indexOfRefraction  ;
 		inst->transmittance      = this->transmittance      ;
-		inst->bDoubleSided       = this->bDoubleSided       ;
-		inst->pipelineKey        = this->pipelineKey        ;
-		inst->pipelineFreeNumber = this->pipelineFreeNumber ;
-		inst->bDirty             = this->bDirty             ;
 		inst->albedoSRVIndex     = this->albedoSRVIndex     ;
 		return inst;
 	}
@@ -49,7 +50,6 @@ public:
 // Material property getters & setters //
 public:
 	inline EMaterialId getMaterialID() const { return materialID; }
-	inline void setMaterialID(EMaterialId value) { bDirty = materialID != value; materialID = value; }
 
 	inline const SharedPtr<TextureAsset>& getAlbedoTexture() const { return albedoTexture; }
 	inline void setAlbedoTexture(const SharedPtr<TextureAsset>& value) { bDirty = true; albedoTexture = value; }
@@ -81,10 +81,16 @@ public:
 	void setDoubleSided(bool value);
 
 private:
-	void updatePipelineKey(const GraphicsPipelineKeyDesc& desc);
+	void updatePipelineKey();
 
 private:
-	EMaterialId             materialID          = EMaterialId::DefaultLit;
+	EMaterialId             materialID          = EMaterialId::None;
+	GraphicsPipelineKeyDesc pipelineDesc;
+	GraphicsPipelineKey     pipelineKey;
+	uint32                  pipelineFreeNumber;
+	bool                    bDoubleSided        = false;
+	bool                    bDirty              = true;
+
 	SharedPtr<TextureAsset> albedoTexture;
 	vec3                    albedoMultiplier    = vec3(1.0f, 1.0f, 1.0f);
 	float                   roughness           = 0.0f; // Linear roughness
@@ -92,11 +98,5 @@ private:
 	vec3                    emission            = vec3(0.0f);
 	float                   indexOfRefraction   = IoR::Air;
 	vec3                    transmittance       = vec3(0.0f);
-	bool                    bDoubleSided        = false;
-
-	GraphicsPipelineKey     pipelineKey;
-	uint32                  pipelineFreeNumber;
-	bool                    bDirty              = true;
-
 	uint32                  albedoSRVIndex      = 0xffffffff;
 };

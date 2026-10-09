@@ -27,7 +27,6 @@ public:
 
 	void destroyMaterials();
 
-	// #todo-material: Add material ID parameter.
 	const MaterialShaderPasses* findPasses(GraphicsPipelineKey key) const;
 
 	/// <summary>
@@ -38,7 +37,20 @@ public:
 	/// <returns>The corresponding free number.</returns>
 	uint32 getFreeNumberForPipelineKey(GraphicsPipelineKey key) const;
 
+	inline size_t totalPipelineCount() const
+	{
+		return database.size();
+	}
+
+	void getPipeline(size_t ix, GraphicsPipelineKey* key, MaterialShaderPasses* passes)
+	{
+		*key = database[ix].first;
+		*passes = database[ix].second;
+	}
+
 private:
+	void compileMaterial(RenderDevice* device, bool bSkipCompile, uint32 materialID);
+
 	GraphicsPipelineState* createDepthPipeline(
 		RenderDevice* device,
 		const GraphicsPipelineKeyDesc& pipelineKeyDesc,

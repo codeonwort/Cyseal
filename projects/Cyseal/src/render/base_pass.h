@@ -8,7 +8,7 @@
 #include "util/volatile_descriptor.h"
 
 // #todo-basepass: kMaxBasePassPermutation
-#define kMaxBasePassPermutation 2
+#define kMaxBasePassPermutation 4
 
 class SceneProxy;
 class Camera;

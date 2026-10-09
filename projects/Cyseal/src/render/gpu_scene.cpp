@@ -10,6 +10,7 @@
 #include "rhi/texture_manager.h"
 #include "rhi/vertex_buffer_pool.h"
 #include "core/matrix.h"
+#include "material/material_database.h"
 #include "world/scene_proxy.h"
 #include "world/gpu_resource_asset.h"
 #include "world/gpu_scene_allocators.h"
@@ -226,7 +227,7 @@ void GPUScene::generateDrawcalls(RenderCommandList* commandList, const FrameInfo
 {
 	SCOPED_DRAW_EVENT(commandList, GenerateDrawcall);
 
-	const size_t numPermutations = GraphicsPipelineKeyDesc::numPipelineKeyDescs();
+	const size_t numPermutations = MaterialShaderDatabase::get().totalPipelineCount();
 
 	resizeDrawcallBuffer(commandList, passInput.scene);
 
@@ -771,7 +772,7 @@ void GPUScene::garbageCollectBindlessTextures(BindlessTextureIndexAllocator* all
 
 void GPUScene::resizeDrawcallBuffer(RenderCommandList* commandList, const SceneProxy* scene)
 {
-	const size_t numPermutations = GraphicsPipelineKeyDesc::numPipelineKeyDescs();
+	const size_t numPermutations = MaterialShaderDatabase::get().totalPipelineCount();
 	const uint32 stride = sizeof(indirectDraw::StaticMeshDrawcall);
 	const uint32 maxDrawcallCount = gpuSceneMaxElements;
 

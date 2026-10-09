@@ -23,10 +23,14 @@ void BasePass::initialize(RenderDevice* inRenderDevice, EPixelFormat inSceneColo
 
 	passDescriptor.initialize(L"BasePass", device->maxFramesInFlight(), 0);
 
-	for (size_t i = 0; i < GraphicsPipelineKeyDesc::numPipelineKeyDescs(); ++i)
+	MaterialShaderDatabase& db = MaterialShaderDatabase::get();
+	for (size_t i = 0; i < db.totalPipelineCount(); ++i)
 	{
-		GraphicsPipelineKey pipelineKey = GraphicsPipelineKeyDesc::assemblePipelineKey(GraphicsPipelineKeyDesc::kPipelineKeyDescs[i]);
-		GraphicsPipelineState* pipelineState = MaterialShaderDatabase::get().findPasses(pipelineKey)->basePass;
+		GraphicsPipelineKey pipelineKey;
+		MaterialShaderPasses passes;
+		db.getPipeline(i, &pipelineKey, &passes);
+
+		GraphicsPipelineState* pipelineState = passes.basePass;
 
 		IndirectDrawHelper* indirectDrawHelper = new(EMemoryTag::Renderer) IndirectDrawHelper;
 		indirectDrawHelper->initialize(device, pipelineState, pipelineKey, L"BasePass");
@@ -51,8 +55,11 @@ void BasePass::renderBasePass(RenderCommandList* commandList, const FrameInfo& f
 	// Bind shader parameters except for root constants.
 	// #note: Assumes all permutation share the same root signature.
 	{
-		auto key = GraphicsPipelineKeyDesc::assemblePipelineKey(GraphicsPipelineKeyDesc::kDefaultPipelineKeyDesc);
-		auto defaultPipeline = pipelinePermutation.findPipeline(key).pipelineState;
+		GraphicsPipelineKey pipelineKey;
+		MaterialShaderPasses passes;
+		MaterialShaderDatabase::get().getPipeline(0, &pipelineKey, &passes);
+
+		auto defaultPipeline = pipelinePermutation.findPipeline(pipelineKey).pipelineState;
 
 		ShaderParameterTable SPT{};
 		SPT.constantBuffer("sceneUniform", passInput.sceneUniformBuffer);

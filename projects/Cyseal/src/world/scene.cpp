@@ -2,6 +2,7 @@
 #include "scene_proxy.h"
 #include "render/static_mesh.h"
 #include "render/instanced_static_mesh.h"
+#include "material/material_database.h"
 #include "rhi/texture_manager.h"
 #include "memory/mem_alloc.h"
 
@@ -87,7 +88,7 @@ SceneProxy* Scene::createProxy()
 	uint32 instancedStaticMeshProxyTotalBytes = 0;
 	uint32 totalDirtyTransforms = 0; // Total number of dirty transforms. For ISM, each instance is counted individually.
 
-	std::vector<uint32> sceneItemsPerPipeline(GraphicsPipelineKeyDesc::numPipelineKeyDescs(), 0);
+	std::vector<uint32> sceneItemsPerPipeline(MaterialShaderDatabase::get().totalPipelineCount(), 0);
 	std::vector<MaterialAsset*> materialsToUpdate;
 	std::vector<WeakPtr<MaterialAsset>> materialPtrsToUpdate;
 

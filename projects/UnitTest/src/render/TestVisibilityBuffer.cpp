@@ -204,13 +204,14 @@ private:
 		std::vector<SharedPtr<MaterialAsset>> baseMaterials;
 		for (size_t i = 0; i < _countof(baseTextures); ++i)
 		{
-			auto material = makeShared<MaterialAsset>();
+			EMaterialId materialID = (i % 2) ? EMaterialId::DefaultLit : EMaterialId::Glass;
+
+			auto material = makeShared<MaterialAsset>(materialID);
 			material->setAlbedoTexture(baseTextures[i]);
 			material->setAlbedoMultiplier(vec3(0.9f));
 			material->setRoughness(0.1f + 0.1f * (float)i);
 			material->setMetalMask((i % 2) ? 0.3f : 0.7f);
 			material->setEmission((i % 2) ? vec3(10.0f, 0.0f, 0.0f) : vec3(0.1f, 0.9f, 0.5f));
-			material->setMaterialID((i % 2) ? EMaterialId::DefaultLit : EMaterialId::Glass);
 			baseMaterials.push_back(material);
 		}
 

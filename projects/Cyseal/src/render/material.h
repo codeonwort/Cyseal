@@ -1,11 +1,16 @@
 #pragma once
 
+#include "core/vec3.h"
+
 // #todo-material: Compile material shaders per material ID
 // - How to issue drawcall per material ID?        <- somewhat trivial
 // - How to decode materials in raytracing shader? <- how?
 enum class EMaterialId : uint32
 {
 	None        = 0,
+	kFirst      = 1,
+	kLast       = 2,
+
 	DefaultLit  = 1, // Microfacet BRDF, no transmission
 	Glass       = 2, // Only transmission
 };

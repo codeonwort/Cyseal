@@ -3,9 +3,12 @@
 #include "render/gpu_scene_command.h"
 #include <string>
 
-MaterialAsset::MaterialAsset()
+MaterialAsset::MaterialAsset(EMaterialId inMaterialID)
 {
-	updatePipelineKey(GraphicsPipelineKeyDesc::kDefaultPipelineKeyDesc);
+	materialID = inMaterialID;
+
+	pipelineDesc = GraphicsPipelineKeyDesc::getDefaultDesc(materialID);
+	updatePipelineKey();
 }
 
 uint32 MaterialAsset::getPipelineKey() const
@@ -59,17 +62,15 @@ float MaterialAsset::getPerceptualRoughness() const
 
 void MaterialAsset::setDoubleSided(bool value)
 {
-	const auto& desc = value
-		? GraphicsPipelineKeyDesc::kNoCullPipelineKeyDesc
-		: GraphicsPipelineKeyDesc::kDefaultPipelineKeyDesc;
-	updatePipelineKey(desc);
+	pipelineDesc.cullMode = value ? ECullMode::None : ECullMode::Back;
+	updatePipelineKey();
 
 	bDirty = bDoubleSided != value;
 	bDoubleSided = value;
 }
 
-void MaterialAsset::updatePipelineKey(const GraphicsPipelineKeyDesc& desc)
+void MaterialAsset::updatePipelineKey()
 {
-	pipelineKey = GraphicsPipelineKeyDesc::assemblePipelineKey(desc);
+	pipelineKey = GraphicsPipelineKeyDesc::assemblePipelineKey(pipelineDesc);
 	pipelineFreeNumber = MaterialShaderDatabase::get().getFreeNumberForPipelineKey(pipelineKey);
 }
