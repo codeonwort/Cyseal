@@ -131,5 +131,44 @@ namespace UnitTest
 			uint32 n = fn.allocateChunk(50);
 			Assert::IsFalse(fn.deallocateChunk(n, 70), L"Succeeded to deallocate an invalid chunk");
 		}
+
+		TEST_METHOD(AllocateAtShouldPass)
+		{
+			FreeNumberList fn(100);
+			uint32 n1 = fn.allocate();
+			uint32 n2 = n1 + 1;
+			Assert::IsTrue(fn.allocateAt(n2), L"allocateAt() for an unallocated number has failed");
+			Assert::IsTrue(fn.deallocate(n1), L"Failed to deallocate a valid number");
+			Assert::IsTrue(fn.deallocate(n2), L"Failed to deallocate a valid number");
+		}
+
+		TEST_METHOD(AllocateAtShouldFail)
+		{
+			FreeNumberList fn(100);
+			uint32 n1 = fn.allocate();
+			uint32 n2 = n1;
+			Assert::IsFalse(fn.allocateAt(n2), L"allocateAt() should fail for preallocated number");
+		}
+
+		TEST_METHOD(AllocateAtThenAllocateChunk)
+		{
+			FreeNumberList fn(100);
+			const uint32 n1 = 7;
+			Assert::IsTrue(fn.allocateAt(n1), L"allocateAt() for an unallocated number has failed");
+			const uint32 n2_count = 20;
+			uint32 n2_begin = fn.allocateChunk(n2_count);
+			Assert::AreNotEqual(n2_begin, 0u, L"allocateChunk() has failed");
+			Assert::IsFalse(n2_begin <= n1 && n1 <= n2_begin + n2_count, L"Two allocations overlap");
+		}
+
+		TEST_METHOD(AllocateAtRepeat)
+		{
+			FreeNumberList fn(100);
+			const uint32 n1 = 7;
+			Assert::IsTrue(fn.allocateAt(n1), L"allocateAt() for an unallocated number has failed");
+			Assert::IsTrue(fn.deallocate(n1), L"Failed to deallocate a valid number");
+			Assert::IsTrue(fn.allocateAt(n1), L"allocateAt() for an unallocated number has failed");
+			Assert::IsTrue(fn.deallocate(n1), L"Failed to deallocate a valid number");
+		}
 	};
 }
