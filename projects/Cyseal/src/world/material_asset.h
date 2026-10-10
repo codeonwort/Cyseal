@@ -48,7 +48,7 @@ public:
 
 	void updateBindlessTextureIndices(BindlessTextureIndexAllocator& allocator);
 
-	void writeMaterialCommand(struct GPUSceneMaterialCommand* command);
+	void writeMaterialCommand(const BindlessTextureIndexAllocator& allocator, struct GPUSceneMaterialCommand* command);
 
 // #todo-material: Need generic getters & setters, not each property hardcoded.
 // Material property getters & setters //

@@ -31,8 +31,6 @@ struct MaterialOutput_DefaultLit
 	float  indexOfRefraction;
 };
 
-// #wip: Hard-coded material structs until material shader assembler is introduced.
-
 // Used when only extract the common fields that all material uniforms share, for instance:
 //     MaterialCommonHeader header = materialBuffer.Load<MaterialCommonHeader>(materialBufferOffset);
 struct MaterialCommonHeader
@@ -41,6 +39,8 @@ struct MaterialCommonHeader
 	uint pipelineFreeNumber;
 	uint pipelineKey;
 };
+
+// #todo-material: Hard-coded material structs until material shader assembler is introduced.
 
 struct Material_1
 {

@@ -176,7 +176,7 @@ SceneProxy* Scene::createProxy()
 				.uniformSize   = materialUniformSize,
 				.pMaterialData = pMaterialData,
 			};
-			materialAsset->writeMaterialCommand(&materialCmd);
+			materialAsset->writeMaterialCommand(gpuSceneAllocators.bindlessTextureIndexAllocator, &materialCmd);
 
 			proxy->gpuSceneMaterialCommands.emplace_back(materialCmd);
 

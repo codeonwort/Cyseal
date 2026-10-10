@@ -1,6 +1,7 @@
 #include "material_asset.h"
 #include "material/material_database.h"
 #include "render/gpu_scene_command.h"
+#include "rhi/texture_manager.h"
 #include <string>
 
 MaterialAsset::MaterialAsset(EMaterialId inMaterialID)
@@ -42,17 +43,30 @@ void MaterialAsset::updateBindlessTextureIndices(BindlessTextureIndexAllocator& 
 	if (metalMaskTexture) allocator.getOrAllocAsset(metalMaskTexture, &metalMaskSRVIndex);
 }
 
-void MaterialAsset::writeMaterialCommand(GPUSceneMaterialCommand* command)
+void MaterialAsset::writeMaterialCommand(const BindlessTextureIndexAllocator& allocator, GPUSceneMaterialCommand* command)
 {
+	auto checkFallback = [pAllocator = &allocator](WeakPtr<TextureAsset>* tex, uint32* srvIndex, const WeakPtr<TextureAsset>& fallback) {
+		if (tex->lock() == nullptr)
+		{
+			*tex = fallback;
+			pAllocator->queryAsset(*tex, srvIndex);
+			CHECK(*srvIndex != GPUSceneIndexAllocator::INVALID_INDEX);
+		}
+	};
+
 	switch (materialID)
 	{
 		case EMaterialId::DefaultLit:
 			{
+				WeakPtr<TextureAsset> albedoTextureWithFallback = albedoTexture;
+				uint32 albedoSRVIndexWithFallback = albedoSRVIndex;
+				checkFallback(&albedoTextureWithFallback, &albedoSRVIndexWithFallback, gTextureManager->getSystemTextureGrey2D());
+
 				MaterialUniforms_1 uniformData{
 					.materialID         = (uint32)getMaterialID(),
 					.pipelineFreeNumber = getPipelineFreeNumber(),
 					.pipelineKey        = getPipelineKey(),
-					.albedoTextureIndex = albedoSRVIndex,
+					.albedoTextureIndex = albedoSRVIndexWithFallback,
 					.albedoMultiplier   = getAlbedoMultiplier(),
 					.roughness          = getRoughness(),
 					.emission           = getEmission(),
@@ -61,15 +75,21 @@ void MaterialAsset::writeMaterialCommand(GPUSceneMaterialCommand* command)
 					.indexOfRefraction  = getIndexOfRefraction(),
 				};
 				std::memcpy(command->pMaterialData, &uniformData, sizeof(uniformData));
+
+				command->textureParameters.push_back(albedoTextureWithFallback);
 			}
 			break;
 		case EMaterialId::Glass:
 			{
+				WeakPtr<TextureAsset> albedoTextureWithFallback = albedoTexture;
+				uint32 albedoSRVIndexWithFallback = albedoSRVIndex;
+				checkFallback(&albedoTextureWithFallback, &albedoSRVIndexWithFallback, gTextureManager->getSystemTextureGrey2D());
+
 				MaterialUniforms_2 uniformData{
 					.materialID         = (uint32)getMaterialID(),
 					.pipelineFreeNumber = getPipelineFreeNumber(),
 					.pipelineKey        = getPipelineKey(),
-					.albedoTextureIndex = albedoSRVIndex,
+					.albedoTextureIndex = albedoSRVIndexWithFallback,
 					.albedoMultiplier   = getAlbedoMultiplier(),
 					.roughness          = getRoughness(),
 					.emission           = getEmission(),
@@ -78,32 +98,46 @@ void MaterialAsset::writeMaterialCommand(GPUSceneMaterialCommand* command)
 					.indexOfRefraction  = getIndexOfRefraction(),
 				};
 				std::memcpy(command->pMaterialData, &uniformData, sizeof(uniformData));
+
+				command->textureParameters.push_back(albedoTextureWithFallback);
 			}
 			break;
 		case EMaterialId::TempComplex:
 			{
+				WeakPtr<TextureAsset> albedoTextureWithFallback = albedoTexture;
+				uint32 albedoSRVIndexWithFallback = albedoSRVIndex;
+				checkFallback(&albedoTextureWithFallback, &albedoSRVIndexWithFallback, gTextureManager->getSystemTextureGrey2D());
+
+				WeakPtr<TextureAsset> roughnessTextureWithFallback = roughnessTexture;
+				uint32 roughnessSRVIndexWithFallback = roughnessSRVIndex;
+				checkFallback(&roughnessTextureWithFallback, &roughnessSRVIndexWithFallback, gTextureManager->getSystemTextureBlack2D());
+
+				WeakPtr<TextureAsset> metalMaskTextureWithFallback = metalMaskTexture;
+				uint32 metalMaskSRVIndexWithFallback = metalMaskSRVIndex;
+				checkFallback(&metalMaskTextureWithFallback, &metalMaskSRVIndexWithFallback, gTextureManager->getSystemTextureBlack2D());
+
 				MaterialUniforms_3 uniformData{
 					.materialID            = (uint32)getMaterialID(),
 					.pipelineFreeNumber    = getPipelineFreeNumber(),
 					.pipelineKey           = getPipelineKey(),
-					.albedoTextureIndex    = albedoSRVIndex,
+					.albedoTextureIndex    = albedoSRVIndexWithFallback,
 					.emission              = getEmission(),
-					.roughnessTextureIndex = roughnessSRVIndex,
+					.roughnessTextureIndex = roughnessSRVIndexWithFallback,
 					.transmittance         = getTransmittance(),
-					.metalMaskTextureIndex = metalMaskSRVIndex,
+					.metalMaskTextureIndex = metalMaskSRVIndexWithFallback,
 					.indexOfRefraction     = getIndexOfRefraction(),
 				};
 				std::memcpy(command->pMaterialData, &uniformData, sizeof(uniformData));
+
+				command->textureParameters.push_back(albedoTextureWithFallback);
+				command->textureParameters.push_back(roughnessTextureWithFallback);
+				command->textureParameters.push_back(metalMaskTextureWithFallback);
 			}
 			break;
 		default:
 			CHECK_NO_ENTRY();
 			break;
 	}
-
-	if (albedoTexture) command->textureParameters.push_back(albedoTexture);
-	if (roughnessTexture) command->textureParameters.push_back(roughnessTexture);
-	if (metalMaskTexture) command->textureParameters.push_back(metalMaskTexture);
 }
 
 float MaterialAsset::getPerceptualRoughness() const

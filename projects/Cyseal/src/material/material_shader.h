@@ -10,7 +10,6 @@
 // Encode GraphicsPipelineKeyDesc into single integer.
 using GraphicsPipelineKey = uint32;
 
-// #wip: Rename to MaterialPipelineKeyDesc?
 struct GraphicsPipelineKeyDesc
 {
 	EMaterialId materialID; // bits 31..16

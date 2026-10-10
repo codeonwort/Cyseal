@@ -661,8 +661,6 @@ void GPUScene::executeMaterialCommands(RenderCommandList* commandList, const Fra
 	// ---------------------------------------------------------------------
 	// Update bindless textures.
 
-	WeakPtr<TextureAsset> fallbackTex = gTextureManager->getSystemTextureGrey2D();
-
 	uint32 requiredMaxDescriptors = scene->bindlessTextureIndexAllocator->getMaxValidIndex() + 1;
 	if (requiredMaxDescriptors == 0) requiredMaxDescriptors = 1;
 	resizeNewBindlessTextures(commandList, requiredMaxDescriptors);
@@ -674,8 +672,8 @@ void GPUScene::executeMaterialCommands(RenderCommandList* commandList, const Fra
 		for (size_t texIx = 0; texIx < materialCmd.textureParameters.size(); ++texIx)
 		{
 			WeakPtr<TextureAsset> inputTexture = materialCmd.textureParameters[texIx];
-			// #wip: albedo, roughness, metalMask have different reasonable default values.
-			if (inputTexture.lock() == nullptr) inputTexture = fallbackTex;
+			// If the parameter was not set, a fallback system texture should have been bound.
+			CHECK(inputTexture.lock() != nullptr);
 
 			uint32 srvIndex;
 			scene->bindlessTextureIndexAllocator->queryAsset(inputTexture, &srvIndex);
