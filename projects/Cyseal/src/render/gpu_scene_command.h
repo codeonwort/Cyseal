@@ -69,7 +69,8 @@ struct GPUSceneTransformCommand
 // --------------------------------------------------------
 // Material update command. Not uploaded as is to GPU.
 
-// #wip: Do I need a dealloc material command now?
+// Unlike GPUSceneItem is evicted explicitly by GPUSceneEvictCommand,
+// Materials and bindless textures are garbage collected.
 
 struct GPUSceneMaterialCommand
 {

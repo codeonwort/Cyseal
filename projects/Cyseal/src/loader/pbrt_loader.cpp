@@ -300,7 +300,7 @@ void PBRT4Loader::loadMaterials(const pbrt::PBRT4ParserOutput& parserOutput)
 
 	// Create material assets
 	auto createMaterialAsset = [&](const pbrt::PBRT4ParserOutput::MaterialDesc& desc, size_t ix) {
-		auto material = makeShared<MaterialAsset>(EMaterialId::DefaultLit); // #wip: material ID for PBRT loader
+		auto material = makeShared<MaterialAsset>(EMaterialId::DefaultLit); // #todo-material: material ID for PBRT loader
 
 		const std::string debugName = desc.materialName.isUnnamed() ? "__unnamed" + std::to_string(ix) : desc.materialName.name;
 
