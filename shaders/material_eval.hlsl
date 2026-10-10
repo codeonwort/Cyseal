@@ -1,0 +1,87 @@
+#include "material.hlsl"
+#include "common.hlsl"
+
+struct MaterialEvalInput
+{
+	float2            texcoord;
+	ByteAddressBuffer materialBuffer;
+	Texture2D         bindlessTextures[MAX_BINDLESS_TEXTURES];
+	SamplerState      albedoSampler;
+};
+
+MaterialOutput_DefaultLit evaluateMaterial_1(GPUSceneItem sceneItem, MaterialEvalInput input)
+{
+	Material_1 material = input.materialBuffer.Load<Material_1>(sceneItem.materialBufferOffset);
+	
+	Texture2D albedoTex = input.bindlessTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
+	float3 albedo = albedoTex.SampleLevel(input.albedoSampler, input.texcoord, 0.0).rgb;
+	albedo *= material.albedoMultiplier.rgb;
+	
+	MaterialOutput_DefaultLit output;
+	output.materialID         = material.materialID;
+	output.pipelineFreeNumber = material.pipelineFreeNumber;
+	output.pipelineKey        = material.pipelineKey;
+	output.albedo             = albedo;
+	output.roughness          = material.roughness;
+	output.emission           = material.emission;
+	output.metalMask          = material.metalMask;
+	output.transmittance      = material.transmittance;
+	output.indexOfRefraction  = material.indexOfRefraction;
+	return output;
+}
+
+MaterialOutput_DefaultLit evaluateMaterial_2(GPUSceneItem sceneItem, MaterialEvalInput input)
+{
+	Material_2 material = input.materialBuffer.Load<Material_2>(sceneItem.materialBufferOffset);
+	
+	Texture2D albedoTex = input.bindlessTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
+	float3 albedo = albedoTex.SampleLevel(input.albedoSampler, input.texcoord, 0.0).rgb;
+	albedo *= material.albedoMultiplier.rgb;
+	
+	MaterialOutput_DefaultLit output;
+	output.materialID         = material.materialID;
+	output.pipelineFreeNumber = material.pipelineFreeNumber;
+	output.pipelineKey        = material.pipelineKey;
+	output.albedo             = albedo;
+	output.roughness          = material.roughness;
+	output.emission           = material.emission;
+	output.metalMask          = material.metalMask;
+	output.transmittance      = material.transmittance;
+	output.indexOfRefraction  = material.indexOfRefraction;
+	return output;
+}
+
+MaterialOutput_DefaultLit evaluateMaterial_3(GPUSceneItem sceneItem, MaterialEvalInput input)
+{
+	Material_3 material = input.materialBuffer.Load<Material_3>(sceneItem.materialBufferOffset);
+	
+	Texture2D albedoTex    = input.bindlessTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
+	Texture2D roughnessTex = input.bindlessTextures[NonUniformResourceIndex(material.roughnessTextureIndex)];
+	Texture2D metalMaskTex = input.bindlessTextures[NonUniformResourceIndex(material.metalMaskTextureIndex)];
+	
+	MaterialOutput_DefaultLit output;
+	output.materialID         = material.materialID;
+	output.pipelineFreeNumber = material.pipelineFreeNumber;
+	output.pipelineKey        = material.pipelineKey;
+	output.albedo             = albedoTex.SampleLevel(input.albedoSampler, input.texcoord, 0.0).rgb;
+	output.roughness          = roughnessTex.SampleLevel(input.albedoSampler, input.texcoord, 0.0).r;
+	output.emission           = material.emission;
+	output.metalMask          = metalMaskTex.SampleLevel(input.albedoSampler, input.texcoord, 0.0).r;
+	output.transmittance      = material.transmittance;
+	output.indexOfRefraction  = material.indexOfRefraction;
+	return output;
+}
+
+// #todo-material: Redundant with base_pass.hlsl
+MaterialOutput_DefaultLit evaluateMaterialUber(GPUSceneItem sceneItem, MaterialEvalInput input)
+{
+	// First field is always materialID.
+	MaterialCommonHeader header = input.materialBuffer.Load<MaterialCommonHeader>(sceneItem.materialBufferOffset);
+	uint materialID = header.materialID;
+	
+	MaterialOutput_DefaultLit output;
+	if (materialID == MATERIAL_ID_DEFAULT_LIT) output = evaluateMaterial_1(sceneItem, input);
+	else if (materialID == MATERIAL_ID_GLASS) output = evaluateMaterial_2(sceneItem, input);
+	else if (materialID == MATERIAL_ID_TEMP_COMPLEX) output = evaluateMaterial_3(sceneItem, input);
+	return output;
+}

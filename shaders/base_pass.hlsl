@@ -1,12 +1,5 @@
 #include "common.hlsl"
-
-// error X3596: By default, unbounded size descriptor tables are disabled
-// to support frame captures in graphics tools. Use of unbounded (or large)
-// size descriptor tables can produce unusually large and potentially unusable
-// frame captures in graphics tools.  Please specify a reasonably small upper
-// bound on table size.  If that isn't an option, unbounded size descriptor
-// tables can be enabled using the compiler using switch: /enable_unbounded_descriptor_tables
-#define TEMP_MAX_SRVS 1024
+#include "material_eval.hlsl"
 
 #if !defined(MATERIAL_ID) || (MATERIAL_ID == 0)
 	#error MATERIAL_ID should be defined and non-zero
@@ -47,68 +40,21 @@ GPUSceneTransform getGPUSceneTransform(GPUSceneItem item, uint instanceID) { ret
 // Resource bindings (material-specific)
 
 #if !DEPTH_PREPASS
-Texture2D bindlessTextures[TEMP_MAX_SRVS]     : register(t0, space1); // bindless in another space
-SamplerState albedoSampler                    : register(s0);
+Texture2D bindlessTextures[MAX_BINDLESS_TEXTURES] : register(t0, space1); // bindless in another space
+SamplerState albedoSampler                        : register(s0);
 
-MaterialOutput_DefaultLit evaluateMaterial(GPUSceneItem sceneItem, float2 texcoord)
+MaterialOutput_DefaultLit evaluateMaterial(GPUSceneItem sceneItem, MaterialEvalInput input)
 {
 	MaterialOutput_DefaultLit output;
-	
 #if MATERIAL_ID == MATERIAL_ID_DEFAULT_LIT
-	Material_1 material = materialBuffer.Load<Material_1>(sceneItem.materialBufferOffset);
-	
-	Texture2D albedoTex = bindlessTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
-	float3 albedo = albedoTex.SampleLevel(albedoSampler, texcoord, 0.0).rgb;
-	albedo *= material.albedoMultiplier.rgb;
-	
-	output.materialID         = material.materialID;
-	output.pipelineFreeNumber = material.pipelineFreeNumber;
-	output.pipelineKey        = material.pipelineKey;
-	output.albedo             = albedo;
-	output.roughness          = material.roughness;
-	output.emission           = material.emission;
-	output.metalMask          = material.metalMask;
-	output.transmittance      = material.transmittance;
-	output.indexOfRefraction  = material.indexOfRefraction;
-	
+	output = evaluateMaterial_1(sceneItem, input);
 #elif MATERIAL_ID == MATERIAL_ID_GLASS
-	Material_2 material = materialBuffer.Load<Material_2>(sceneItem.materialBufferOffset);
-	
-	Texture2D albedoTex = bindlessTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
-	float3 albedo = albedoTex.SampleLevel(albedoSampler, texcoord, 0.0).rgb;
-	albedo *= material.albedoMultiplier.rgb;
-	
-	output.materialID         = material.materialID;
-	output.pipelineFreeNumber = material.pipelineFreeNumber;
-	output.pipelineKey        = material.pipelineKey;
-	output.albedo             = albedo;
-	output.roughness          = material.roughness;
-	output.emission           = material.emission;
-	output.metalMask          = material.metalMask;
-	output.transmittance      = material.transmittance;
-	output.indexOfRefraction  = material.indexOfRefraction;
-	
+	output = evaluateMaterial_2(sceneItem, input);
 #elif MATERIAL_ID == MATERIAL_ID_TEMP_COMPLEX
-	Material_3 material = materialBuffer.Load<Material_3>(sceneItem.materialBufferOffset);
-	
-	Texture2D albedoTex    = bindlessTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
-	Texture2D roughnessTex = bindlessTextures[NonUniformResourceIndex(material.roughnessTextureIndex)];
-	Texture2D metalMaskTex = bindlessTextures[NonUniformResourceIndex(material.metalMaskTextureIndex)];
-	
-	output.materialID         = material.materialID;
-	output.pipelineFreeNumber = material.pipelineFreeNumber;
-	output.pipelineKey        = material.pipelineKey;
-	output.albedo             = albedoTex.SampleLevel(albedoSampler, texcoord, 0.0).rgb;
-	output.roughness          = roughnessTex.SampleLevel(albedoSampler, texcoord, 0.0).rgb;
-	output.emission           = material.emission;
-	output.metalMask          = metalMaskTex.SampleLevel(albedoSampler, texcoord, 0.0).rgb;
-	output.transmittance      = material.transmittance;
-	output.indexOfRefraction  = material.indexOfRefraction;
-	
+	output = evaluateMaterial_3(sceneItem, input);
 #else
 	#error Invalid material ID
 #endif
-	
 	return output;
 }
 #endif
@@ -212,7 +158,13 @@ PixelOutput mainPS(Interpolants interpolants)
 {
 	GPUSceneItem sceneItem = getGPUSceneItem();
 	GPUSceneTransform transform = getGPUSceneTransform(sceneItem, interpolants.instanceID);
-	MaterialOutput_DefaultLit material = evaluateMaterial(sceneItem, interpolants.texcoord);
+	
+	MaterialEvalInput materialInput;
+	materialInput.texcoord         = interpolants.texcoord;
+	materialInput.materialBuffer   = materialBuffer;
+	materialInput.bindlessTextures = bindlessTextures;
+	materialInput.albedoSampler    = albedoSampler;
+	MaterialOutput_DefaultLit material = evaluateMaterial(sceneItem, materialInput);
 
 	// Variables
 	float3 P = mul(float4(interpolants.positionLS, 1.0), transform.localToWorld).xyz;

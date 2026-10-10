@@ -6,6 +6,14 @@
 #define MATERIAL_ID_GLASS          2
 #define MATERIAL_ID_TEMP_COMPLEX   3
 
+// error X3596: By default, unbounded size descriptor tables are disabled
+// to support frame captures in graphics tools. Use of unbounded (or large)
+// size descriptor tables can produce unusually large and potentially unusable
+// frame captures in graphics tools.  Please specify a reasonably small upper
+// bound on table size.  If that isn't an option, unbounded size descriptor
+// tables can be enabled using the compiler using switch: /enable_unbounded_descriptor_tables
+#define MAX_BINDLESS_TEXTURES 1024
+
 // See material.h.
 #define IOR_AIR                    1.00029
 
