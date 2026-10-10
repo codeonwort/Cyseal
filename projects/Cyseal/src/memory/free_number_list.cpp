@@ -82,6 +82,7 @@ bool FreeNumberList::allocateAt(uint32 number)
 	{
 		Range* oldHead = head;
 		head = new(memoryTag) Range{ number, number, oldHead };
+		return true;
 	}
 
 	Range* cand = head;
