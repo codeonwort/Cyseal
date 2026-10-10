@@ -210,6 +210,7 @@ GraphicsPipelineState* MaterialShaderDatabase::createBasePipeline(
 
 	VertexInputLayout inputLayout = createVertexInputLayout();
 
+	// #todo-material: Need different samplers per material shader.
 	std::vector<StaticSamplerDesc> staticSamplers = {
 		StaticSamplerDesc{
 			.name             = "albedoSampler",

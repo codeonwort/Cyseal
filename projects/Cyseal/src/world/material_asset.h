@@ -31,6 +31,11 @@ public:
 		inst->indexOfRefraction  = this->indexOfRefraction  ;
 		inst->transmittance      = this->transmittance      ;
 		inst->albedoSRVIndex     = this->albedoSRVIndex     ;
+
+		inst->roughnessTexture   = this->roughnessTexture   ;
+		inst->roughnessSRVIndex  = this->roughnessSRVIndex  ;
+		inst->metalMaskTexture   = this->metalMaskTexture   ;
+		inst->metalMaskSRVIndex  = this->metalMaskSRVIndex  ;
 		return inst;
 	}
 
@@ -43,8 +48,7 @@ public:
 
 	void updateBindlessTextureIndices(BindlessTextureIndexAllocator& allocator);
 
-	void writeMaterialUniform(void* baseAddr);
-	void writeTextureWeakPtrs(struct GPUSceneTexturesCommand* command);
+	void writeMaterialCommand(struct GPUSceneMaterialCommand* command);
 
 // #todo-material: Need generic getters & setters, not each property hardcoded.
 // Material property getters & setters //
@@ -80,6 +84,12 @@ public:
 	inline bool getDoubleSided() const { return bDoubleSided; }
 	void setDoubleSided(bool value);
 
+	inline const SharedPtr<TextureAsset>& getRoughnessTexture() const { return roughnessTexture; }
+	inline void setRoughnessTexture(const SharedPtr<TextureAsset>& value) { bDirty = true; roughnessTexture = value; }
+
+	inline const SharedPtr<TextureAsset>& getMetalMaskTexture() const { return metalMaskTexture; }
+	inline void setMetalMaskTexture(const SharedPtr<TextureAsset>& value) { bDirty = true; metalMaskTexture = value; }
+
 private:
 	void updatePipelineKey();
 
@@ -91,6 +101,7 @@ private:
 	bool                    bDoubleSided        = false;
 	bool                    bDirty              = true;
 
+	// #todo-material: Hard-coded until material shader assembler is introduced.
 	SharedPtr<TextureAsset> albedoTexture;
 	vec3                    albedoMultiplier    = vec3(1.0f, 1.0f, 1.0f);
 	float                   roughness           = 0.0f; // Linear roughness
@@ -99,4 +110,9 @@ private:
 	float                   indexOfRefraction   = IoR::Air;
 	vec3                    transmittance       = vec3(0.0f);
 	uint32                  albedoSRVIndex      = 0xffffffff;
+
+	SharedPtr<TextureAsset> roughnessTexture;
+	uint32                  roughnessSRVIndex = 0xffffffff;
+	SharedPtr<TextureAsset> metalMaskTexture;
+	uint32                  metalMaskSRVIndex = 0xffffffff;
 };

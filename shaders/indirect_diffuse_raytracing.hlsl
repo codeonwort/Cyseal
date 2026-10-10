@@ -68,7 +68,7 @@ RWTexture2D<float4>                     raytracingTexture : register(u0, space0)
 
 // Material resource binding
 #define TEMP_MAX_SRVS 1024
-Texture2D albedoTextures[TEMP_MAX_SRVS]     : register(t0, space3); // bindless in another space
+Texture2D bindlessTextures[TEMP_MAX_SRVS]     : register(t0, space3); // bindless in another space
 
 // Samplers
 SamplerState albedoSampler : register(s0, space0);
@@ -215,6 +215,74 @@ float3 traceLightSources(float3 positionWS)
 }
 
 // ---------------------------------------------------------
+// Material evaluation
+
+MaterialOutput_DefaultLit evaluateMaterial(GPUSceneItem sceneItem, float2 texcoord)
+{
+	MaterialOutput_DefaultLit output;
+	
+	MaterialCommonHeader header = materialBuffer.Load<MaterialCommonHeader>(sceneItem.materialBufferOffset);
+	uint materialID = header.materialID;
+	
+	if (materialID == MATERIAL_ID_DEFAULT_LIT)
+	{
+		Material_1 material = materialBuffer.Load<Material_1>(sceneItem.materialBufferOffset);
+
+		Texture2D albedoTex = bindlessTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
+		float3 albedo = albedoTex.SampleLevel(albedoSampler, texcoord, 0.0).rgb;
+		albedo *= material.albedoMultiplier.rgb;
+
+		output.materialID         = material.materialID;
+		output.pipelineFreeNumber = material.pipelineFreeNumber;
+		output.pipelineKey        = material.pipelineKey;
+		output.albedo             = albedo;
+		output.roughness          = material.roughness;
+		output.emission           = material.emission;
+		output.metalMask          = material.metalMask;
+		output.transmittance      = material.transmittance;
+		output.indexOfRefraction  = material.indexOfRefraction;
+	}
+	else if (materialID == MATERIAL_ID_GLASS)
+	{
+		Material_2 material = materialBuffer.Load<Material_2>(sceneItem.materialBufferOffset);
+		
+		Texture2D albedoTex = bindlessTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
+		float3 albedo = albedoTex.SampleLevel(albedoSampler, texcoord, 0.0).rgb;
+		albedo *= material.albedoMultiplier.rgb;
+		
+		output.materialID         = material.materialID;
+		output.pipelineFreeNumber = material.pipelineFreeNumber;
+		output.pipelineKey        = material.pipelineKey;
+		output.albedo             = albedo;
+		output.roughness          = material.roughness;
+		output.emission           = material.emission;
+		output.metalMask          = material.metalMask;
+		output.transmittance      = material.transmittance;
+		output.indexOfRefraction  = material.indexOfRefraction;
+	}
+	else if (materialID == MATERIAL_ID_TEMP_COMPLEX)
+	{
+		Material_3 material = materialBuffer.Load<Material_3>(sceneItem.materialBufferOffset);
+		
+		Texture2D albedoTex    = bindlessTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
+		Texture2D roughnessTex = bindlessTextures[NonUniformResourceIndex(material.roughnessTextureIndex)];
+		Texture2D metalMaskTex = bindlessTextures[NonUniformResourceIndex(material.metalMaskTextureIndex)];
+		
+		output.materialID         = material.materialID;
+		output.pipelineFreeNumber = material.pipelineFreeNumber;
+		output.pipelineKey        = material.pipelineKey;
+		output.albedo             = albedoTex.SampleLevel(albedoSampler, texcoord, 0.0).rgb;
+		output.roughness          = roughnessTex.SampleLevel(albedoSampler, texcoord, 0.0).rgb;
+		output.emission           = material.emission;
+		output.metalMask          = metalMaskTex.SampleLevel(albedoSampler, texcoord, 0.0).rgb;
+		output.transmittance      = material.transmittance;
+		output.indexOfRefraction  = material.indexOfRefraction;
+	}
+	
+	return output;
+}
+
+// ---------------------------------------------------------
 // Shader stages
 
 float3 traceIncomingRadiance(uint2 texel, float3 rayOrigin, float3 rayDir)
@@ -345,15 +413,12 @@ void MainClosestHit(inout RayPayload payload, in IntersectionAttributes attr)
 	hwrt::PrimitiveHitResult hitResult = hwrt::onPrimitiveHit(
 		PrimitiveIndex(), attr.barycentrics, sceneItem, transform, gVertexBuffer, gIndexBuffer);
 
-	Material material = materialBuffer.Load<Material>(sceneItem.materialBufferOffset);
-	// https://asawicki.info/news_1608_direct3d_12_-_watch_out_for_non-uniform_resource_index
-	Texture2D albedoTex = albedoTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
-	float3 albedo = albedoTex.SampleLevel(albedoSampler, hitResult.texcoord, 0.0).rgb * material.albedoMultiplier.rgb;
+	MaterialOutput_DefaultLit material = evaluateMaterial(sceneItem, hitResult.texcoord);
 
 	// Output payload
 	payload.surfaceNormal = hitResult.surfaceNormal;
 	payload.roughness     = material.roughness;
-	payload.albedo        = albedo;
+	payload.albedo        = material.albedo;
 	payload.hitTime       = RayTCurrent();
 	payload.emission      = material.emission;
 	payload.metalMask     = material.metalMask;

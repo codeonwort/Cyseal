@@ -29,7 +29,7 @@ RWTexture2D<GBUFFER0_DATATYPE>      rwVisGBuffer0Texture;
 RWTexture2D<GBUFFER1_DATATYPE>      rwVisGBuffer1Texture;
 RWTexture2D<GBUFFER2_DATATYPE>      rwVisGBuffer2Texture;
 
-Texture2D albedoTextures[TEMP_MAX_SRVS] : register(t0, space1); // bindless in another space
+Texture2D bindlessTextures[TEMP_MAX_SRVS] : register(t0, space1); // bindless in another space
 SamplerState albedoSampler;
 
 uint2 unpackTextureSize()
@@ -39,6 +39,76 @@ uint2 unpackTextureSize()
 }
 
 GPUSceneTransform getGPUSceneTransform(GPUSceneItem item, uint instanceID) { return transformBuffer.Load(item.transformIndex + instanceID); }
+
+// ------------------------------------------------------------------------
+// #wip: Temp uber material evaluation
+
+// #todo-material: Redundant with base_pass.hlsl
+MaterialOutput_DefaultLit evaluateMaterial(GPUSceneItem sceneItem, float2 texcoord)
+{
+	MaterialOutput_DefaultLit output;
+	
+	// First field is always materialID.
+	MaterialCommonHeader header = materialBuffer.Load<MaterialCommonHeader>(sceneItem.materialBufferOffset);
+	uint materialID = header.materialID;
+	
+	if (materialID == MATERIAL_ID_DEFAULT_LIT)
+	{
+		Material_1 material = materialBuffer.Load<Material_1>(sceneItem.materialBufferOffset);
+
+		Texture2D albedoTex = bindlessTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
+		float3 albedo = albedoTex.SampleLevel(albedoSampler, texcoord, 0.0).rgb;
+		albedo *= material.albedoMultiplier.rgb;
+
+		output.materialID         = material.materialID;
+		output.pipelineFreeNumber = material.pipelineFreeNumber;
+		output.pipelineKey        = material.pipelineKey;
+		output.albedo             = albedo;
+		output.roughness          = material.roughness;
+		output.emission           = material.emission;
+		output.metalMask          = material.metalMask;
+		output.transmittance      = material.transmittance;
+		output.indexOfRefraction  = material.indexOfRefraction;
+	}
+	else if (materialID == MATERIAL_ID_GLASS)
+	{
+		Material_2 material = materialBuffer.Load<Material_2>(sceneItem.materialBufferOffset);
+		
+		Texture2D albedoTex = bindlessTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
+		float3 albedo = albedoTex.SampleLevel(albedoSampler, texcoord, 0.0).rgb;
+		albedo *= material.albedoMultiplier.rgb;
+		
+		output.materialID         = material.materialID;
+		output.pipelineFreeNumber = material.pipelineFreeNumber;
+		output.pipelineKey        = material.pipelineKey;
+		output.albedo             = albedo;
+		output.roughness          = material.roughness;
+		output.emission           = material.emission;
+		output.metalMask          = material.metalMask;
+		output.transmittance      = material.transmittance;
+		output.indexOfRefraction  = material.indexOfRefraction;
+	}
+	else if (materialID == MATERIAL_ID_TEMP_COMPLEX)
+	{
+		Material_3 material = materialBuffer.Load<Material_3>(sceneItem.materialBufferOffset);
+		
+		Texture2D albedoTex    = bindlessTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
+		Texture2D roughnessTex = bindlessTextures[NonUniformResourceIndex(material.roughnessTextureIndex)];
+		Texture2D metalMaskTex = bindlessTextures[NonUniformResourceIndex(material.metalMaskTextureIndex)];
+		
+		output.materialID         = material.materialID;
+		output.pipelineFreeNumber = material.pipelineFreeNumber;
+		output.pipelineKey        = material.pipelineKey;
+		output.albedo             = albedoTex.SampleLevel(albedoSampler, texcoord, 0.0).rgb;
+		output.roughness          = roughnessTex.SampleLevel(albedoSampler, texcoord, 0.0).rgb;
+		output.emission           = material.emission;
+		output.metalMask          = metalMaskTex.SampleLevel(albedoSampler, texcoord, 0.0).rgb;
+		output.transmittance      = material.transmittance;
+		output.indexOfRefraction  = material.indexOfRefraction;
+	}
+	
+	return output;
+}
 
 // ------------------------------------------------------------------------
 // Kernel
@@ -236,16 +306,11 @@ void mainCS(uint3 tid: SV_DispatchThreadID)
 		primData.uv0, primData.uv1, primData.uv2,
 		cameraPos, cameraDir);
 	
-	// #todo-material: Redundant with base_pass.hlsl
-	// Material properties
 	GPUSceneItem gpuSceneItem = gpuSceneBuffer.Load(visUnpacked.objectID);
-	Material material = materialBuffer.Load<Material>(gpuSceneItem.materialBufferOffset);
-	Texture2D albedoTex = albedoTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
-	float3 albedo = albedoTex.SampleLevel(albedoSampler, hitResult.texcoord, 0.0).rgb;
-	albedo *= material.albedoMultiplier.rgb;
+	MaterialOutput_DefaultLit material = evaluateMaterial(gpuSceneItem, hitResult.texcoord);
 	
 	GBufferData gbufferData;
-	gbufferData.albedo            = albedo;
+	gbufferData.albedo            = material.albedo;
 	gbufferData.roughness         = material.roughness;
 	gbufferData.normalWS          = hitResult.normalWS;
 	gbufferData.metalMask         = material.metalMask;

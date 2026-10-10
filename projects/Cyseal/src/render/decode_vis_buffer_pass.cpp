@@ -83,7 +83,7 @@ void DecodeVisBufferPass::decodeVisBuffer(
 	SPT.texture("sceneDepthTexture", passInput.sceneDepthSRV);
 	SPT.texture("visBuffer0Texture", passInput.visBufferSRVs[0]);
 	SPT.texture("visBuffer1Texture", passInput.visBufferSRVs[1]);
-	SPT.texture("albedoTextures", materialDesc.srvHeap, 0, materialDesc.srvCount);
+	SPT.texture("bindlessTextures", materialDesc.srvHeap, 0, materialDesc.srvCount);
 	SPT.rwTexture("rwBarycentricTexture", passInput.barycentricUAV);
 	SPT.rwTexture("rwVisGBuffer0Texture", passInput.visGBufferUAVs[0]);
 	SPT.rwTexture("rwVisGBuffer1Texture", passInput.visGBufferUAVs[1]);

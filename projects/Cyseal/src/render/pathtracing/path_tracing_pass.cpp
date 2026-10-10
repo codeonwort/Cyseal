@@ -396,7 +396,7 @@ void PathTracingPass::executeMegaKernel(RenderCommandList* commandList, const Fr
 		SPT.rwTexture("rwRaytracingTexture0", raytracingUAVs[0].get());
 		SPT.rwTexture("rwRaytracingTexture1", raytracingUAVs[1].get());
 		// Bindless
-		SPT.texture("albedoTextures", gpuSceneDesc.srvHeap, 0, gpuSceneDesc.srvCount);
+		SPT.texture("bindlessTextures", gpuSceneDesc.srvHeap, 0, gpuSceneDesc.srvCount);
 
 		uint32 requiredVolatiles = SPT.totalDescriptors();
 		DescriptorHeap* volatileHeap = rayPassDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);

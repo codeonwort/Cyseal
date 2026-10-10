@@ -41,6 +41,7 @@ public:
 	// Owned by SceneProxy
 	StackAllocator* staticMeshProxyAllocator;
 	StackAllocator* instancedStaticMeshProxyAllocator;
+	StackAllocator* materialUniformAllocator;
 	// Owned by Scene
 	BindlessTextureIndexAllocator* bindlessTextureIndexAllocator;
 
@@ -56,10 +57,6 @@ public:
 
 	std::vector<GPUSceneEvictCommand>                   gpuSceneEvictCommands;
 	std::vector<GPUSceneAllocCommand>                   gpuSceneAllocCommands;
-
 	std::vector<GPUSceneTransformCommand>               gpuSceneTransformCommands;
-
-	// #todo-gpuscene: Need to modify MaterialConstants in GPUScene pass. Is there a way to avoid mutable? :(
-	mutable std::vector<GPUSceneMaterialCommand>        gpuSceneMaterialCommands;
-	std::vector<GPUSceneTexturesCommand>                gpuSceneTexturesCommands; // For each material command
+	std::vector<GPUSceneMaterialCommand>                gpuSceneMaterialCommands;
 };

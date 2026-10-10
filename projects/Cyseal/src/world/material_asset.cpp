@@ -25,34 +25,85 @@ uint32 MaterialAsset::getPipelineFreeNumber() const
 uint32 MaterialAsset::getMaterialUniformBytes() const
 {
 	// #todo-material: Compute the uniform size of associated material shader.
-	return (uint32)sizeof(MaterialConstants);
+	switch (materialID)
+	{
+		case EMaterialId::DefaultLit  : return (uint32)sizeof(MaterialUniforms_1);
+		case EMaterialId::Glass       : return (uint32)sizeof(MaterialUniforms_2);
+		case EMaterialId::TempComplex : return (uint32)sizeof(MaterialUniforms_3);
+	}
+	CHECK_NO_ENTRY();
+	return 0;
 }
 
 void MaterialAsset::updateBindlessTextureIndices(BindlessTextureIndexAllocator& allocator)
 {
-	allocator.getOrAllocAsset(albedoTexture, &albedoSRVIndex);
+	if (albedoTexture) allocator.getOrAllocAsset(albedoTexture, &albedoSRVIndex);
+	if (roughnessTexture) allocator.getOrAllocAsset(roughnessTexture, &roughnessSRVIndex);
+	if (metalMaskTexture) allocator.getOrAllocAsset(metalMaskTexture, &metalMaskSRVIndex);
 }
 
-void MaterialAsset::writeMaterialUniform(void* baseAddr)
+void MaterialAsset::writeMaterialCommand(GPUSceneMaterialCommand* command)
 {
-	MaterialConstants uniformData{
-		.materialID         = (uint32)getMaterialID(),
-		.pipelineFreeNumber = getPipelineFreeNumber(),
-		.pipelineKey        = getPipelineKey(),
-		.albedoTextureIndex = albedoSRVIndex,
-		.albedoMultiplier   = getAlbedoMultiplier(),
-		.roughness          = getRoughness(),
-		.emission           = getEmission(),
-		.metalMask          = getMetalMask(),
-		.transmittance      = getTransmittance(),
-		.indexOfRefraction  = getIndexOfRefraction(),
-	};
-	std::memcpy(baseAddr, &uniformData, sizeof(MaterialConstants));
-}
+	switch (materialID)
+	{
+		case EMaterialId::DefaultLit:
+			{
+				MaterialUniforms_1 uniformData{
+					.materialID         = (uint32)getMaterialID(),
+					.pipelineFreeNumber = getPipelineFreeNumber(),
+					.pipelineKey        = getPipelineKey(),
+					.albedoTextureIndex = albedoSRVIndex,
+					.albedoMultiplier   = getAlbedoMultiplier(),
+					.roughness          = getRoughness(),
+					.emission           = getEmission(),
+					.metalMask          = getMetalMask(),
+					.transmittance      = getTransmittance(),
+					.indexOfRefraction  = getIndexOfRefraction(),
+				};
+				std::memcpy(command->pMaterialData, &uniformData, sizeof(uniformData));
+			}
+			break;
+		case EMaterialId::Glass:
+			{
+				MaterialUniforms_2 uniformData{
+					.materialID         = (uint32)getMaterialID(),
+					.pipelineFreeNumber = getPipelineFreeNumber(),
+					.pipelineKey        = getPipelineKey(),
+					.albedoTextureIndex = albedoSRVIndex,
+					.albedoMultiplier   = getAlbedoMultiplier(),
+					.roughness          = getRoughness(),
+					.emission           = getEmission(),
+					.metalMask          = getMetalMask(),
+					.transmittance      = getTransmittance(),
+					.indexOfRefraction  = getIndexOfRefraction(),
+				};
+				std::memcpy(command->pMaterialData, &uniformData, sizeof(uniformData));
+			}
+			break;
+		case EMaterialId::TempComplex:
+			{
+				MaterialUniforms_3 uniformData{
+					.materialID            = (uint32)getMaterialID(),
+					.pipelineFreeNumber    = getPipelineFreeNumber(),
+					.pipelineKey           = getPipelineKey(),
+					.albedoTextureIndex    = albedoSRVIndex,
+					.emission              = getEmission(),
+					.roughnessTextureIndex = roughnessSRVIndex,
+					.transmittance         = getTransmittance(),
+					.metalMaskTextureIndex = metalMaskSRVIndex,
+					.indexOfRefraction     = getIndexOfRefraction(),
+				};
+				std::memcpy(command->pMaterialData, &uniformData, sizeof(uniformData));
+			}
+			break;
+		default:
+			CHECK_NO_ENTRY();
+			break;
+	}
 
-void MaterialAsset::writeTextureWeakPtrs(GPUSceneTexturesCommand* command)
-{
-	command->albedo = albedoTexture;
+	if (albedoTexture) command->textureParameters.push_back(albedoTexture);
+	if (roughnessTexture) command->textureParameters.push_back(roughnessTexture);
+	if (metalMaskTexture) command->textureParameters.push_back(metalMaskTexture);
 }
 
 float MaterialAsset::getPerceptualRoughness() const

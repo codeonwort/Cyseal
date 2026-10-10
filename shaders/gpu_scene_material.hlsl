@@ -1,19 +1,11 @@
 #include "material.hlsl"
 
-struct MaterialCommand
-{
-	uint         byteOffset;
-	uint         _pad0;
-	uint         _pad1;
-	uint         _pad2;
-	Material     materialData;
-};
-
 // ------------------------------------------------------------------------
 // Resource bindings
 
 struct PushConstants
 {
+	uint commandBaseOffset;
     uint numCommands;
 };
 
@@ -21,7 +13,10 @@ struct PushConstants
 ConstantBuffer<PushConstants>     pushConstants;
 
 RWByteAddressBuffer               materialBuffer;
-StructuredBuffer<MaterialCommand> commandBuffer;
+
+// pushConstants.commandBaseOffset  bytes : Memory chunk of material uniforms.
+// (12 * pushConstants.numCommands) bytes : 3-tuples of (srcOffset, dstOffset, uniformSize).
+ByteAddressBuffer                 commandBuffer;
 
 // ------------------------------------------------------------------------
 // Compute shader
@@ -34,7 +29,15 @@ void mainCS(uint3 tid: SV_DispatchThreadID)
     {
         return;
     }
-
-	MaterialCommand cmd = commandBuffer.Load(commandID);
-	materialBuffer.Store(cmd.byteOffset, cmd.materialData);
+	
+	uint srcOffset = commandBuffer.Load(pushConstants.commandBaseOffset + commandID * 12 + 0);
+	uint dstOffset = commandBuffer.Load(pushConstants.commandBaseOffset + commandID * 12 + 4);
+	uint size      = commandBuffer.Load(pushConstants.commandBaseOffset + commandID * 12 + 8);
+	
+	for (uint p = 0; p < size; p += 4)
+	{
+		materialBuffer.Store(dstOffset, commandBuffer.Load(srcOffset));
+		srcOffset += 4;
+		dstOffset += 4;
+	}
 }

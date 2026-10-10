@@ -13,8 +13,18 @@ public:
 	explicit StackAllocator(uint32 bytes);
 	~StackAllocator();
 
+	/// <summary>It's guaranteed that allocations are tightly stacked starting from the base address.</summary>
+	/// <param name="bytes">Bytes to allocate.</param>
+	/// <returns>Address to the allocated memory block. Null if failed.</returns>
 	void* alloc(uint32 bytes);
+
+	/// <summary>Resets current address to the base address.</summary>
 	void clear();
+
+	/// <summary>Returns the base address of the internal memory block. Use if you know what you're doing.</summary>
+	inline void* getMemoryBlock() const { return memblock; }
+
+	inline uint32 getUsedBytes() const { return usedBytes; }
 
 private:
 	void* memblock;
