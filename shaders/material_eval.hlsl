@@ -9,6 +9,20 @@ struct MaterialEvalInput
 	SamplerState      albedoSampler;
 };
 
+// All inputs in local space
+float3 applyNormalMap(float3 n, float4 t, float3 normalMap, float3x3 model) {
+	// #todo-material: HLSL has no inverse() ...
+	//model = inverse(transpose(model)); // Cannot assure uniform scaling.
+	if (t.w == 0.0) {
+		return mul(normalize(n), model);
+	}
+	float3 T = normalize(mul(t.xyz, model));
+	float3 N = normalize(mul(n, model));
+	float3 B = cross(N, T);
+	float3x3 TBN = float3x3(T, B, N);
+	return mul(normalMap, TBN);
+}
+
 MaterialOutput_DefaultLit evaluateMaterial_1(GPUSceneItem sceneItem, MaterialEvalInput input)
 {
 	Material_1 material = input.materialBuffer.Load<Material_1>(sceneItem.materialBufferOffset);
@@ -27,6 +41,7 @@ MaterialOutput_DefaultLit evaluateMaterial_1(GPUSceneItem sceneItem, MaterialEva
 	output.metalMask          = material.metalMask;
 	output.transmittance      = material.transmittance;
 	output.indexOfRefraction  = material.indexOfRefraction;
+	output.normalMap          = float3(0, 0, 1);
 	return output;
 }
 
@@ -48,6 +63,7 @@ MaterialOutput_DefaultLit evaluateMaterial_2(GPUSceneItem sceneItem, MaterialEva
 	output.metalMask          = material.metalMask;
 	output.transmittance      = material.transmittance;
 	output.indexOfRefraction  = material.indexOfRefraction;
+	output.normalMap          = float3(0, 0, 1);
 	return output;
 }
 
@@ -56,6 +72,7 @@ MaterialOutput_DefaultLit evaluateMaterial_3(GPUSceneItem sceneItem, MaterialEva
 	Material_3 material = input.materialBuffer.Load<Material_3>(sceneItem.materialBufferOffset);
 	
 	Texture2D albedoTex    = input.bindlessTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
+	Texture2D normalMapTex = input.bindlessTextures[NonUniformResourceIndex(material.normalMapTextureIndex)];
 	Texture2D roughnessTex = input.bindlessTextures[NonUniformResourceIndex(material.roughnessTextureIndex)];
 	Texture2D metalMaskTex = input.bindlessTextures[NonUniformResourceIndex(material.metalMaskTextureIndex)];
 	
@@ -69,6 +86,7 @@ MaterialOutput_DefaultLit evaluateMaterial_3(GPUSceneItem sceneItem, MaterialEva
 	output.metalMask          = metalMaskTex.SampleLevel(input.albedoSampler, input.texcoord, 0.0).r;
 	output.transmittance      = material.transmittance;
 	output.indexOfRefraction  = material.indexOfRefraction;
+	output.normalMap          = normalize(2.0 * normalMapTex.SampleLevel(input.albedoSampler, input.texcoord, 0.0).rgb - 1.0);
 	return output;
 }
 
