@@ -25,7 +25,6 @@ uint32 MaterialAsset::getPipelineFreeNumber() const
 
 uint32 MaterialAsset::getMaterialUniformBytes() const
 {
-	// #todo-material: Compute the uniform size of associated material shader.
 	switch (materialID)
 	{
 		case EMaterialId::DefaultLit  : return (uint32)sizeof(MaterialUniforms_1);

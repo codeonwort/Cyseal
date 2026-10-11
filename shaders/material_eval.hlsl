@@ -72,7 +72,7 @@ MaterialOutput_DefaultLit evaluateMaterial_3(GPUSceneItem sceneItem, MaterialEva
 	return output;
 }
 
-// #todo-material: Redundant with base_pass.hlsl
+// #todo-material: Uber logic for visibility buffer decoding and raytracing shaders. How to optimize?
 MaterialOutput_DefaultLit evaluateMaterialUber(GPUSceneItem sceneItem, MaterialEvalInput input)
 {
 	// First field is always materialID.
