@@ -97,6 +97,12 @@ $zip_list = @(
 		'external',
 		'skybox_IceRiver.zip',
 		'external/skybox_IceRiver'
+	),
+	@(
+		'https://ambientcg.com/get?file=Bricks105_1K-JPG.zip',
+		'external',
+		'ambientcg-bricks105-1k-jpg.zip',
+		'external/ambientcg-bricks105-1k-jpg'
 	)
 )
 
