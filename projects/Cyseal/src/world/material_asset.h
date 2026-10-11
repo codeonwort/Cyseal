@@ -32,6 +32,8 @@ public:
 		inst->transmittance      = this->transmittance      ;
 		inst->albedoSRVIndex     = this->albedoSRVIndex     ;
 
+		inst->normalMapTexture   = this->normalMapTexture   ;
+		inst->normalMapSRVIndex  = this->normalMapSRVIndex  ;
 		inst->roughnessTexture   = this->roughnessTexture   ;
 		inst->roughnessSRVIndex  = this->roughnessSRVIndex  ;
 		inst->metalMaskTexture   = this->metalMaskTexture   ;
@@ -84,6 +86,9 @@ public:
 	inline bool getDoubleSided() const { return bDoubleSided; }
 	void setDoubleSided(bool value);
 
+	inline const SharedPtr<TextureAsset>& getNormalMapTexture() const { return normalMapTexture; }
+	inline void setNormalMapTexture(const SharedPtr<TextureAsset>& value) { bDirty = true; normalMapTexture = value; }
+
 	inline const SharedPtr<TextureAsset>& getRoughnessTexture() const { return roughnessTexture; }
 	inline void setRoughnessTexture(const SharedPtr<TextureAsset>& value) { bDirty = true; roughnessTexture = value; }
 
@@ -111,6 +116,8 @@ private:
 	vec3                    transmittance       = vec3(0.0f);
 	uint32                  albedoSRVIndex      = 0xffffffff;
 
+	SharedPtr<TextureAsset> normalMapTexture;
+	uint32                  normalMapSRVIndex   = 0xffffffff;
 	SharedPtr<TextureAsset> roughnessTexture;
 	uint32                  roughnessSRVIndex   = 0xffffffff;
 	SharedPtr<TextureAsset> metalMaskTexture;

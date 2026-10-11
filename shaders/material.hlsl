@@ -80,6 +80,7 @@ struct Material_3
 	uint   roughnessTextureIndex;
 	float3 transmittance;
 	uint   metalMaskTextureIndex;
+	uint   normalMapTextureIndex;
 	float  indexOfRefraction;
 };
 
