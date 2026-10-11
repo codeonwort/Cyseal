@@ -2,6 +2,7 @@
 
 #include "common.hlsl"
 #include "raytracing_common.hlsl"
+#include "material_eval.hlsl"
 
 //#ifndef SHADER_STAGE
 //    #error Definition of SHADER_STAGE must be provided
@@ -40,8 +41,15 @@ ByteAddressBuffer                       gIndexBuffer            : register(t0, s
 ByteAddressBuffer                       gVertexBuffer           : register(t1, space0);
 StructuredBuffer<GPUSceneItem>          gpuSceneBuffer          : register(t2, space0);
 StructuredBuffer<GPUSceneTransform>     transformBuffer         : register(t3, space0);
-RaytracingAccelerationStructure         rtScene                 : register(t4, space0);
+ByteAddressBuffer                       materialBuffer          : register(t4, space0);
+RaytracingAccelerationStructure         rtScene                 : register(t5, space0);
 RWTexture2D<float>                      renderTarget            : register(u0, space0);
+
+// Material resource binding
+Texture2D bindlessTextures[MAX_BINDLESS_TEXTURES] : register(t0, space3); // bindless in another space
+
+// Samplers
+SamplerState albedoSampler : register(s0, space0);
 
 // ---------------------------------------------------------
 // Local root signature (closest hit)
@@ -185,9 +193,18 @@ void MainClosestHit(inout RayPayload payload, in MyAttributes attr)
 	
 	hwrt::PrimitiveHitResult hitResult = hwrt::onPrimitiveHit(
 		PrimitiveIndex(), attr.barycentrics, sceneItem, transform, gVertexBuffer, gIndexBuffer);
+	
+	MaterialEvalInput materialInput;
+	materialInput.texcoord         = hitResult.texcoord;
+	materialInput.materialBuffer   = materialBuffer;
+	materialInput.bindlessTextures = bindlessTextures;
+	materialInput.albedoSampler    = albedoSampler;
+	MaterialOutput_DefaultLit material = evaluateMaterialUber(sceneItem, materialInput);
+	
+	float3 normalWS = applyNormalMap(hitResult.surfaceNormal, hitResult.surfaceTangent, material.normalMap, transform.localToWorld);
 
 	// Output payload
-	payload.surfaceNormal = hitResult.surfaceNormal;
+	payload.surfaceNormal = normalWS;
 	payload.hitTime       = RayTCurrent();
 	payload.objectID      = objectID;
 }

@@ -38,6 +38,7 @@ uint32 MaterialAsset::getMaterialUniformBytes() const
 void MaterialAsset::updateBindlessTextureIndices(BindlessTextureIndexAllocator& allocator)
 {
 	if (albedoTexture) allocator.getOrAllocAsset(albedoTexture, &albedoSRVIndex);
+	if (normalMapTexture) allocator.getOrAllocAsset(normalMapTexture, &normalMapSRVIndex);
 	if (roughnessTexture) allocator.getOrAllocAsset(roughnessTexture, &roughnessSRVIndex);
 	if (metalMaskTexture) allocator.getOrAllocAsset(metalMaskTexture, &metalMaskSRVIndex);
 }
@@ -107,6 +108,10 @@ void MaterialAsset::writeMaterialCommand(const BindlessTextureIndexAllocator& al
 				uint32 albedoSRVIndexWithFallback = albedoSRVIndex;
 				checkFallback(&albedoTextureWithFallback, &albedoSRVIndexWithFallback, gTextureManager->getSystemTextureGrey2D());
 
+				WeakPtr<TextureAsset> normalMapTextureWithFallback = normalMapTexture;
+				uint32 normalMapSRVIndexWithFallback = normalMapSRVIndex;
+				checkFallback(&normalMapTextureWithFallback, &normalMapSRVIndexWithFallback, gTextureManager->getSystemTextureBlue2D());
+
 				WeakPtr<TextureAsset> roughnessTextureWithFallback = roughnessTexture;
 				uint32 roughnessSRVIndexWithFallback = roughnessSRVIndex;
 				checkFallback(&roughnessTextureWithFallback, &roughnessSRVIndexWithFallback, gTextureManager->getSystemTextureBlack2D());
@@ -124,11 +129,13 @@ void MaterialAsset::writeMaterialCommand(const BindlessTextureIndexAllocator& al
 					.roughnessTextureIndex = roughnessSRVIndexWithFallback,
 					.transmittance         = getTransmittance(),
 					.metalMaskTextureIndex = metalMaskSRVIndexWithFallback,
+					.normalMapTextureIndex = normalMapSRVIndexWithFallback,
 					.indexOfRefraction     = getIndexOfRefraction(),
 				};
 				std::memcpy(command->pMaterialData, &uniformData, sizeof(uniformData));
 
 				command->textureParameters.push_back(albedoTextureWithFallback);
+				command->textureParameters.push_back(normalMapTextureWithFallback);
 				command->textureParameters.push_back(roughnessTextureWithFallback);
 				command->textureParameters.push_back(metalMaskTextureWithFallback);
 			}

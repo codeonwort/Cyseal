@@ -21,9 +21,11 @@ static VertexInputLayout createVertexInputLayout()
 {
 	// #todo-basepass: Should be variant per vertex factory
 	return VertexInputLayout{
-		{"POSITION", 0, EPixelFormat::R32G32B32_FLOAT, 0, 0, EVertexInputClassification::PerVertex, 0},
-		{"NORMAL", 0, EPixelFormat::R32G32B32_FLOAT, 1, 0, EVertexInputClassification::PerVertex, 0},
-		{"TEXCOORD", 0, EPixelFormat::R32G32_FLOAT, 1, sizeof(float) * 3, EVertexInputClassification::PerVertex, 0}
+		// semantic, semanticIndex, format, inputSlot, alignedByteOffset, inputSlotClass, instanceDataStepRate
+		{"POSITION", 0, EPixelFormat::R32G32B32_FLOAT,    0, 0,                 EVertexInputClassification::PerVertex, 0},
+		{"NORMAL",   0, EPixelFormat::R32G32B32_FLOAT,    1, 0,                 EVertexInputClassification::PerVertex, 0},
+		{"TANGENT",  0, EPixelFormat::R32G32B32A32_FLOAT, 1, sizeof(float) * 3, EVertexInputClassification::PerVertex, 0},
+		{"TEXCOORD", 0, EPixelFormat::R32G32_FLOAT,       1, sizeof(float) * 7, EVertexInputClassification::PerVertex, 0}
 	};
 }
 

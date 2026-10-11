@@ -29,6 +29,7 @@ struct MaterialOutput_DefaultLit
 	float  metalMask;
 	float3 transmittance;
 	float  indexOfRefraction;
+	float3 normalMap;
 };
 
 // Used when only extract the common fields that all material uniforms share, for instance:
@@ -80,6 +81,7 @@ struct Material_3
 	uint   roughnessTextureIndex;
 	float3 transmittance;
 	uint   metalMaskTextureIndex;
+	uint   normalMapTextureIndex;
 	float  indexOfRefraction;
 };
 

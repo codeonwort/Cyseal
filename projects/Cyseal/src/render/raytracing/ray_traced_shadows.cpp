@@ -64,6 +64,22 @@ void RayTracedShadowsPass::initialize(RenderDevice* inDevice)
 	missShader->loadFromFile(L"ray_traced_shadows.hlsl", "MainMiss");
 
 	// RTPSO
+	std::vector<StaticSamplerDesc> staticSamplers = {
+		StaticSamplerDesc{
+			.name             = "albedoSampler",
+			.filter           = ETextureFilter::MIN_MAG_MIP_LINEAR,
+			.addressU         = ETextureAddressMode::Wrap,
+			.addressV         = ETextureAddressMode::Wrap,
+			.addressW         = ETextureAddressMode::Wrap,
+			.mipLODBias       = 0.0f,
+			.maxAnisotropy    = 0,
+			.comparisonFunc   = EComparisonFunc::Always,
+			.borderColor      = EStaticBorderColor::TransparentBlack,
+			.minLOD           = 0.0f,
+			.maxLOD           = FLT_MAX,
+			.shaderVisibility = EShaderVisibility::All,
+		},
+	};
 	RaytracingPipelineStateObjectDesc pipelineDesc{
 		.hitGroupName                 = RAY_TRACED_SHADOWS_HIT_GROUP_NAME,
 		.hitGroupType                 = ERaytracingHitGroupType::Triangles,
@@ -76,6 +92,7 @@ void RayTracedShadowsPass::initialize(RenderDevice* inDevice)
 		.maxPayloadSizeInBytes        = sizeof(RayPayload),
 		.maxAttributeSizeInBytes      = sizeof(TriangleIntersectionAttributes),
 		.maxTraceRecursionDepth       = 1,
+		.staticSamplers               = std::move(staticSamplers),
 	};
 	RTPSO = UniquePtr<RaytracingPipelineStateObject>(device->createRaytracingPipelineStateObject(pipelineDesc));
 
@@ -153,7 +170,10 @@ void RayTracedShadowsPass::renderRayTracedShadows(RenderCommandList* commandList
 		SPT.byteAddressBuffer("gVertexBuffer", gVertexBufferPool->getByteAddressBufferView());
 		SPT.structuredBuffer("gpuSceneBuffer", gpuScene->getGPUSceneBufferSRV());
 		SPT.structuredBuffer("transformBuffer", passInput.gpuScene->getTransformBufferSRV());
+		SPT.structuredBuffer("materialBuffer", gpuSceneDesc.materialBufferSRV);
 		SPT.rwTexture("renderTarget", passInput.shadowMaskUAV);
+		// Bindless
+		SPT.texture("bindlessTextures", gpuSceneDesc.srvHeap, 0, gpuSceneDesc.srvCount);
 
 		uint32 requiredVolatiles = SPT.totalDescriptors();
 		DescriptorHeap* volatileHeap = rayPassDescriptor.resizeDescriptorHeap(resourceIndex, requiredVolatiles);

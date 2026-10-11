@@ -13,6 +13,7 @@ struct Geometry
 public:
 	std::vector<vec3> positions;
 	std::vector<vec3> normals;
+	std::vector<vec4> tangents;
 	std::vector<vec2> texcoords;
 	std::vector<uint32> indices;
 
@@ -31,6 +32,7 @@ public:
 	void reserveNumIndices(size_t num);
 
 	void recalculateNormals();
+	void recalculateTangents();
 
 	void calculateLocalBounds();
 
@@ -53,8 +55,8 @@ public:
 	inline uint32 getNonPositionStride() const
 	{
 		CHECK(bFinalized);
-		// normal, texcoord
-		return (uint32)(sizeof(vec3) + sizeof(vec2));
+		// normal, tangent, texcoord
+		return (uint32)(sizeof(vec3) + sizeof(vec4) + sizeof(vec2));
 	}
 	inline uint32 getNonPositionBufferTotalBytes() const
 	{

@@ -97,6 +97,7 @@
     <ClInclude Include="src\core\high_freq_counter.h" />
     <ClInclude Include="src\core\int_types.h" />
     <ClInclude Include="src\core\matrix.h" />
+    <ClInclude Include="src\core\vec4.h" />
     <ClInclude Include="src\geometry\meso_geometry.h" />
     <ClInclude Include="src\memory\custom_new_delete.h" />
     <ClInclude Include="src\memory\memory_tag.h" />

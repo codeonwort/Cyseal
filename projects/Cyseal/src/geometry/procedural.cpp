@@ -67,6 +67,7 @@ namespace ProceduralGeometry
 			}
 		}
 
+		outGeometry.recalculateTangents();
 		outGeometry.finalize();
 	}
 
@@ -89,6 +90,7 @@ namespace ProceduralGeometry
 		}
 
 		outGeometry.recalculateNormals();
+		outGeometry.recalculateTangents();
 		outGeometry.finalize();
 	}
 
@@ -168,6 +170,7 @@ namespace ProceduralGeometry
 			outGeometry.texcoords.push_back(vec2(0.0f, 1.0f));
 		}
 
+		outGeometry.recalculateTangents();
 		outGeometry.finalize();
 	}
 
@@ -308,6 +311,8 @@ namespace ProceduralGeometry
 			outGeometry.indices.push_back(tri.v2);
 			outGeometry.indices.push_back(tri.v3);
 		}
+
+		outGeometry.recalculateTangents();
 		outGeometry.finalize();
 	}
 
@@ -327,6 +332,7 @@ namespace ProceduralGeometry
 		}
 
 		outGeometry.recalculateNormals();
+		outGeometry.recalculateTangents();
 		outGeometry.finalize();
 	}
 
@@ -434,6 +440,7 @@ namespace ProceduralGeometry
 		outGeometry.indices.push_back(ix + 3);
 
 		outGeometry.recalculateNormals();
+		outGeometry.recalculateTangents();
 		outGeometry.finalize();
 	}
 

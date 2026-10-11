@@ -98,5 +98,6 @@ struct MaterialUniforms_3
 	vec3   transmittance         = vec3(0.0f);
 	uint32 metalMaskTextureIndex = 0xffffffff;
 
+	uint32 normalMapTextureIndex = 0xffffffff;
 	float  indexOfRefraction     = 1.0f;
 };

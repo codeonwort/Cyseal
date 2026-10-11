@@ -1,4 +1,5 @@
 #include "common.hlsl"
+#include "vertex_shader_input.hlsl"
 #include "material_eval.hlsl"
 
 // ------------------------------------------------------------------------
@@ -41,18 +42,12 @@ GPUSceneTransform getGPUSceneTransform(GPUSceneItem item, uint instanceID) { ret
 // ------------------------------------------------------------------------
 // Kernel
 
-// Vertex attributes except for position
-struct NonPositionAttributes
-{
-	float3 normal;
-	float2 texcoord;
-};
-
 // Triangle properties in object space
 struct PrimData
 {
 	float3 p0, p1, p2; // vertex positions
 	float3 n0, n1, n2; // vertex normals
+	float4 t0, t1, t2; // vertex tangents
 	float2 uv0, uv1, uv2; // texcoords at vertices
 	float4x4 localToWorld;
 };
@@ -62,7 +57,8 @@ struct RayHitResult
 	bool bHit;
 	float2 barycentricUV;
 	float3 posWS; // hit position
-	float3 normalWS;// interpolated normal at the hit position
+	float3 normalLS;// interpolated normal at the hit position
+	float4 tangentLS; // interpolated tangent at the hit position
 	float2 texcoord;// interpolated texcoord at the hit position
 };
 
@@ -82,17 +78,10 @@ PrimData fetchPrimitive(VisibilityBufferData visData)
 	uint firstIndexOffset = primID * triangleIndexStride + sceneItem.indexBufferOffset;
 	uint3 indices = gIndexBuffer.Load<uint3>(firstIndexOffset);
 	
-	// position = float3 = 12 bytes
-	uint posOffset = sceneItem.positionBufferOffset;
-	float3 p0 = gVertexBuffer.Load<float3>(posOffset + 12 * indices.x);
-	float3 p1 = gVertexBuffer.Load<float3>(posOffset + 12 * indices.y);
-	float3 p2 = gVertexBuffer.Load<float3>(posOffset + 12 * indices.z);
-	
-	// (normal, texcoord) = (float3, float2) = total 20 bytes
-	uint nonPosOffset = sceneItem.nonPositionBufferOffset;
-	NonPositionAttributes v0 = gVertexBuffer.Load<NonPositionAttributes>(nonPosOffset + 20 * indices.x);
-	NonPositionAttributes v1 = gVertexBuffer.Load<NonPositionAttributes>(nonPosOffset + 20 * indices.y);
-	NonPositionAttributes v2 = gVertexBuffer.Load<NonPositionAttributes>(nonPosOffset + 20 * indices.z);
+	float3 p0, p1, p2;
+	NonPositionAttributes v0, v1, v2;
+	fetchPositionAttributes(gVertexBuffer, sceneItem.positionBufferOffset, indices, p0, p1, p2);
+	fetchNonPositionAttributes(gVertexBuffer, sceneItem.nonPositionBufferOffset, indices, v0, v1, v2);
 	
 	PrimData primData;
 	primData.p0 = p0;
@@ -101,6 +90,9 @@ PrimData fetchPrimitive(VisibilityBufferData visData)
 	primData.n0 = v0.normal;
 	primData.n1 = v1.normal;
 	primData.n2 = v2.normal;
+	primData.t0 = v0.tangent;
+	primData.t1 = v1.tangent;
+	primData.t2 = v2.tangent;
 	primData.uv0 = v0.texcoord;
 	primData.uv1 = v1.texcoord;
 	primData.uv2 = v2.texcoord;
@@ -110,11 +102,13 @@ PrimData fetchPrimitive(VisibilityBufferData visData)
 
 // v0, v1, v2: triangle vertex positions
 // n0, n1, n2: normals at vertices
+// t0, t1, t2: tangents at vertices
 // uv0, uv1, uv2: texcoord at vertices
 // o, d: ray origin and direction
 RayHitResult intersectRayTriangle(
 	float3 v0, float3 v1, float3 v2,
 	float3 n0, float3 n1, float3 n2,
+	float4 t0, float4 t1, float4 t2,
 	float2 uv0, float2 uv1, float2 uv2,
 	float3 o, float3 d, float t_min = 0.0, float t_max = FLT_MAX)
 {
@@ -131,7 +125,8 @@ RayHitResult intersectRayTriangle(
 		ret.bHit = true;
 		ret.barycentricUV = float2(0, 0);
 		ret.posWS = v0;
-		ret.normalWS = n0;
+		ret.normalLS = n0;
+		ret.tangentLS = t0;
 		ret.texcoord = uv0;
 		return ret;
 	}
@@ -169,7 +164,9 @@ RayHitResult intersectRayTriangle(
 		ret.barycentricUV = float2(paramU, paramV);
 		//ret.hitT = t;
 		ret.posWS = p;
-		ret.normalWS = normalize(paramW * n0 + paramU * n1 + paramV * n2);
+		ret.normalLS = normalize(paramW * n0 + paramU * n1 + paramV * n2);
+		ret.tangentLS.xyz = normalize(paramW * t0.xyz + paramU * t1.xyz + paramV * t2.xyz);
+		ret.tangentLS.w = t0.w; // #todo-geometry: How to interpolate tangent.w?
 		ret.texcoord = paramW * uv0 + paramU * uv1 + paramV * uv2;
 	}
 	
@@ -224,13 +221,11 @@ void mainCS(uint3 tid: SV_DispatchThreadID)
 	float3 p0 = mul(float4(primData.p0, 1.0), primData.localToWorld).xyz;
 	float3 p1 = mul(float4(primData.p1, 1.0), primData.localToWorld).xyz;
 	float3 p2 = mul(float4(primData.p2, 1.0), primData.localToWorld).xyz;
-	float3 n0 = mul(float4(primData.n0, 0.0), primData.localToWorld).xyz;
-	float3 n1 = mul(float4(primData.n1, 0.0), primData.localToWorld).xyz;
-	float3 n2 = mul(float4(primData.n2, 0.0), primData.localToWorld).xyz;
 	
 	RayHitResult hitResult = intersectRayTriangle(
 		p0, p1, p2,
-		n0, n1, n2,
+		primData.n0, primData.n1, primData.n2,
+		primData.t0, primData.t1, primData.t2,
 		primData.uv0, primData.uv1, primData.uv2,
 		cameraPos, cameraDir);
 	
@@ -243,10 +238,12 @@ void mainCS(uint3 tid: SV_DispatchThreadID)
 	materialInput.albedoSampler    = albedoSampler;
 	MaterialOutput_DefaultLit material = evaluateMaterialUber(gpuSceneItem, materialInput);
 	
+	float3 normalWS = applyNormalMap(hitResult.normalLS, hitResult.tangentLS, material.normalMap, primData.localToWorld);
+	
 	GBufferData gbufferData;
 	gbufferData.albedo            = material.albedo;
 	gbufferData.roughness         = material.roughness;
-	gbufferData.normalWS          = hitResult.normalWS;
+	gbufferData.normalWS          = normalWS;
 	gbufferData.metalMask         = material.metalMask;
 	gbufferData.emission          = material.emission;
 	gbufferData.materialID        = material.materialID;

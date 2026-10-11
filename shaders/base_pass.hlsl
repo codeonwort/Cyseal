@@ -67,6 +67,7 @@ struct VertexInput
 	// All in model space
 	float3 position   : POSITION;
 	float3 normal     : NORMAL;
+	float4 tangent    : TANGENT;
 	float2 texcoord   : TEXCOORD0;
 };
 
@@ -76,8 +77,8 @@ struct Interpolants
 	nointerpolation uint instanceID : CUSTOM_INSTANCE_ID;
 
 	float3 positionLS : POSITION0;  // in local space
-	//float3 positionWS : POSITION1;  // in world space
-	float3 normalWS   : NORMAL;     // in world space
+	float3 normalLS   : NORMAL;     // in local space
+	float4 tangentLS  : TANGENT;    // in local space
 	float2 texcoord   : TEXCOORD0;
 };
 
@@ -97,11 +98,8 @@ Interpolants mainVS(VertexInput input, uint instanceID : SV_InstanceID)
 	output.positionLS = input.position;
 	//output.positionWS = mul(float4(input.position, 1.0), localToWorld).xyz;
 
-	// #todo-shader: Should renormalize if model matrix has non-uniform scaling
-	// I can't find float4x4 -> float3x3 conversion in MSDN??? what???
-	// Should be normalize(mul(input.normal, transpose(inverse(localToWorld3x3))));
-	output.normalWS = normalize(mul(float4(input.normal, 0.0), localToWorld).xyz);
-
+	output.normalLS = input.normal;
+	output.tangentLS = input.tangent;
 	output.texcoord = input.texcoord;
 
 	return output;
@@ -165,11 +163,11 @@ PixelOutput mainPS(Interpolants interpolants)
 	materialInput.bindlessTextures = bindlessTextures;
 	materialInput.albedoSampler    = albedoSampler;
 	MaterialOutput_DefaultLit material = evaluateMaterial(sceneItem, materialInput);
-
-	// Variables
+	
+	float3 N = applyNormalMap(interpolants.normalLS, interpolants.tangentLS, material.normalMap, transform.localToWorld);
+	
 	float3 P = mul(float4(interpolants.positionLS, 1.0), transform.localToWorld).xyz;
 	float3 prevP = mul(float4(interpolants.positionLS, 1.0), transform.prevLocalToWorld).xyz;
-	float3 N = normalize(interpolants.normalWS);
 	
 	// #todo-basepass: Flip N for double-sided materials.
 	// Currently not doing so is better because indirect diffuse pass will construct a ray that 'penetrates' the surface.
