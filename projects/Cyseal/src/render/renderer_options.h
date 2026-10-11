@@ -58,7 +58,8 @@ enum class EVisibilityBufferDebugMode : uint32
 	Albedo        = 3,
 	Roughness     = 4,
 	MetalMask     = 5,
-	Emission      = 6,
+	Normal        = 6,
+	Emission      = 7,
 
 	Count
 };
@@ -189,6 +190,7 @@ inline const char** getVisibilityBufferDebugModeNames()
 		"Albedo", 
 		"Roughness",
 		"MetalMask",
+		"NormalWS",
 		"Emission",
 	};
 	static_assert(_countof(strings) == (int)EVisibilityBufferDebugMode::Count);

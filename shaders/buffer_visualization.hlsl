@@ -28,7 +28,8 @@
 #define VISIBILITY_BUFFER_MODE_ALBEDO         3
 #define VISIBILITY_BUFFER_MODE_ROUGHNESS      4
 #define VISIBILITY_BUFFER_MODE_METAL_MASK     5
-#define VISIBILITY_BUFFER_MODE_EMISSION       6
+#define VISIBILITY_BUFFER_MODE_NORMAL         6
+#define VISIBILITY_BUFFER_MODE_EMISSION       7
 
 // Should match with EIndirectDiffuseDebugMode
 #define INDIRECT_DIFFUSE_MODE_RADIANCE        0
@@ -434,6 +435,10 @@ float4 mainPS(Interpolants interpolants) : SV_TARGET
 		else if (debugMode == VISIBILITY_BUFFER_MODE_METAL_MASK)
 		{
 			color.rgb = bInvalidBary ? PINK : visGBufferData.metalMask.rrr;
+		}
+		else if (debugMode == VISIBILITY_BUFFER_MODE_NORMAL)
+		{
+			color.rgb = 0.5 * (1.0 + visGBufferData.normalWS);
 		}
 		else if (debugMode == VISIBILITY_BUFFER_MODE_EMISSION)
 		{
