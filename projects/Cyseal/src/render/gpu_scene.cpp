@@ -663,32 +663,30 @@ void GPUScene::executeMaterialCommands(RenderCommandList* commandList, const Fra
 		GPUSceneMaterialCommand& materialCmd = scene->gpuSceneMaterialCommands[i]; // mutable vector so no const
 		const GPUSceneTexturesCommand& texturesCmd = scene->gpuSceneTexturesCommands[i];
 
-		WeakPtr<TextureAsset> albedoTexture = texturesCmd.albedo;
-		if (albedoTexture.lock() == nullptr) albedoTexture = fallbackTex;
+		WeakPtr<TextureAsset> albedoTextureWeak = texturesCmd.albedo;
+		if (albedoTextureWeak.expired()) albedoTextureWeak = fallbackTex;
 
 		uint32 srvIndex;
-		scene->bindlessTextureIndexAllocator->queryAsset(albedoTexture, &srvIndex);
+		scene->bindlessTextureIndexAllocator->queryAsset(albedoTextureWeak, &srvIndex);
 		// SRV indices should have been allocated when creating SceneProxy.
 		CHECK(srvIndex != GPUSceneIndexAllocator::INVALID_INDEX);
 
-		ShaderResourceView* srv = bindlessSRVs[srvIndex].get();
-		if (srv == nullptr)
-		{
-			Texture* texture = albedoTexture.lock()->getGPUResource().get();
+		Texture* texture = albedoTextureWeak.lock()->getGPUResource().get();
 
-			ShaderResourceViewDesc srvDesc{
-				.format              = texture->getCreateParams().format,
-				.viewDimension       = ESRVDimension::Texture2D,
-				.texture2D           = Texture2DSRVDesc{
-					.mostDetailedMip = 0,
-					.mipLevels       = texture->getCreateParams().mipLevels,
-					.planeSlice      = 0,
-					.minLODClamp     = 0.0f,
-				}
-			};
-			srv = device->createSRVAtIndex(texture, bindlessTextureHeap.get(), srvIndex, srvDesc);
-			bindlessSRVs[srvIndex] = UniquePtr<ShaderResourceView>(srv);
-		}
+		// If exist, deallocate to nullify its descriptor index.
+		bindlessSRVs[srvIndex].reset();
+
+		ShaderResourceViewDesc srvDesc{
+			.format              = texture->getCreateParams().format,
+			.viewDimension       = ESRVDimension::Texture2D,
+			.texture2D           = Texture2DSRVDesc{
+				.mostDetailedMip = 0,
+				.mipLevels       = texture->getCreateParams().mipLevels,
+				.planeSlice      = 0,
+				.minLODClamp     = 0.0f,
+			}
+		};
+		bindlessSRVs[srvIndex] = UniquePtr<ShaderResourceView>(device->createSRVAtIndex(texture, bindlessTextureHeap.get(), srvIndex, srvDesc));
 	}
 
 	// ---------------------------------------------------------------------

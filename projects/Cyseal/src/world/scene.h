@@ -20,6 +20,8 @@ class Scene
 public:
 	~Scene();
 
+	void garbageCollect();
+
 	// Methods should be called before creating a scene proxy.
 	void updateMeshLODs(const Camera& camera, const RendererOptions& rendererOptions);
 	void reassignBLASIndicesForRebuild();

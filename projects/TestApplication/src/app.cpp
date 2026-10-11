@@ -147,6 +147,7 @@ void TestApplication::onTick(float deltaSeconds)
 		world->onTerminate();
 		delete world;
 
+		scene.garbageCollect();
 		resetSceneAndCamera();
 
 		world = createWorldInstance((EWorldIndex)appState.currentWorldIndex);

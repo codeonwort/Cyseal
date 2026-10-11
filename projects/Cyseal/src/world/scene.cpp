@@ -42,6 +42,13 @@ Scene::~Scene()
 	CHECK(skyboxTexture == nullptr);
 }
 
+void Scene::garbageCollect()
+{
+	uint32 n1, n2;
+	gpuSceneAllocators.materialBufferOffsetAllocator.garbageCollect(&n1, nullptr, nullptr);
+	gpuSceneAllocators.bindlessTextureIndexAllocator.garbageCollect(&n2, nullptr);
+}
+
 void Scene::updateMeshLODs(const Camera& camera, const RendererOptions& rendererOptions)
 {
 	size_t numStaticMeshes = staticMeshes.size();
