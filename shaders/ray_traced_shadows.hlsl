@@ -41,8 +41,15 @@ ByteAddressBuffer                       gIndexBuffer            : register(t0, s
 ByteAddressBuffer                       gVertexBuffer           : register(t1, space0);
 StructuredBuffer<GPUSceneItem>          gpuSceneBuffer          : register(t2, space0);
 StructuredBuffer<GPUSceneTransform>     transformBuffer         : register(t3, space0);
-RaytracingAccelerationStructure         rtScene                 : register(t4, space0);
+ByteAddressBuffer                       materialBuffer          : register(t4, space0);
+RaytracingAccelerationStructure         rtScene                 : register(t5, space0);
 RWTexture2D<float>                      renderTarget            : register(u0, space0);
+
+// Material resource binding
+Texture2D bindlessTextures[MAX_BINDLESS_TEXTURES] : register(t0, space3); // bindless in another space
+
+// Samplers
+SamplerState albedoSampler : register(s0, space0);
 
 // ---------------------------------------------------------
 // Local root signature (closest hit)
@@ -187,9 +194,14 @@ void MainClosestHit(inout RayPayload payload, in MyAttributes attr)
 	hwrt::PrimitiveHitResult hitResult = hwrt::onPrimitiveHit(
 		PrimitiveIndex(), attr.barycentrics, sceneItem, transform, gVertexBuffer, gIndexBuffer);
 	
-	// #wip: Due to normal mapping, RT shadows now requires bindless materials.
-	float3 normalMap = float3(0, 0, 1);
-	float3 normalWS = applyNormalMap(hitResult.surfaceNormal, hitResult.surfaceTangent, normalMap, transform.localToWorld);
+	MaterialEvalInput materialInput;
+	materialInput.texcoord         = hitResult.texcoord;
+	materialInput.materialBuffer   = materialBuffer;
+	materialInput.bindlessTextures = bindlessTextures;
+	materialInput.albedoSampler    = albedoSampler;
+	MaterialOutput_DefaultLit material = evaluateMaterialUber(sceneItem, materialInput);
+	
+	float3 normalWS = applyNormalMap(hitResult.surfaceNormal, hitResult.surfaceTangent, material.normalMap, transform.localToWorld);
 
 	// Output payload
 	payload.surfaceNormal = normalWS;
