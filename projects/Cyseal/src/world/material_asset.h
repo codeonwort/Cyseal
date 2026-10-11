@@ -112,7 +112,7 @@ private:
 	uint32                  albedoSRVIndex      = 0xffffffff;
 
 	SharedPtr<TextureAsset> roughnessTexture;
-	uint32                  roughnessSRVIndex = 0xffffffff;
+	uint32                  roughnessSRVIndex   = 0xffffffff;
 	SharedPtr<TextureAsset> metalMaskTexture;
-	uint32                  metalMaskSRVIndex = 0xffffffff;
+	uint32                  metalMaskSRVIndex   = 0xffffffff;
 };
