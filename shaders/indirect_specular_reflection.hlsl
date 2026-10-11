@@ -531,7 +531,7 @@ void MainClosestHit(inout RayPayload payload, in IntersectionAttributes attr)
 	float3 normalWS = applyNormalMap(hitResult.surfaceNormal, hitResult.surfaceTangent, material.normalMap, transform.localToWorld);
 
 	// Output payload
-	payload.surfaceNormal     = hitResult.surfaceNormal;
+	payload.surfaceNormal     = normalWS;
 	payload.roughness         = material.roughness;
 	payload.albedo            = material.albedo;
 	payload.hitTime           = RayTCurrent();

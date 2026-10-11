@@ -2,6 +2,7 @@
 
 #include "common.hlsl"
 #include "raytracing_common.hlsl"
+#include "material_eval.hlsl"
 
 //#ifndef SHADER_STAGE
 //    #error Definition of SHADER_STAGE must be provided
@@ -187,9 +188,11 @@ void MainClosestHit(inout RayPayload payload, in MyAttributes attr)
 		PrimitiveIndex(), attr.barycentrics, sceneItem, transform, gVertexBuffer, gIndexBuffer);
 	
 	// #wip: Due to normal mapping, RT shadows now requires bindless materials.
+	float3 normalMap = float3(0, 0, 1);
+	float3 normalWS = applyNormalMap(hitResult.surfaceNormal, hitResult.surfaceTangent, normalMap, transform.localToWorld);
 
 	// Output payload
-	payload.surfaceNormal = hitResult.surfaceNormal;
+	payload.surfaceNormal = normalWS;
 	payload.hitTime       = RayTCurrent();
 	payload.objectID      = objectID;
 }

@@ -13,11 +13,12 @@ float3 applyNormalMap(float3 n, float4 t, float3 normalMap, float4x4 model)
 {
 	// #todo-material: HLSL has no inverse() and (float3x3)model is not what I expected ???
 	//model = inverse(transpose(model)); // Cannot assure uniform scaling.
+	
 	if (t.w == 0.0) return normalize(mul(float4(n, 0.0), model).xyz);
 	
 	float3 T = normalize(mul(float4(t.xyz, 0.0), model).xyz);
 	float3 N = normalize(mul(float4(n, 0.0), model).xyz);
-	float3 B = cross(N, T);
+	float3 B = cross(T, N);
 	float3x3 TBN = float3x3(T, B, N);
 	return mul(normalMap, TBN);
 }
