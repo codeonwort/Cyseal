@@ -1,6 +1,7 @@
 #include "material_database.h"
 #include "material_shader.h"
 #include "render/renderer_constants.h"
+#include "render/material.h"
 #include "rhi/render_device.h"
 #include "rhi/rhi_policy.h"
 
@@ -40,66 +41,9 @@ void MaterialShaderDatabase::compileMaterials(RenderDevice* device, bool bSkipCo
 	bInitialized = true;
 	bCompilationSkipped = bSkipCompile;
 
-	ShaderStage* depthVS = nullptr; 
-	ShaderStage* depthPS = nullptr;
-	if (!bSkipCompile)
+	for (uint32 id = (uint32)EMaterialId::kFirst; id <= (uint32)EMaterialId::kLast; ++id)
 	{
-		depthVS = device->createShader(EShaderStage::VERTEX_SHADER, "DepthPrepassVS");
-		depthPS = device->createShader(EShaderStage::PIXEL_SHADER, "DepthPrepassPS");
-		depthVS->declarePushConstants({ { "pushConstants", 1} });
-		depthPS->declarePushConstants({ { "pushConstants", 1} });
-		depthVS->loadFromFile(L"base_pass.hlsl", "mainVS", { L"DEPTH_PREPASS" });
-		depthPS->loadFromFile(L"base_pass.hlsl", "mainPS", { L"DEPTH_PREPASS" });
-	}
-
-	ShaderStage* visVS = nullptr;
-	ShaderStage* visPS = nullptr;
-	if (!bSkipCompile)
-	{
-		visVS = device->createShader(EShaderStage::VERTEX_SHADER, "DepthAndVisVS");
-		visPS = device->createShader(EShaderStage::PIXEL_SHADER, "DepthAndVisPS");
-		visVS->declarePushConstants({ { "pushConstants", 1} });
-		visPS->declarePushConstants({ { "pushConstants", 1} });
-		visVS->loadFromFile(L"base_pass.hlsl", "mainVS", { L"DEPTH_PREPASS", L"VISIBILITY_BUFFER" });
-		visPS->loadFromFile(L"base_pass.hlsl", "mainPS", { L"DEPTH_PREPASS", L"VISIBILITY_BUFFER" });
-	}
-
-	ShaderStage* baseVS = nullptr;
-	ShaderStage* basePS = nullptr;
-	if (!bSkipCompile)
-	{
-		baseVS = device->createShader(EShaderStage::VERTEX_SHADER, "BasePassVS");
-		basePS = device->createShader(EShaderStage::PIXEL_SHADER, "BasePassPS");
-		baseVS->declarePushConstants({ { "pushConstants", 1} });
-		basePS->declarePushConstants({ { "pushConstants", 1} });
-		baseVS->loadFromFile(L"base_pass.hlsl", "mainVS");
-		basePS->loadFromFile(L"base_pass.hlsl", "mainPS");
-	}
-
-	// For each pipeline key, compile shaders for corresponding render passes.
-	for (size_t i = 0; i < GraphicsPipelineKeyDesc::numPipelineKeyDescs(); ++i)
-	{
-		const GraphicsPipelineKeyDesc& keyDesc = GraphicsPipelineKeyDesc::kPipelineKeyDescs[i];
-		GraphicsPipelineKey pipelineKey = GraphicsPipelineKeyDesc::assemblePipelineKey(keyDesc);
-
-		MaterialShaderPasses passes{};
-		if (!bSkipCompile)
-		{
-			passes.depthPrepass = createDepthPipeline(device, keyDesc, depthVS, depthPS, false);
-			passes.depthAndVisibility = createDepthPipeline(device, keyDesc, visVS, visPS, true);
-			passes.basePass = createBasePipeline(device, keyDesc, baseVS, basePS);
-		}
-
-		database.push_back({ pipelineKey, passes });
-
-		createFreeNumberForPipelineKey(pipelineKey);
-	}
-
-	if (!bSkipCompile)
-	{
-		delete depthVS; delete depthPS;
-		delete visVS; delete visPS;
-		delete baseVS; delete basePS;
+		compileMaterial(device, bSkipCompile, id);
 	}
 }
 
@@ -138,6 +82,78 @@ uint32 MaterialShaderDatabase::getFreeNumberForPipelineKey(GraphicsPipelineKey k
 	auto it = freeNumberTable.find(key);
 	CHECK(it != freeNumberTable.end());
 	return it->second;
+}
+
+void MaterialShaderDatabase::compileMaterial(RenderDevice* device, bool bSkipCompile, uint32 materialID)
+{
+	std::wstring MATERIAL_ID = L"MATERIAL_ID=" + std::to_wstring(materialID);
+
+	ShaderStage* depthVS = nullptr;
+	ShaderStage* depthPS = nullptr;
+	if (!bSkipCompile)
+	{
+		depthVS = device->createShader(EShaderStage::VERTEX_SHADER, "DepthPrepassVS");
+		depthPS = device->createShader(EShaderStage::PIXEL_SHADER, "DepthPrepassPS");
+		depthVS->declarePushConstants({ { "pushConstants", 1} });
+		depthPS->declarePushConstants({ { "pushConstants", 1} });
+		depthVS->loadFromFile(L"base_pass.hlsl", "mainVS", { L"DEPTH_PREPASS", MATERIAL_ID });
+		depthPS->loadFromFile(L"base_pass.hlsl", "mainPS", { L"DEPTH_PREPASS", MATERIAL_ID });
+	}
+
+	ShaderStage* visVS = nullptr;
+	ShaderStage* visPS = nullptr;
+	if (!bSkipCompile)
+	{
+		visVS = device->createShader(EShaderStage::VERTEX_SHADER, "DepthAndVisVS");
+		visPS = device->createShader(EShaderStage::PIXEL_SHADER, "DepthAndVisPS");
+		visVS->declarePushConstants({ { "pushConstants", 1} });
+		visPS->declarePushConstants({ { "pushConstants", 1} });
+		visVS->loadFromFile(L"base_pass.hlsl", "mainVS", { L"DEPTH_PREPASS", L"VISIBILITY_BUFFER", MATERIAL_ID });
+		visPS->loadFromFile(L"base_pass.hlsl", "mainPS", { L"DEPTH_PREPASS", L"VISIBILITY_BUFFER", MATERIAL_ID });
+	}
+
+	ShaderStage* baseVS = nullptr;
+	ShaderStage* basePS = nullptr;
+	if (!bSkipCompile)
+	{
+		baseVS = device->createShader(EShaderStage::VERTEX_SHADER, "BasePassVS");
+		basePS = device->createShader(EShaderStage::PIXEL_SHADER, "BasePassPS");
+		baseVS->declarePushConstants({ { "pushConstants", 1} });
+		basePS->declarePushConstants({ { "pushConstants", 1} });
+		baseVS->loadFromFile(L"base_pass.hlsl", "mainVS", { MATERIAL_ID });
+		basePS->loadFromFile(L"base_pass.hlsl", "mainPS", { MATERIAL_ID });
+	}
+
+	GraphicsPipelineKeyDesc psoPermutations[] = {
+		GraphicsPipelineKeyDesc{ .materialID = (EMaterialId)materialID, .cullMode = ECullMode::Back },
+		GraphicsPipelineKeyDesc{ .materialID = (EMaterialId)materialID, .cullMode = ECullMode::None },
+	};
+
+	// Compile material shader permutations for corresponding render passes.
+	for (size_t i = 0; i < _countof(psoPermutations); ++i)
+	{
+		const GraphicsPipelineKeyDesc& keyDesc = psoPermutations[i];
+		GraphicsPipelineKey pipelineKey = GraphicsPipelineKeyDesc::assemblePipelineKey(keyDesc);
+
+		MaterialShaderPasses passes{};
+		if (!bSkipCompile)
+		{
+			passes.depthPrepass = createDepthPipeline(device, keyDesc, depthVS, depthPS, false);
+			passes.depthAndVisibility = createDepthPipeline(device, keyDesc, visVS, visPS, true);
+			passes.basePass = createBasePipeline(device, keyDesc, baseVS, basePS);
+		}
+
+		database.push_back({ pipelineKey, passes });
+
+		createFreeNumberForPipelineKey(pipelineKey);
+	}
+
+	if (!bSkipCompile)
+	{
+		delete depthVS; delete depthPS;
+		delete visVS; delete visPS;
+		delete baseVS; delete basePS;
+	}
 }
 
 GraphicsPipelineState* MaterialShaderDatabase::createDepthPipeline(
@@ -194,6 +210,7 @@ GraphicsPipelineState* MaterialShaderDatabase::createBasePipeline(
 
 	VertexInputLayout inputLayout = createVertexInputLayout();
 
+	// #todo-material: Need different samplers per material shader.
 	std::vector<StaticSamplerDesc> staticSamplers = {
 		StaticSamplerDesc{
 			.name             = "albedoSampler",

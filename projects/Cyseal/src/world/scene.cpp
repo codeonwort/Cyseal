@@ -2,8 +2,11 @@
 #include "scene_proxy.h"
 #include "render/static_mesh.h"
 #include "render/instanced_static_mesh.h"
+#include "material/material_database.h"
 #include "rhi/texture_manager.h"
 #include "memory/mem_alloc.h"
+
+#define MATERIAL_UNIFORM_ALLOCATOR_SIZE (64 * 1024)
 
 static uint32 calculateLOD(const StaticMesh* mesh, const Camera& camera)
 {
@@ -94,7 +97,7 @@ SceneProxy* Scene::createProxy()
 	uint32 instancedStaticMeshProxyTotalBytes = 0;
 	uint32 totalDirtyTransforms = 0; // Total number of dirty transforms. For ISM, each instance is counted individually.
 
-	std::vector<uint32> sceneItemsPerPipeline(GraphicsPipelineKeyDesc::numPipelineKeyDescs(), 0);
+	std::vector<uint32> sceneItemsPerPipeline(MaterialShaderDatabase::get().totalPipelineCount(), 0);
 	std::vector<MaterialAsset*> materialsToUpdate;
 	std::vector<WeakPtr<MaterialAsset>> materialPtrsToUpdate;
 
@@ -153,6 +156,9 @@ SceneProxy* Scene::createProxy()
 
 	// Update materials.
 
+	proxy->materialUniformAllocator = new(EMemoryTag::Renderer) StackAllocator(MATERIAL_UNIFORM_ALLOCATOR_SIZE);
+	void* materialUniformBaseAddr = proxy->materialUniformAllocator->getMemoryBlock();
+
 	gTextureManager->updateBindlessTextureIndices(&gpuSceneAllocators.bindlessTextureIndexAllocator);
 
 	for (size_t i = 0; i < materialsToUpdate.size(); ++i)
@@ -168,15 +174,18 @@ SceneProxy* Scene::createProxy()
 			bool bAllocated = gpuSceneAllocators.materialBufferOffsetAllocator.getOrAllocAsset(materialPtr, &materialBufferOffset, &materialUniformSize);
 			CHECK(bAllocated);
 
+			void* pMaterialData = proxy->materialUniformAllocator->alloc(materialUniformSize);
+			CHECK(pMaterialData != nullptr);
+
 			GPUSceneMaterialCommand materialCmd{
-				.byteOffset    = materialBufferOffset,
+				.srcOffset     = (uint32)((uint8_t*)pMaterialData - (uint8_t*)materialUniformBaseAddr),
+				.dstOffset     = materialBufferOffset,
+				.uniformSize   = materialUniformSize,
+				.pMaterialData = pMaterialData,
 			};
-			GPUSceneTexturesCommand texturesCmd{};
-			materialAsset->writeMaterialUniform(&materialCmd.materialData);
-			materialAsset->writeTextureWeakPtrs(&texturesCmd);
+			materialAsset->writeMaterialCommand(gpuSceneAllocators.bindlessTextureIndexAllocator, &materialCmd);
 
 			proxy->gpuSceneMaterialCommands.emplace_back(materialCmd);
-			proxy->gpuSceneTexturesCommands.emplace_back(texturesCmd);
 
 			materialAsset->clearDirtyFlag();
 		}

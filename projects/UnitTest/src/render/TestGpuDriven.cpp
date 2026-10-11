@@ -194,7 +194,7 @@ private:
 		std::vector<SharedPtr<MaterialAsset>> baseMaterials;
 		for (const auto& baseTex : baseTextures)
 		{
-			auto material = makeShared<MaterialAsset>();
+			auto material = makeShared<MaterialAsset>(EMaterialId::DefaultLit);
 			material->setAlbedoTexture(baseTex);
 			material->setAlbedoMultiplier(vec3(0.2f));
 			material->setRoughness(0.1f);

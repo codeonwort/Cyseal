@@ -327,7 +327,7 @@ void World1::createTestMeshes()
 #endif
 		MesoGeometryAssets geomAssets = MesoGeometryAssets::createFrom(planeGeometry);
 
-		auto material = makeShared<MaterialAsset>();
+		auto material = makeShared<MaterialAsset>(EMaterialId::DefaultLit);
 		material->setAlbedoMultiplier(vec3(0.1f));
 		material->setAlbedoTexture(gTextureManager->getSystemTextureWhite2D());
 		material->setPerceptualRoughness(0.005f);
@@ -355,7 +355,7 @@ void World1::createTestMeshes()
 #endif
 		MesoGeometryAssets geomAssets = MesoGeometryAssets::createFrom(planeGeometry);
 
-		auto material = makeShared<MaterialAsset>();
+		auto material = makeShared<MaterialAsset>(EMaterialId::DefaultLit);
 		material->setAlbedoMultiplier(vec3(0.1f));
 		material->setAlbedoTexture(albedoTexture);
 		material->setPerceptualRoughness(0.1f);
@@ -375,8 +375,7 @@ void World1::createTestMeshes()
 		ProceduralGeometry::icosphere(*geometry, 1);
 		AABB localBounds = geometry->localBounds;
 
-		auto material = makeShared<MaterialAsset>();
-		material->setMaterialID(EMaterialId::Glass);
+		auto material = makeShared<MaterialAsset>(EMaterialId::Glass);
 		material->setAlbedoMultiplier(vec3(0.0f));
 		material->setAlbedoTexture(gTextureManager->getSystemTextureWhite2D());
 		material->setPerceptualRoughness(0.1f);

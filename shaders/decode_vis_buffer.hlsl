@@ -1,7 +1,5 @@
 #include "common.hlsl"
-
-// #todo-visibility: Same hack as base_pass.hlsl
-#define TEMP_MAX_SRVS 1024
+#include "material_eval.hlsl"
 
 // ------------------------------------------------------------------------
 // Resource bindings
@@ -29,7 +27,7 @@ RWTexture2D<GBUFFER0_DATATYPE>      rwVisGBuffer0Texture;
 RWTexture2D<GBUFFER1_DATATYPE>      rwVisGBuffer1Texture;
 RWTexture2D<GBUFFER2_DATATYPE>      rwVisGBuffer2Texture;
 
-Texture2D albedoTextures[TEMP_MAX_SRVS] : register(t0, space1); // bindless in another space
+Texture2D bindlessTextures[MAX_BINDLESS_TEXTURES] : register(t0, space1); // bindless in another space
 SamplerState albedoSampler;
 
 uint2 unpackTextureSize()
@@ -236,16 +234,17 @@ void mainCS(uint3 tid: SV_DispatchThreadID)
 		primData.uv0, primData.uv1, primData.uv2,
 		cameraPos, cameraDir);
 	
-	// #todo-material: Redundant with base_pass.hlsl
-	// Material properties
 	GPUSceneItem gpuSceneItem = gpuSceneBuffer.Load(visUnpacked.objectID);
-	Material material = materialBuffer.Load<Material>(gpuSceneItem.materialBufferOffset);
-	Texture2D albedoTex = albedoTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
-	float3 albedo = albedoTex.SampleLevel(albedoSampler, hitResult.texcoord, 0.0).rgb;
-	albedo *= material.albedoMultiplier.rgb;
+	
+	MaterialEvalInput materialInput;
+	materialInput.texcoord         = hitResult.texcoord;
+	materialInput.materialBuffer   = materialBuffer;
+	materialInput.bindlessTextures = bindlessTextures;
+	materialInput.albedoSampler    = albedoSampler;
+	MaterialOutput_DefaultLit material = evaluateMaterialUber(gpuSceneItem, materialInput);
 	
 	GBufferData gbufferData;
-	gbufferData.albedo            = albedo;
+	gbufferData.albedo            = material.albedo;
 	gbufferData.roughness         = material.roughness;
 	gbufferData.normalWS          = hitResult.normalWS;
 	gbufferData.metalMask         = material.metalMask;

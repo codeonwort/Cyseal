@@ -22,10 +22,14 @@ void DepthPrepass::initialize(RenderDevice* inRenderDevice)
 	passDescriptor.initialize(L"DepthPrepass", maxFramesInFlight, 0);
 
 	// Standard pipeline
-	for (size_t i = 0; i < GraphicsPipelineKeyDesc::numPipelineKeyDescs(); ++i)
+	MaterialShaderDatabase& db = MaterialShaderDatabase::get();
+	for (size_t i = 0; i < db.totalPipelineCount(); ++i)
 	{
-		GraphicsPipelineKey pipelineKey = GraphicsPipelineKeyDesc::assemblePipelineKey(GraphicsPipelineKeyDesc::kPipelineKeyDescs[i]);
-		GraphicsPipelineState* pipelineState = MaterialShaderDatabase::get().findPasses(pipelineKey)->depthPrepass;
+		GraphicsPipelineKey pipelineKey;
+		MaterialShaderPasses passes;
+		db.getPipeline(i, &pipelineKey, &passes);
+
+		GraphicsPipelineState* pipelineState = passes.depthPrepass;
 
 		IndirectDrawHelper* indirectDrawHelper = new(EMemoryTag::Renderer) IndirectDrawHelper;
 		indirectDrawHelper->initialize(device, pipelineState, pipelineKey, L"DepthPrepass");
@@ -33,10 +37,13 @@ void DepthPrepass::initialize(RenderDevice* inRenderDevice)
 		pipelinePermutation.insertPipeline(pipelineKey, GraphicsPipelineItem{ pipelineState, indirectDrawHelper });
 	}
 	// Visibility buffer pipeline
-	for (size_t i = 0; i < GraphicsPipelineKeyDesc::numPipelineKeyDescs(); ++i)
+	for (size_t i = 0; i < db.totalPipelineCount(); ++i)
 	{
-		GraphicsPipelineKey pipelineKey = GraphicsPipelineKeyDesc::assemblePipelineKey(GraphicsPipelineKeyDesc::kPipelineKeyDescs[i]);
-		GraphicsPipelineState* pipelineState = MaterialShaderDatabase::get().findPasses(pipelineKey)->depthAndVisibility;
+		GraphicsPipelineKey pipelineKey;
+		MaterialShaderPasses passes;
+		db.getPipeline(i, &pipelineKey, &passes);
+
+		GraphicsPipelineState* pipelineState = passes.depthAndVisibility;
 
 		IndirectDrawHelper* indirectDrawHelper = new(EMemoryTag::Renderer) IndirectDrawHelper;
 		indirectDrawHelper->initialize(device, pipelineState, pipelineKey, L"DepthAndVisibilityPass");
@@ -58,10 +65,13 @@ void DepthPrepass::renderDepthPrepass(RenderCommandList* commandList, const Fram
 	// Bind shader parameters except for root constants.
 	// #note: Assumes all permutation share the same root signature.
 	{
-		auto key = GraphicsPipelineKeyDesc::assemblePipelineKey(GraphicsPipelineKeyDesc::kDefaultPipelineKeyDesc);
+		GraphicsPipelineKey pipelineKey;
+		MaterialShaderPasses passes;
+		MaterialShaderDatabase::get().getPipeline(0, &pipelineKey, &passes);
+
 		auto defaultPipeline = passInput.bVisibilityBuffer
-			? visPipelinePermutation.findPipeline(key).pipelineState
-			: pipelinePermutation.findPipeline(key).pipelineState;
+			? visPipelinePermutation.findPipeline(pipelineKey).pipelineState
+			: pipelinePermutation.findPipeline(pipelineKey).pipelineState;
 
 		ShaderParameterTable SPT{};
 		SPT.constantBuffer("sceneUniform", passInput.sceneUniformBuffer);

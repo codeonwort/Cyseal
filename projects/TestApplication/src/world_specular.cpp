@@ -34,7 +34,7 @@ void World_Specular::onInitialize()
 		Geometry* planeGeometry = new Geometry;
 		ProceduralGeometry::plane(*planeGeometry, 100.0f, 100.0f, 2, 2, ProceduralGeometry::EPlaneNormal::Y);
 
-		auto material = makeShared<MaterialAsset>();
+		auto material = makeShared<MaterialAsset>(EMaterialId::DefaultLit);
 		material->setAlbedoMultiplier(vec3(0.05f, 0.05f, 0.05f));
 		material->setAlbedoTexture(gTextureManager->getSystemTextureWhite2D());
 		material->setPerceptualRoughness(0.2f);
@@ -62,7 +62,7 @@ void World_Specular::onInitialize()
 			Geometry* G = new Geometry;
 			ProceduralGeometry::cube(*G);
 
-			auto material = makeShared<MaterialAsset>();
+			auto material = makeShared<MaterialAsset>(EMaterialId::DefaultLit);
 			material->setAlbedoMultiplier(params.albedo);
 			material->setAlbedoTexture(gTextureManager->getSystemTextureWhite2D());
 			material->setPerceptualRoughness(params.roughness);

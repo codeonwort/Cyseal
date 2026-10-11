@@ -6,4 +6,5 @@ SceneProxy::~SceneProxy()
 {
 	delete staticMeshProxyAllocator;
 	delete instancedStaticMeshProxyAllocator;
+	delete materialUniformAllocator;
 }

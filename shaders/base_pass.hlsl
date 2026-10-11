@@ -1,12 +1,9 @@
 #include "common.hlsl"
+#include "material_eval.hlsl"
 
-// error X3596: By default, unbounded size descriptor tables are disabled
-// to support frame captures in graphics tools. Use of unbounded (or large)
-// size descriptor tables can produce unusually large and potentially unusable
-// frame captures in graphics tools.  Please specify a reasonably small upper
-// bound on table size.  If that isn't an option, unbounded size descriptor
-// tables can be enabled using the compiler using switch: /enable_unbounded_descriptor_tables
-#define TEMP_MAX_SRVS 1024
+#if !defined(MATERIAL_ID) || (MATERIAL_ID == 0)
+	#error MATERIAL_ID should be defined and non-zero
+#endif
 
 #ifndef DEPTH_PREPASS
 	#define DEPTH_PREPASS 0
@@ -36,21 +33,29 @@ Texture2D                           shadowMask      : register(t3);
 #endif
 
 uint getObjectId() { return pushConstants.objectId; }
-GPUSceneItem getGPUSceneItem() { return gpuSceneBuffer[pushConstants.objectId]; }
+GPUSceneItem getGPUSceneItem() { return gpuSceneBuffer.Load(pushConstants.objectId); }
 GPUSceneTransform getGPUSceneTransform(GPUSceneItem item, uint instanceID) { return transformBuffer.Load(item.transformIndex + instanceID); }
 
 // ------------------------------------------------------------------------
 // Resource bindings (material-specific)
 
 #if !DEPTH_PREPASS
-Texture2D albedoTextures[TEMP_MAX_SRVS]       : register(t0, space1); // bindless in another space
-SamplerState albedoSampler                    : register(s0);
+Texture2D bindlessTextures[MAX_BINDLESS_TEXTURES] : register(t0, space1); // bindless in another space
+SamplerState albedoSampler                        : register(s0);
 
-Material getMaterial()
+MaterialOutput_DefaultLit evaluateMaterial(GPUSceneItem sceneItem, MaterialEvalInput input)
 {
-	GPUSceneItem sceneItem = getGPUSceneItem();
-	Material material = materialBuffer.Load<Material>(sceneItem.materialBufferOffset);
-	return material;
+	MaterialOutput_DefaultLit output;
+#if MATERIAL_ID == MATERIAL_ID_DEFAULT_LIT
+	output = evaluateMaterial_1(sceneItem, input);
+#elif MATERIAL_ID == MATERIAL_ID_GLASS
+	output = evaluateMaterial_2(sceneItem, input);
+#elif MATERIAL_ID == MATERIAL_ID_TEMP_COMPLEX
+	output = evaluateMaterial_3(sceneItem, input);
+#else
+	#error Invalid material ID
+#endif
+	return output;
 }
 #endif
 
@@ -153,7 +158,13 @@ PixelOutput mainPS(Interpolants interpolants)
 {
 	GPUSceneItem sceneItem = getGPUSceneItem();
 	GPUSceneTransform transform = getGPUSceneTransform(sceneItem, interpolants.instanceID);
-	Material material = getMaterial();
+	
+	MaterialEvalInput materialInput;
+	materialInput.texcoord         = interpolants.texcoord;
+	materialInput.materialBuffer   = materialBuffer;
+	materialInput.bindlessTextures = bindlessTextures;
+	materialInput.albedoSampler    = albedoSampler;
+	MaterialOutput_DefaultLit material = evaluateMaterial(sceneItem, materialInput);
 
 	// Variables
 	float3 P = mul(float4(interpolants.positionLS, 1.0), transform.localToWorld).xyz;
@@ -168,11 +179,6 @@ PixelOutput mainPS(Interpolants interpolants)
 	//float3 viewDir = normalize(interpolants.positionWS - sceneUniform.cameraPosition);
 	//if (dot(viewDir, N) > 0) N *= -1;
 
-	// Material properties
-	Texture2D albedoTex = albedoTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
-	float3 albedo = albedoTex.SampleLevel(albedoSampler, interpolants.texcoord, 0.0).rgb;
-	albedo *= material.albedoMultiplier.rgb;
-
 	// Direct lighting
 	float3 diffuse = float3(0.0, 0.0, 0.0);
 	float3 specular = float3(0.0, 0.0, 0.0);
@@ -181,7 +187,7 @@ PixelOutput mainPS(Interpolants interpolants)
 	    float3 Li = sceneUniform.sunIlluminance.rgb;
 	    float3 Wi = -sceneUniform.sunDirection.xyz;
 	    float NdotL = max(0.0, dot(N, Wi));
-	    diffuse += albedo * Li * NdotL;
+		diffuse += material.albedo * Li * NdotL;
 	}
 	
 	// Accumulate all lighting output
@@ -196,7 +202,7 @@ PixelOutput mainPS(Interpolants interpolants)
 	// Write the result
 
 	GBufferData gbufferData;
-	gbufferData.albedo            = albedo;
+	gbufferData.albedo            = material.albedo;
 	gbufferData.roughness         = material.roughness;
 	gbufferData.normalWS          = N;
 	gbufferData.metalMask         = material.metalMask;

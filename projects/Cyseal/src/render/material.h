@@ -1,13 +1,16 @@
 #pragma once
 
-// #todo-material: Compile material shaders per material ID
-// - How to issue drawcall per material ID?        <- somewhat trivial
-// - How to decode materials in raytracing shader? <- how?
+#include "core/vec3.h"
+
 enum class EMaterialId : uint32
 {
 	None        = 0,
+	kFirst      = 1,
+	kLast       = 3,
+
 	DefaultLit  = 1, // Microfacet BRDF, no transmission
 	Glass       = 2, // Only transmission
+	TempComplex = 3, // #todo-material: Temp material
 };
 
 // Eugene Hecht, "Optics" 5th ed.
@@ -47,8 +50,8 @@ namespace IoR
 	constexpr float GalliumPhosphide                = 3.5f;
 }
 
-// #todo-material: MaterialConstants layout should not be hard-coded
-struct MaterialConstants
+// #todo-material: Material uniforms should not be hard-coded
+struct MaterialUniforms_1
 {
 	uint32 materialID         = (uint32)EMaterialId::DefaultLit;
 	uint32 pipelineFreeNumber = 0xffffffff; // MaterialShaderDatabase::getFreeNumberForPipelineKey
@@ -63,4 +66,37 @@ struct MaterialConstants
 	
 	vec3   transmittance      = vec3(0.0f);
 	float  indexOfRefraction  = 1.0f;
+};
+
+struct MaterialUniforms_2
+{
+	uint32 materialID         = (uint32)EMaterialId::Glass;
+	uint32 pipelineFreeNumber = 0xffffffff; // MaterialShaderDatabase::getFreeNumberForPipelineKey
+	uint32 pipelineKey        = 0xffffffff;
+	uint32 albedoTextureIndex = 0xffffffff;
+
+	vec3   albedoMultiplier   = vec3(1.0f, 1.0f, 1.0f);
+	float  roughness          = 0.0f; // Linear roughness (= perceptualRoughness * perceptualRoughness). BRDF expects linear roughness.
+	
+	vec3   emission           = vec3(0.0f, 0.0f, 0.0f);
+	float  metalMask          = 0.0f;
+	
+	vec3   transmittance      = vec3(0.0f);
+	float  indexOfRefraction  = 1.0f;
+};
+
+struct MaterialUniforms_3
+{
+	uint32 materialID            = (uint32)EMaterialId::TempComplex;
+	uint32 pipelineFreeNumber    = 0xffffffff; // MaterialShaderDatabase::getFreeNumberForPipelineKey
+	uint32 pipelineKey           = 0xffffffff;
+	uint32 albedoTextureIndex    = 0xffffffff;
+
+	vec3   emission              = vec3(0.0f);
+	uint32 roughnessTextureIndex = 0xffffffff;
+	
+	vec3   transmittance         = vec3(0.0f);
+	uint32 metalMaskTextureIndex = 0xffffffff;
+
+	float  indexOfRefraction     = 1.0f;
 };

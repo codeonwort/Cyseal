@@ -1,6 +1,7 @@
 #include "common.hlsl"
 #include "raytracing_common.hlsl"
 #include "bsdf.hlsl"
+#include "material_eval.hlsl"
 
 //#ifndef SHADER_STAGE
 //    #error Definition of SHADER_STAGE must be provided
@@ -65,8 +66,7 @@ RWTexture2D<float4>                 rwRaytracingTexture0 : register(u0, space0);
 RWTexture2D<float4>                 rwRaytracingTexture1 : register(u1, space0);
 
 // Material binding
-#define TEMP_MAX_SRVS 1024
-Texture2D albedoTextures[TEMP_MAX_SRVS]     : register(t0, space3); // bindless in another space
+Texture2D bindlessTextures[MAX_BINDLESS_TEXTURES] : register(t0, space3); // bindless in another space
 
 SamplerState albedoSampler : register(s0, space0);
 SamplerState skyboxSampler : register(s1, space0);
@@ -486,14 +486,17 @@ void MainClosestHit(inout RayPayload payload, in IntersectionAttributes attr)
 	hwrt::PrimitiveHitResult hitResult = hwrt::onPrimitiveHit(
 		PrimitiveIndex(), attr.barycentrics, sceneItem, transform, gVertexBuffer, gIndexBuffer);
 
-	Material material = materialBuffer.Load<Material>(sceneItem.materialBufferOffset);
-	Texture2D albedoTex = albedoTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
-	float3 albedo = albedoTex.SampleLevel(albedoSampler, hitResult.texcoord, 0.0).rgb * material.albedoMultiplier.rgb;
+	MaterialEvalInput materialInput;
+	materialInput.texcoord         = hitResult.texcoord;
+	materialInput.materialBuffer   = materialBuffer;
+	materialInput.bindlessTextures = bindlessTextures;
+	materialInput.albedoSampler    = albedoSampler;
+	MaterialOutput_DefaultLit material = evaluateMaterialUber(sceneItem, materialInput);
 	
 	// Output payload
 	payload.surfaceNormal     = hitResult.surfaceNormal;
 	payload.roughness         = material.roughness;
-	payload.albedo            = albedo;
+	payload.albedo            = material.albedo;
 	payload.hitTime           = RayTCurrent();
 	payload.emission          = material.emission;
 	payload.objectID          = objectID;

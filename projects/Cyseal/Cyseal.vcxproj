@@ -242,6 +242,7 @@
     <ClCompile Include="src\loader\pbrt_parser.cpp" />
     <ClCompile Include="src\loader\pbrt_scanner.cpp" />
     <ClCompile Include="src\loader\ply_loader.cpp" />
+    <ClCompile Include="src\material\material_shader.cpp" />
     <ClCompile Include="src\memory\custom_new_delete.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">NotUsing</PrecompiledHeader>

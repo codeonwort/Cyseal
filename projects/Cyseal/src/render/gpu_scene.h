@@ -97,6 +97,7 @@ private:
 		uint32                          count;
 		const wchar_t*                  commandName;
 		uint32                          frameIndex;
+		bool                            bRawBuffer;
 	};
 	void resizeCommandBufferUtil(const ResizeCommandBufferParams& params);
 
@@ -160,7 +161,7 @@ private:
 	UniquePtr<ComputePipelineState>       materialPipelineState;
 	VolatileDescriptorHelper              materialPassDescriptor;
 
-	BufferedUniquePtr<Buffer>             materialCommandBuffer;
+	BufferedUniquePtr<Buffer>             materialCommandBuffers;
 	BufferedUniquePtr<ShaderResourceView> materialCommandSRV;
 
 	// ----------------------------------------------

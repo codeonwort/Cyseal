@@ -79,7 +79,7 @@ void writeDrawcall(uint sceneItemIx)
 		return;
 	}
 	
-	Material material = materialBuffer.Load<Material>(sceneItem.materialBufferOffset);
+	MaterialCommonHeader material = materialBuffer.Load<MaterialCommonHeader>(sceneItem.materialBufferOffset);
 	
 	uint drawID;
 	InterlockedAdd(drawCounterBuffer[material.pipelineFreeNumber], 1, drawID);

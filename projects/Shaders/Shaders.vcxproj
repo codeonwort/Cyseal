@@ -103,6 +103,7 @@
     <FxCompile Include="..\..\shaders\amd\ffx_opticalflow_scale_optical_flow_advanced_pass_v5.hlsl" />
     <FxCompile Include="..\..\shaders\base_pass.hlsl" />
     <FxCompile Include="..\..\shaders\gpu_scene_transform.hlsl" />
+    <FxCompile Include="..\..\shaders\material_eval.hlsl" />
     <FxCompile Include="..\..\shaders\svgf_iteration.hlsl" />
     <FxCompile Include="..\..\shaders\svgf_bilateral7x7.hlsl" />
     <FxCompile Include="..\..\shaders\svgf_init.hlsl" />

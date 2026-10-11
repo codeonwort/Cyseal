@@ -52,7 +52,7 @@ void PBRT4Scene::deallocate()
 
 PBRT4Scene::ToCyseal PBRT4Scene::toCyseal(PBRT4Scene* pbrtScene)
 {
-	auto fallbackMaterial = makeShared<MaterialAsset>();
+	auto fallbackMaterial = makeShared<MaterialAsset>(EMaterialId::DefaultLit);
 	fallbackMaterial->setAlbedoMultiplier(vec3(1.0f, 1.0f, 1.0f));
 	fallbackMaterial->setAlbedoTexture(gTextureManager->getSystemTextureGrey2D());
 	fallbackMaterial->setRoughness(1.0f);
@@ -300,7 +300,7 @@ void PBRT4Loader::loadMaterials(const pbrt::PBRT4ParserOutput& parserOutput)
 
 	// Create material assets
 	auto createMaterialAsset = [&](const pbrt::PBRT4ParserOutput::MaterialDesc& desc, size_t ix) {
-		auto material = makeShared<MaterialAsset>();
+		auto material = makeShared<MaterialAsset>(EMaterialId::DefaultLit); // #todo-material: material ID for PBRT loader
 
 		const std::string debugName = desc.materialName.isUnnamed() ? "__unnamed" + std::to_string(ix) : desc.materialName.name;
 

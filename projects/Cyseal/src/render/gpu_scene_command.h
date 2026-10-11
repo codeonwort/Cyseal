@@ -67,19 +67,17 @@ struct GPUSceneTransformCommand
 };
 
 // --------------------------------------------------------
+// Material update command. Not uploaded as is to GPU.
 
-// #todo-material: Needs to be variadic...
+// Unlike GPUSceneItem is evicted explicitly by GPUSceneEvictCommand,
+// Materials and bindless textures are garbage collected.
+
 struct GPUSceneMaterialCommand
 {
-	uint32            byteOffset;
-	uint32            _pad0;
-	uint32            _pad1;
-	uint32            _pad2;
-	MaterialConstants materialData;
-};
+	uint32       srcOffset; // offset of uniform data in the source material command buffer.
+	uint32       dstOffset; // offset of uniform data in the target material buffer.
+	uint32       uniformSize;
+	void*        pMaterialData;
 
-// Meta command; not uploaded to GPU.
-struct GPUSceneTexturesCommand
-{
-	WeakPtr<TextureAsset> albedo;
+	std::vector<WeakPtr<TextureAsset>> textureParameters;
 };

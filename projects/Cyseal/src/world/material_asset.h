@@ -8,7 +8,7 @@
 class MaterialAsset
 {
 public:
-	MaterialAsset();
+	MaterialAsset(EMaterialId inMaterialID);
 
 	inline bool isDirty() const { return bDirty; }
 	inline void setDirtyFlag() { bDirty = true; }
@@ -16,8 +16,13 @@ public:
 
 	SharedPtr<MaterialAsset> clone()
 	{
-		SharedPtr<MaterialAsset> inst = makeShared<MaterialAsset>();
-		inst->materialID         = this->materialID         ;
+		SharedPtr<MaterialAsset> inst = makeShared<MaterialAsset>(materialID);
+		inst->pipelineDesc       = this->pipelineDesc       ;
+		inst->pipelineKey        = this->pipelineKey        ;
+		inst->pipelineFreeNumber = this->pipelineFreeNumber ;
+		inst->bDoubleSided       = this->bDoubleSided       ;
+		inst->bDirty             = this->bDirty             ;
+
 		inst->albedoTexture      = this->albedoTexture      ;
 		inst->albedoMultiplier   = this->albedoMultiplier   ;
 		inst->roughness          = this->roughness          ;
@@ -25,11 +30,12 @@ public:
 		inst->emission           = this->emission           ;
 		inst->indexOfRefraction  = this->indexOfRefraction  ;
 		inst->transmittance      = this->transmittance      ;
-		inst->bDoubleSided       = this->bDoubleSided       ;
-		inst->pipelineKey        = this->pipelineKey        ;
-		inst->pipelineFreeNumber = this->pipelineFreeNumber ;
-		inst->bDirty             = this->bDirty             ;
 		inst->albedoSRVIndex     = this->albedoSRVIndex     ;
+
+		inst->roughnessTexture   = this->roughnessTexture   ;
+		inst->roughnessSRVIndex  = this->roughnessSRVIndex  ;
+		inst->metalMaskTexture   = this->metalMaskTexture   ;
+		inst->metalMaskSRVIndex  = this->metalMaskSRVIndex  ;
 		return inst;
 	}
 
@@ -42,14 +48,12 @@ public:
 
 	void updateBindlessTextureIndices(BindlessTextureIndexAllocator& allocator);
 
-	void writeMaterialUniform(void* baseAddr);
-	void writeTextureWeakPtrs(struct GPUSceneTexturesCommand* command);
+	void writeMaterialCommand(const BindlessTextureIndexAllocator& allocator, struct GPUSceneMaterialCommand* command);
 
 // #todo-material: Need generic getters & setters, not each property hardcoded.
 // Material property getters & setters //
 public:
 	inline EMaterialId getMaterialID() const { return materialID; }
-	inline void setMaterialID(EMaterialId value) { bDirty = materialID != value; materialID = value; }
 
 	inline const SharedPtr<TextureAsset>& getAlbedoTexture() const { return albedoTexture; }
 	inline void setAlbedoTexture(const SharedPtr<TextureAsset>& value) { bDirty = true; albedoTexture = value; }
@@ -80,11 +84,24 @@ public:
 	inline bool getDoubleSided() const { return bDoubleSided; }
 	void setDoubleSided(bool value);
 
-private:
-	void updatePipelineKey(const GraphicsPipelineKeyDesc& desc);
+	inline const SharedPtr<TextureAsset>& getRoughnessTexture() const { return roughnessTexture; }
+	inline void setRoughnessTexture(const SharedPtr<TextureAsset>& value) { bDirty = true; roughnessTexture = value; }
+
+	inline const SharedPtr<TextureAsset>& getMetalMaskTexture() const { return metalMaskTexture; }
+	inline void setMetalMaskTexture(const SharedPtr<TextureAsset>& value) { bDirty = true; metalMaskTexture = value; }
 
 private:
-	EMaterialId             materialID          = EMaterialId::DefaultLit;
+	void updatePipelineKey();
+
+private:
+	EMaterialId             materialID          = EMaterialId::None;
+	GraphicsPipelineKeyDesc pipelineDesc;
+	GraphicsPipelineKey     pipelineKey;
+	uint32                  pipelineFreeNumber;
+	bool                    bDoubleSided        = false;
+	bool                    bDirty              = true;
+
+	// #todo-material: Hard-coded until material shader assembler is introduced.
 	SharedPtr<TextureAsset> albedoTexture;
 	vec3                    albedoMultiplier    = vec3(1.0f, 1.0f, 1.0f);
 	float                   roughness           = 0.0f; // Linear roughness
@@ -92,11 +109,10 @@ private:
 	vec3                    emission            = vec3(0.0f);
 	float                   indexOfRefraction   = IoR::Air;
 	vec3                    transmittance       = vec3(0.0f);
-	bool                    bDoubleSided        = false;
-
-	GraphicsPipelineKey     pipelineKey;
-	uint32                  pipelineFreeNumber;
-	bool                    bDirty              = true;
-
 	uint32                  albedoSRVIndex      = 0xffffffff;
+
+	SharedPtr<TextureAsset> roughnessTexture;
+	uint32                  roughnessSRVIndex   = 0xffffffff;
+	SharedPtr<TextureAsset> metalMaskTexture;
+	uint32                  metalMaskSRVIndex   = 0xffffffff;
 };
