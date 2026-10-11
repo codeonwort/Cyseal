@@ -11,7 +11,8 @@ namespace hwrt
 	struct PrimitiveHitResult
 	{
 		float2 texcoord;
-		float3 surfaceNormal;
+		float3 surfaceNormal; // local space
+		float4 surfaceTangent; // local space
 	};
 
 	float2 applyBarycentrics(float3 bary, float2 v0, float2 v1, float2 v2)
@@ -21,6 +22,13 @@ namespace hwrt
 	float3 applyBarycentrics(float3 bary, float3 v0, float3 v1, float3 v2)
 	{
 		return bary.x * v0 + bary.y * v1 + bary.z * v2;
+	}
+	float4 applyBarycentrics(float3 bary, float4 v0, float4 v1, float4 v2)
+	{
+		float4 v;
+		v.xyz = bary.x * v0.xyz + bary.y * v1.xyz + bary.z * v2.xyz;
+		v.w = v0.w; // #todo-geometry: How to interpolate tangent.w?
+		return v;
 	}
 
 	PrimitiveHitResult onPrimitiveHit(
@@ -45,14 +53,10 @@ namespace hwrt
 
 		float3 bary = float3(1.0 - barycentrics.x - barycentrics.y, barycentrics.x, barycentrics.y);
 
-		float2 texcoord = applyBarycentrics(bary, v0.texcoord, v1.texcoord, v2.texcoord);
-
-		float3 surfaceNormal = applyBarycentrics(bary, v0.normal, v1.normal, v2.normal);
-		surfaceNormal = normalize(transformDirection(surfaceNormal, transform.localToWorld));
-
 		PrimitiveHitResult ret;
-		ret.texcoord = texcoord;
-		ret.surfaceNormal = surfaceNormal;
+		ret.texcoord = applyBarycentrics(bary, v0.texcoord, v1.texcoord, v2.texcoord);
+		ret.surfaceNormal = applyBarycentrics(bary, v0.normal, v1.normal, v2.normal);
+		ret.surfaceTangent = applyBarycentrics(bary, v0.tangent, v1.tangent, v2.tangent);
 		return ret;
 	}
 

@@ -9,8 +9,9 @@ struct MaterialEvalInput
 	SamplerState      albedoSampler;
 };
 
-// All inputs in local space
-float3 applyNormalMap(float3 n, float4 t, float3 normalMap, float3x3 model) {
+// All inputs in local space. Result is in world space.
+float3 applyNormalMap(float3 n, float4 t, float3 normalMap, float3x3 model)
+{
 	// #todo-material: HLSL has no inverse() ...
 	//model = inverse(transpose(model)); // Cannot assure uniform scaling.
 	if (t.w == 0.0) {

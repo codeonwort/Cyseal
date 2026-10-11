@@ -185,6 +185,8 @@ void MainClosestHit(inout RayPayload payload, in MyAttributes attr)
 	
 	hwrt::PrimitiveHitResult hitResult = hwrt::onPrimitiveHit(
 		PrimitiveIndex(), attr.barycentrics, sceneItem, transform, gVertexBuffer, gIndexBuffer);
+	
+	// #wip: Due to normal mapping, RT shadows now requires bindless materials.
 
 	// Output payload
 	payload.surfaceNormal = hitResult.surfaceNormal;
