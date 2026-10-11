@@ -409,10 +409,14 @@ namespace UnitTest
 				std::vector<uint8>& image = actualImage.images[i];
 				const std::wstring& actualTag = actualImage.actualTags[i];
 				const std::wstring& refTag = actualImage.refTags[i];
+
 				uint32 numDiff = render_test::compareRefImageToRgba8ui(refTag.data(), image.data());
 				render_test::saveRgba8uiImage(actualTag.data(), image.data(), actualImage.width, actualImage.height);
-				
-				invalidImgCount += (0 != numDiff) ? 1 : 0;
+				if (0 != numDiff)
+				{
+					invalidImgCount += 1;
+					render_test::diffAndSaveRgba8uiImage(refTag.data(), actualTag.data(), image.data(), actualImage.width, actualImage.height);
+				}
 			}
 			Assert::AreEqual(0, invalidImgCount);
 		}
