@@ -115,11 +115,12 @@ public:
 		uint32 p = 0;
 		for (auto it = assetIndexMap.begin(); it != assetIndexMap.end();)
 		{
-			if (it->first.lock() == nullptr)
+			if (it->first.expired())
 			{
 				uint32 index = it->second;
 				assetIndexAllocator.deallocate(index);
-				if (outIndices != nullptr) outIndices[p++] = index;
+				if (outIndices != nullptr) outIndices[p] = index;
+				++p;
 				it = assetIndexMap.erase(it);
 			}
 			else
@@ -218,12 +219,13 @@ public:
 		uint32 p = 0;
 		for (auto it = offsetMap.begin(); it != offsetMap.end();)
 		{
-			if (it->first.lock() == nullptr)
+			if (it->first.expired())
 			{
 				const SuballocItem& item = it->second;
 				offsetAllocator.release(item);
-				if (outOffsets != nullptr) outOffsets[p++] = (uint32)item.offset;
-				if (outSizes != nullptr) outSizes[p++] = item.size;
+				if (outOffsets != nullptr) outOffsets[p] = (uint32)item.offset;
+				if (outSizes != nullptr) outSizes[p] = item.size;
+				++p;
 				it = offsetMap.erase(it);
 			}
 			else

@@ -673,31 +673,29 @@ void GPUScene::executeMaterialCommands(RenderCommandList* commandList, const Fra
 		{
 			WeakPtr<TextureAsset> inputTexture = materialCmd.textureParameters[texIx];
 			// If the parameter was not set, a fallback system texture should have been bound.
-			CHECK(inputTexture.lock() != nullptr);
+			CHECK(inputTexture.expired() == false);
 
 			uint32 srvIndex;
 			scene->bindlessTextureIndexAllocator->queryAsset(inputTexture, &srvIndex);
 			// SRV indices should have been allocated when creating SceneProxy.
 			CHECK(srvIndex != GPUSceneIndexAllocator::INVALID_INDEX);
 
-			ShaderResourceView* srv = bindlessSRVs[srvIndex].get();
-			if (srv == nullptr)
-			{
-				Texture* texture = inputTexture.lock()->getGPUResource().get();
+			Texture* texture = inputTexture.lock()->getGPUResource().get();
 
-				ShaderResourceViewDesc srvDesc{
-					.format              = texture->getCreateParams().format,
-					.viewDimension       = ESRVDimension::Texture2D,
-					.texture2D           = Texture2DSRVDesc{
-						.mostDetailedMip = 0,
-						.mipLevels       = texture->getCreateParams().mipLevels,
-						.planeSlice      = 0,
-						.minLODClamp     = 0.0f,
-					}
-				};
-				srv = device->createSRVAtIndex(texture, bindlessTextureHeap.get(), srvIndex, srvDesc);
-				bindlessSRVs[srvIndex] = UniquePtr<ShaderResourceView>(srv);
-			}
+			// If exist, deallocate to nullify its descriptor index.
+			bindlessSRVs[srvIndex].reset();
+
+			ShaderResourceViewDesc srvDesc{
+				.format              = texture->getCreateParams().format,
+				.viewDimension       = ESRVDimension::Texture2D,
+				.texture2D           = Texture2DSRVDesc{
+					.mostDetailedMip = 0,
+					.mipLevels       = texture->getCreateParams().mipLevels,
+					.planeSlice      = 0,
+					.minLODClamp     = 0.0f,
+				}
+			};
+			bindlessSRVs[srvIndex] = UniquePtr<ShaderResourceView>(device->createSRVAtIndex(texture, bindlessTextureHeap.get(), srvIndex, srvDesc));
 		}
 	}
 
