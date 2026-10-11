@@ -352,8 +352,7 @@ void MainClosestHit(inout RayPayload payload, in IntersectionAttributes attr)
 	materialInput.albedoSampler    = albedoSampler;
 	MaterialOutput_DefaultLit material = evaluateMaterialUber(sceneItem, materialInput);
 	
-	float3x3 localToWorld3x3 = (float3x3)transform.localToWorld;
-	float3 normalWS = applyNormalMap(hitResult.surfaceNormal, hitResult.surfaceTangent, material.normalMap, localToWorld3x3);
+	float3 normalWS = applyNormalMap(hitResult.surfaceNormal, hitResult.surfaceTangent, material.normalMap, transform.localToWorld);
 
 	// Output payload
 	payload.surfaceNormal = normalWS;

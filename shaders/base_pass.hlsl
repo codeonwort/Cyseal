@@ -165,7 +165,7 @@ PixelOutput mainPS(Interpolants interpolants)
 	MaterialOutput_DefaultLit material = evaluateMaterial(sceneItem, materialInput);
 	
 	float3x3 localToWorld3x3 = (float3x3)transform.localToWorld;
-	float3 N = applyNormalMap(interpolants.normalLS, interpolants.tangentLS, material.normalMap, localToWorld3x3);
+	float3 N = applyNormalMap(interpolants.normalLS, interpolants.tangentLS, material.normalMap, transform.localToWorld);
 	
 	float3 P = mul(float4(interpolants.positionLS, 1.0), transform.localToWorld).xyz;
 	float3 prevP = mul(float4(interpolants.positionLS, 1.0), transform.prevLocalToWorld).xyz;

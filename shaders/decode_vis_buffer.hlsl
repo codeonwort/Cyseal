@@ -238,8 +238,7 @@ void mainCS(uint3 tid: SV_DispatchThreadID)
 	materialInput.albedoSampler    = albedoSampler;
 	MaterialOutput_DefaultLit material = evaluateMaterialUber(gpuSceneItem, materialInput);
 	
-	float3x3 localToWorld3x3 = (float3x3)primData.localToWorld;
-	float3 normalWS = applyNormalMap(hitResult.normalLS, hitResult.tangentLS, material.normalMap, localToWorld3x3);
+	float3 normalWS = applyNormalMap(hitResult.normalLS, hitResult.tangentLS, material.normalMap, primData.localToWorld);
 	
 	GBufferData gbufferData;
 	gbufferData.albedo            = material.albedo;
