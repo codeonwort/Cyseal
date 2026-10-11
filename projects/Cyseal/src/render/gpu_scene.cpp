@@ -633,7 +633,7 @@ void GPUScene::resizeMaterialCommandBuffer(const FrameInfo& frameInfo, const Sce
 		.buffer      = materialCommandBuffers[frameInfo.frameIndex],
 		.srv         = materialCommandSRV[frameInfo.frameIndex],
 		.stride      = 0,
-		.count       = requiredBytes,
+		.count       = requiredBytes / 4,
 		.commandName = L"GPUSceneMaterialCommand",
 		.frameIndex  = frameInfo.frameIndex,
 		.bRawBuffer  = true,
