@@ -8,6 +8,9 @@
 #include "geometry/procedural.h"
 #include "geometry/meso_geometry.h"
 #include "world/material_asset.h"
+#include "loader/image_loader.h"
+
+#include <array>
 
 #define SUN_DIRECTION        normalize(vec3(-1.0f, -1.0f, -1.0f))
 #define SUN_ILLUMINANCE      (2.0f * vec3(1.0f, 1.0f, 1.0f))
@@ -25,12 +28,57 @@
 #define CREATE_STATIC_MESHES 1
 #define CREATE_ISM           1
 
+#define GROUND_PBR_TEXTURE   1
+
 void World2::onInitialize()
 {
 	camera->lookAt(CAMERA_POSITION, CAMERA_LOOKAT, CAMERA_UP);
 	camera->perspective(CAMERA_FOV_Y, camera->getAspectRatio(), CAMERA_Z_NEAR, CAMERA_Z_FAR);
 
 #if CREATE_GROUND
+	SharedPtr<TextureAsset> groundAlbedo = makeShared<TextureAsset>();
+	SharedPtr<TextureAsset> groundNormalMap = makeShared<TextureAsset>();
+	SharedPtr<TextureAsset> groundRoughness = makeShared<TextureAsset>();
+#if GROUND_PBR_TEXTURE
+	{
+		ImageLoader imageLoader;
+
+		std::wstring imageFilepaths[] = {
+			L"ambientcg-bricks105-1k-jpg/Bricks105_1K-JPG_Color.jpg",
+			L"ambientcg-bricks105-1k-jpg/Bricks105_1K-JPG_NormalDX.jpg",
+			L"ambientcg-bricks105-1k-jpg/Bricks105_1K-JPG_Roughness.jpg",
+		};
+		std::array<ImageLoadData*, 3> imageBlobs = { nullptr, nullptr, nullptr };
+		for (uint32 i = 0; i < 3; ++i) imageBlobs[i] = imageLoader.load(imageFilepaths[i]);
+
+		ENQUEUE_RENDER_COMMAND(CreateTexture)(
+			[albedoWeak = WeakPtr<TextureAsset>(groundAlbedo),
+			normalMapWeak = WeakPtr<TextureAsset>(groundNormalMap),
+			roughnessWeak = WeakPtr<TextureAsset>(groundRoughness),
+			blobs = imageBlobs]
+			(RenderCommandList& commandList)
+			{
+				SharedPtr<TextureAsset> assets[] = { albedoWeak.lock(), normalMapWeak.lock(), roughnessWeak.lock() };
+				EPixelFormat formats[] = { EPixelFormat::R8G8B8A8_UNORM, EPixelFormat::R8G8B8A8_UNORM, EPixelFormat::R8G8B8A8_UNORM, };
+
+				for (size_t i = 0; i < 3; ++i)
+				{
+					TextureCreateParams params = TextureCreateParams::texture2D(
+						formats[i],
+						ETextureAccessFlags::SRV | ETextureAccessFlags::CPU_WRITE,
+						blobs[i]->width, blobs[i]->height, 1);
+
+					Texture* texture = gRenderDevice->createTexture(params);
+					texture->uploadData(&commandList, blobs[i]->buffer, blobs[i]->getRowPitch(), blobs[i]->getSlicePitch());
+
+					assets[i]->setGPUResource(SharedPtr<Texture>(texture));
+
+					commandList.enqueueDeferredDealloc(blobs[i]);
+				}
+			}
+		);
+	}
+#endif
 	{
 		Geometry* planeGeometry = new Geometry;
 		ProceduralGeometry::plane(*planeGeometry,
@@ -38,10 +86,17 @@ void World2::onInitialize()
 
 		MesoGeometryAssets geomAssets = MesoGeometryAssets::createFrom(planeGeometry);
 
+#if GROUND_PBR_TEXTURE
+		auto material = makeShared<MaterialAsset>(EMaterialId::TempComplex);
+		material->setAlbedoTexture(groundAlbedo);
+		material->setNormalMapTexture(groundNormalMap);
+		material->setRoughnessTexture(groundRoughness);
+#else
 		auto material = makeShared<MaterialAsset>(EMaterialId::DefaultLit);
 		material->setAlbedoMultiplier(vec3(1.0f, 1.0f, 1.0f));
 		material->setAlbedoTexture(gTextureManager->getSystemTextureGrey2D());
 		material->setRoughness(1.0f);
+#endif
 
 		ground = new StaticMesh;
 		ground->setPosition(vec3(0.0f, -10.0f, 0.0f));
