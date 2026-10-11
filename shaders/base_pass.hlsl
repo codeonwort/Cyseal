@@ -164,7 +164,6 @@ PixelOutput mainPS(Interpolants interpolants)
 	materialInput.albedoSampler    = albedoSampler;
 	MaterialOutput_DefaultLit material = evaluateMaterial(sceneItem, materialInput);
 	
-	float3x3 localToWorld3x3 = (float3x3)transform.localToWorld;
 	float3 N = applyNormalMap(interpolants.normalLS, interpolants.tangentLS, material.normalMap, transform.localToWorld);
 	
 	float3 P = mul(float4(interpolants.positionLS, 1.0), transform.localToWorld).xyz;
