@@ -67,6 +67,7 @@ struct VertexInput
 	// All in model space
 	float3 position   : POSITION;
 	float3 normal     : NORMAL;
+	float4 tangent    : TANGENT;
 	float2 texcoord   : TEXCOORD0;
 };
 
@@ -76,7 +77,6 @@ struct Interpolants
 	nointerpolation uint instanceID : CUSTOM_INSTANCE_ID;
 
 	float3 positionLS : POSITION0;  // in local space
-	//float3 positionWS : POSITION1;  // in world space
 	float3 normalWS   : NORMAL;     // in world space
 	float2 texcoord   : TEXCOORD0;
 };

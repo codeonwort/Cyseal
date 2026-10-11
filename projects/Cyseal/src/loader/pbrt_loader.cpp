@@ -116,6 +116,7 @@ void PBRT4Scene::toGeometriesAndMaterials(std::vector<PBRT4TriangleMesh>& triang
 			pbrtGeometry->texcoords = std::move(triMesh.texcoordBuffer);
 			pbrtGeometry->indices = std::move(triMesh.indexBuffer);
 			pbrtGeometry->recalculateNormals();
+			pbrtGeometry->recalculateTangents();
 			pbrtGeometry->finalize();
 
 			outMaterials[i] = (triMesh.material != nullptr) ? triMesh.material : fallbackMaterial;
@@ -129,6 +130,7 @@ void PBRT4Scene::toGeometriesAndMaterials(std::vector<PBRT4TriangleMesh>& triang
 			pbrtGeometry->texcoords = std::move(plyMesh->texcoordBuffer);
 			pbrtGeometry->indices = std::move(plyMesh->indexBuffer);
 			pbrtGeometry->recalculateNormals();
+			pbrtGeometry->recalculateTangents();
 			pbrtGeometry->finalize();
 
 			outMaterials[i] = (plyMesh->material != nullptr) ? plyMesh->material : fallbackMaterial;

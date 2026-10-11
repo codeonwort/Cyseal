@@ -4,16 +4,10 @@
 #include "common.hlsl"
 #include "material.hlsl"
 #include "bsdf.hlsl"
+#include "vertex_shader_input.hlsl"
 
 namespace hwrt
 {
-	// Vertex attributes except for position
-	struct NonPositionAttributes
-	{
-		float3 normal;
-		float2 texcoord;
-	};
-
 	struct PrimitiveHitResult
 	{
 		float2 texcoord;
@@ -43,18 +37,11 @@ namespace hwrt
 		// Byte offset of first index in gIndexBuffer
 		uint firstIndexOffset = primitiveIndex * triangleIndexStride + sceneItem.indexBufferOffset;
 		uint3 indices = gIndexBuffer.Load<uint3>(firstIndexOffset);
-
-		// position = float3 = 12 bytes
-		uint posOffset = sceneItem.positionBufferOffset;
-		float3 p0 = gVertexBuffer.Load<float3>(posOffset + 12 * indices.x);
-		float3 p1 = gVertexBuffer.Load<float3>(posOffset + 12 * indices.y);
-		float3 p2 = gVertexBuffer.Load<float3>(posOffset + 12 * indices.z);
-
-		// (normal, texcoord) = (float3, float2) = total 20 bytes
-		uint nonPosOffset = sceneItem.nonPositionBufferOffset;
-		NonPositionAttributes v0 = gVertexBuffer.Load<NonPositionAttributes>(nonPosOffset + 20 * indices.x);
-		NonPositionAttributes v1 = gVertexBuffer.Load<NonPositionAttributes>(nonPosOffset + 20 * indices.y);
-		NonPositionAttributes v2 = gVertexBuffer.Load<NonPositionAttributes>(nonPosOffset + 20 * indices.z);
+		
+		float3 p0, p1, p2;
+		NonPositionAttributes v0, v1, v2;
+		fetchPositionAttributes(gVertexBuffer, sceneItem.positionBufferOffset, indices, p0, p1, p2);
+		fetchNonPositionAttributes(gVertexBuffer, sceneItem.nonPositionBufferOffset, indices, v0, v1, v2);
 
 		float3 bary = float3(1.0 - barycentrics.x - barycentrics.y, barycentrics.x, barycentrics.y);
 
