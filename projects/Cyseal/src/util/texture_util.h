@@ -8,6 +8,17 @@ struct ImageLoadData;
 
 namespace textureUtils
 {
+	struct Tex2DParams
+	{
+		EPixelFormat        pixelFormat;
+		ETextureAccessFlags textureAccessFlags;
+		uint32              mipLevels;
+		std::wstring        debugName;
+	};
+
+	SharedPtr<TextureAsset> createTexture2D(const std::wstring& imagePath, const Tex2DParams& params);
+	SharedPtr<TextureAsset> createTexture2D(ImageLoadData* imageBlob, const Tex2DParams& params);
+
 	struct SkyboxParams
 	{
 		EPixelFormat        pixelFormat;

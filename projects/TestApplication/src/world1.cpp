@@ -15,6 +15,7 @@
 #include "loader/image_loader.h"
 #include "loader/pbrt_loader.h"
 #include "loader/ply_loader.h"
+#include "util/texture_util.h"
 
 #include "imgui.h"
 
@@ -285,28 +286,12 @@ void World1::createTestMeshes()
 			}
 		}
 	}
-
-	SharedPtr<TextureAsset> albedoTexture = makeShared<TextureAsset>();
-	ENQUEUE_RENDER_COMMAND(CreateTexture)(
-		[texWeak = WeakPtr<TextureAsset>(albedoTexture), imageBlob](RenderCommandList& commandList)
-		{
-			SharedPtr<TextureAsset> tex = texWeak.lock();
-			CHECK(tex != nullptr);
-
-			TextureCreateParams params = TextureCreateParams::texture2D(
-				EPixelFormat::R8G8B8A8_UNORM,
-				ETextureAccessFlags::SRV | ETextureAccessFlags::CPU_WRITE,
-				imageBlob->width, imageBlob->height, 1);
-
-			Texture* texture = gRenderDevice->createTexture(params);
-			texture->uploadData(&commandList, imageBlob->buffer, imageBlob->getRowPitch(), imageBlob->getSlicePitch());
-			texture->setDebugName(TEXT("Texture_albedoTest"));
-
-			tex->setGPUResource(SharedPtr<Texture>(texture));
-
-			commandList.enqueueDeferredDealloc(imageBlob);
-		}
-	);
+	SharedPtr<TextureAsset> albedoTexture = textureUtils::createTexture2D(imageBlob, textureUtils::Tex2DParams{
+		.pixelFormat        = EPixelFormat::R8G8B8A8_UNORM,
+		.textureAccessFlags = ETextureAccessFlags::SRV | ETextureAccessFlags::CPU_WRITE,
+		.mipLevels          = 1,
+		.debugName          = L"Texture_albedoTest",
+	});
 
 	if (meshSplattingDelay == 0)
 	{

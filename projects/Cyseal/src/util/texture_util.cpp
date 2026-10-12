@@ -4,6 +4,47 @@
 
 namespace textureUtils
 {
+	SharedPtr<TextureAsset> createTexture2D(const std::wstring& imagePath, const Tex2DParams& params)
+	{
+		ImageLoader imageLoader;
+		ImageLoadData* imageBlob = imageLoader.load(imagePath);
+		CHECK(imageBlob != nullptr);
+
+		return createTexture2D(imageBlob, params);
+	}
+
+	SharedPtr<TextureAsset> createTexture2D(ImageLoadData* imageBlob, const Tex2DParams& params)
+	{
+		auto asset = makeShared<TextureAsset>();
+
+		ENQUEUE_RENDER_COMMAND(CreateSkybox)(
+			[texWeak = WeakPtr<TextureAsset>(asset), imageBlob, params](RenderCommandList& commandList)
+			{
+				SharedPtr<TextureAsset> tex = texWeak.lock();
+				CHECK(tex != nullptr);
+				CHECK(ENUM_HAS_FLAG(params.textureAccessFlags, ETextureAccessFlags::CPU_WRITE));
+
+				TextureCreateParams texDesc = TextureCreateParams::textureCube(
+					params.pixelFormat,
+					params.textureAccessFlags,
+					imageBlob->width, imageBlob->height, params.mipLevels);
+
+				Texture* texture = gRenderDevice->createTexture(texDesc);
+				texture->uploadData(&commandList, imageBlob->buffer, imageBlob->getRowPitch(), imageBlob->getSlicePitch());
+				if (params.debugName.size() > 0)
+				{
+					texture->setDebugName(params.debugName.c_str());
+				}
+
+				tex->setGPUResource(SharedPtr<Texture>(texture));
+
+				commandList.enqueueDeferredDealloc(imageBlob);
+			}
+		);
+
+		return asset;
+	}
+
 	SharedPtr<TextureAsset> createSkyboxTexture(std::array<std::wstring, 6> imagePaths, const SkyboxParams& params)
 	{
 		ImageLoader imageLoader;

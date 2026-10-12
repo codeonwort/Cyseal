@@ -9,6 +9,7 @@
 #include "geometry/meso_geometry.h"
 #include "world/material_asset.h"
 #include "loader/image_loader.h"
+#include "util/texture_util.h"
 
 #include <array>
 
@@ -36,48 +37,20 @@ void World2::onInitialize()
 	camera->perspective(CAMERA_FOV_Y, camera->getAspectRatio(), CAMERA_Z_NEAR, CAMERA_Z_FAR);
 
 #if CREATE_GROUND
-	SharedPtr<TextureAsset> groundAlbedo = makeShared<TextureAsset>();
-	SharedPtr<TextureAsset> groundNormalMap = makeShared<TextureAsset>();
-	SharedPtr<TextureAsset> groundRoughness = makeShared<TextureAsset>();
 #if GROUND_PBR_TEXTURE
-	{
-		ImageLoader imageLoader;
-
-		std::wstring imageFilepaths[] = {
-			L"ambientcg-bricks105-1k-jpg/Bricks105_1K-JPG_Color.jpg",
-			L"ambientcg-bricks105-1k-jpg/Bricks105_1K-JPG_NormalDX.jpg",
-			L"ambientcg-bricks105-1k-jpg/Bricks105_1K-JPG_Roughness.jpg",
-		};
-		std::array<ImageLoadData*, 3> imageBlobs = { nullptr, nullptr, nullptr };
-		for (uint32 i = 0; i < 3; ++i) imageBlobs[i] = imageLoader.load(imageFilepaths[i]);
-
-		ENQUEUE_RENDER_COMMAND(CreateTexture)(
-			[albedoWeak = WeakPtr<TextureAsset>(groundAlbedo),
-			normalMapWeak = WeakPtr<TextureAsset>(groundNormalMap),
-			roughnessWeak = WeakPtr<TextureAsset>(groundRoughness),
-			blobs = imageBlobs]
-			(RenderCommandList& commandList)
-			{
-				SharedPtr<TextureAsset> assets[] = { albedoWeak.lock(), normalMapWeak.lock(), roughnessWeak.lock() };
-				EPixelFormat formats[] = { EPixelFormat::R8G8B8A8_UNORM, EPixelFormat::R8G8B8A8_UNORM, EPixelFormat::R8G8B8A8_UNORM, };
-
-				for (size_t i = 0; i < 3; ++i)
-				{
-					TextureCreateParams params = TextureCreateParams::texture2D(
-						formats[i],
-						ETextureAccessFlags::SRV | ETextureAccessFlags::CPU_WRITE,
-						blobs[i]->width, blobs[i]->height, 1);
-
-					Texture* texture = gRenderDevice->createTexture(params);
-					texture->uploadData(&commandList, blobs[i]->buffer, blobs[i]->getRowPitch(), blobs[i]->getSlicePitch());
-
-					assets[i]->setGPUResource(SharedPtr<Texture>(texture));
-
-					commandList.enqueueDeferredDealloc(blobs[i]);
-				}
-			}
-		);
-	}
+	std::wstring imageFilepaths[] = {
+		L"ambientcg-bricks105-1k-jpg/Bricks105_1K-JPG_Color.jpg",
+		L"ambientcg-bricks105-1k-jpg/Bricks105_1K-JPG_NormalDX.jpg",
+		L"ambientcg-bricks105-1k-jpg/Bricks105_1K-JPG_Roughness.jpg",
+	};
+	textureUtils::Tex2DParams groundTexParams{
+		.pixelFormat        = EPixelFormat::R8G8B8A8_UNORM,
+		.textureAccessFlags = ETextureAccessFlags::SRV | ETextureAccessFlags::CPU_WRITE,
+		.mipLevels          = 1,
+	};
+	SharedPtr<TextureAsset> groundAlbedo    = textureUtils::createTexture2D(imageFilepaths[0], groundTexParams);
+	SharedPtr<TextureAsset> groundNormalMap = textureUtils::createTexture2D(imageFilepaths[1], groundTexParams);
+	SharedPtr<TextureAsset> groundRoughness = textureUtils::createTexture2D(imageFilepaths[2], groundTexParams);
 #endif
 	{
 		Geometry* planeGeometry = new Geometry;
@@ -104,7 +77,7 @@ void World2::onInitialize()
 
 		scene->addStaticMesh(ground);
 	}
-#endif
+#endif // CREATE_GROUND
 #if CREATE_STATIC_MESHES
 	{
 		const uint32 TOTAL_BALLS = BALL_ROWS * BALL_COLS;
