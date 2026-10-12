@@ -9,7 +9,7 @@ using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 #include "core/console_application.h"
 #include "world/scene.h"
 #include "world/camera.h"
-#include "loader/image_loader.h"
+#include "util/texture_util.h"
 #include "rhi/render_command.h"
 #include "rhi/dx12/d3d_device.h"
 #include "rhi/vulkan/vk_device.h"
@@ -35,12 +35,6 @@ struct ActualImage_Skybox
 	std::vector<uint8> data;
 	uint32 width;
 	uint32 height;
-};
-
-static const std::wstring skyboxFilepaths[] = {
-	L"skybox_Footballfield/posx.jpg", L"skybox_Footballfield/negx.jpg",
-	L"skybox_Footballfield/posy.jpg", L"skybox_Footballfield/negy.jpg",
-	L"skybox_Footballfield/posz.jpg", L"skybox_Footballfield/negz.jpg",
 };
 
 class SkyboxApplication : public ConsoleApplication
@@ -140,52 +134,18 @@ protected:
 private:
 	void createResources()
 	{
-		ImageLoader imageLoader;
-		std::array<ImageLoadData*, 6> skyboxBlobs = { nullptr, };
-		bool bValidSkyboxBlobs = true;
-		for (uint32 i = 0; i < 6; ++i)
-		{
-			skyboxBlobs[i] = imageLoader.load(skyboxFilepaths[i]);
-			bValidSkyboxBlobs = bValidSkyboxBlobs
-				&& (skyboxBlobs[i] != nullptr)
-				&& (skyboxBlobs[i]->width == skyboxBlobs[0]->width)
-				&& (skyboxBlobs[i]->height == skyboxBlobs[0]->height);
-		}
-		Assert::IsTrue(bValidSkyboxBlobs, L"Failed to load skybox images");
-
-		// 1. Upload texture data.
-		SharedPtr<TextureAsset> skyboxTexture = makeShared<TextureAsset>();
-		ENQUEUE_RENDER_COMMAND(CreateSkybox)(
-			[texWeak = WeakPtr<TextureAsset>(skyboxTexture), skyboxBlobs](RenderCommandList& commandList)
-			{
-				SharedPtr<TextureAsset> tex = texWeak.lock();
-				CHECK(tex != nullptr);
-
-				TextureCreateParams params = TextureCreateParams::textureCube(
-					EPixelFormat::R8G8B8A8_UNORM,
-					ETextureAccessFlags::SRV | ETextureAccessFlags::CPU_WRITE,
-					skyboxBlobs[0]->width, skyboxBlobs[0]->height, 1);
-
-				Texture* texture = gRenderDevice->createTexture(params);
-				for (uint32 i = 0; i < 6; ++i)
-				{
-					texture->uploadData(&commandList,
-						skyboxBlobs[i]->buffer,
-						skyboxBlobs[i]->getRowPitch(),
-						skyboxBlobs[i]->getSlicePitch(),
-						i);
-				}
-				texture->setDebugName(TEXT("Texture_skybox"));
-
-				tex->setGPUResource(SharedPtr<Texture>(texture));
-
-				for (ImageLoadData* imageBlob : skyboxBlobs)
-				{
-					commandList.enqueueDeferredDealloc(imageBlob);
-				}
-			}
-		);
-		scene.skyboxTexture = skyboxTexture;
+		const std::array<std::wstring, 6> skyboxFilepaths = {
+			L"skybox_Footballfield/posx.jpg", L"skybox_Footballfield/negx.jpg",
+			L"skybox_Footballfield/posy.jpg", L"skybox_Footballfield/negy.jpg",
+			L"skybox_Footballfield/posz.jpg", L"skybox_Footballfield/negz.jpg",
+		};
+		textureUtils::SkyboxParams params{
+			.pixelFormat        = EPixelFormat::R8G8B8A8_UNORM,
+			.textureAccessFlags = ETextureAccessFlags::SRV | ETextureAccessFlags::CPU_WRITE,
+			.mipLevels          = 1,
+			.debugName          = L"Texture_skybox",
+		};
+		scene.skyboxTexture = textureUtils::createSkyboxTexture(skyboxFilepaths, params);
 	}
 
 	RenderCommandList* beginRendering()

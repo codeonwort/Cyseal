@@ -1,4 +1,5 @@
 #include "world1.h"
+#include "world_utils.h"
 
 #include "rhi/render_device.h"
 #include "rhi/render_command.h"
@@ -410,56 +411,9 @@ void World1::createMeshSplatting()
 
 void World1::createSkybox()
 {
-	ImageLoader imageLoader;
-
-	// Skybox
-	std::wstring skyboxFilepaths[] = {
-		L"skybox_Footballfield/posx.jpg", L"skybox_Footballfield/negx.jpg",
-		L"skybox_Footballfield/posy.jpg", L"skybox_Footballfield/negy.jpg",
-		L"skybox_Footballfield/posz.jpg", L"skybox_Footballfield/negz.jpg",
-	};
-	std::array<ImageLoadData*, 6> skyboxBlobs = { nullptr, };
-	bool bValidSkyboxBlobs = true;
-	for (uint32 i = 0; i < 6; ++i)
+	SharedPtr<TextureAsset> skyboxTexture = worldUtils::createSkyboxAsset();
+	if (skyboxTexture)
 	{
-		skyboxBlobs[i] = imageLoader.load(skyboxFilepaths[i]);
-		bValidSkyboxBlobs = bValidSkyboxBlobs
-			&& (skyboxBlobs[i] != nullptr)
-			&& (skyboxBlobs[i]->width == skyboxBlobs[0]->width)
-			&& (skyboxBlobs[i]->height == skyboxBlobs[0]->height);
-	}
-	if (bValidSkyboxBlobs)
-	{
-		SharedPtr<TextureAsset> skyboxTexture = makeShared<TextureAsset>();
-		ENQUEUE_RENDER_COMMAND(CreateSkybox)(
-			[texWeak = WeakPtr<TextureAsset>(skyboxTexture), skyboxBlobs](RenderCommandList& commandList) {
-				SharedPtr<TextureAsset> tex = texWeak.lock();
-				CHECK(tex != nullptr);
-
-				TextureCreateParams params = TextureCreateParams::textureCube(
-					EPixelFormat::R8G8B8A8_UNORM,
-					ETextureAccessFlags::SRV | ETextureAccessFlags::CPU_WRITE,
-					skyboxBlobs[0]->width, skyboxBlobs[0]->height, 1);
-
-				Texture* texture = gRenderDevice->createTexture(params);
-				for (uint32 i = 0; i < 6; ++i)
-				{
-					texture->uploadData(&commandList,
-						skyboxBlobs[i]->buffer,
-						skyboxBlobs[i]->getRowPitch(),
-						skyboxBlobs[i]->getSlicePitch(),
-						i);
-				}
-				texture->setDebugName(TEXT("Texture_skybox"));
-
-				tex->setGPUResource(SharedPtr<Texture>(texture));
-
-				for (ImageLoadData* imageBlob : skyboxBlobs)
-				{
-					commandList.enqueueDeferredDealloc(imageBlob);
-				}
-			}
-		);
 		scene->skyboxTexture = skyboxTexture;
 	}
 }
