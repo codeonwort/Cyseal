@@ -41,6 +41,7 @@ void MaterialAsset::updateBindlessTextureIndices(BindlessTextureIndexAllocator& 
 	if (normalMapTexture) allocator.getOrAllocAsset(normalMapTexture, &normalMapSRVIndex);
 	if (roughnessTexture) allocator.getOrAllocAsset(roughnessTexture, &roughnessSRVIndex);
 	if (metalMaskTexture) allocator.getOrAllocAsset(metalMaskTexture, &metalMaskSRVIndex);
+	if (alphaMaskTexture) allocator.getOrAllocAsset(alphaMaskTexture, &alphaMaskSRVIndex);
 }
 
 void MaterialAsset::writeMaterialCommand(const BindlessTextureIndexAllocator& allocator, GPUSceneMaterialCommand* command)
@@ -120,6 +121,10 @@ void MaterialAsset::writeMaterialCommand(const BindlessTextureIndexAllocator& al
 				uint32 metalMaskSRVIndexWithFallback = metalMaskSRVIndex;
 				checkFallback(&metalMaskTextureWithFallback, &metalMaskSRVIndexWithFallback, gTextureManager->getSystemTextureBlack2D());
 
+				WeakPtr<TextureAsset> alphaMaskTextureWithFallback = alphaMaskTexture;
+				uint32 alphaMaskSRVIndexWithFallback = alphaMaskSRVIndex;
+				checkFallback(&alphaMaskTextureWithFallback, &alphaMaskSRVIndexWithFallback, gTextureManager->getSystemTextureWhite2D());
+
 				MaterialUniforms_3 uniformData{
 					.materialID            = (uint32)getMaterialID(),
 					.pipelineFreeNumber    = getPipelineFreeNumber(),
@@ -131,6 +136,8 @@ void MaterialAsset::writeMaterialCommand(const BindlessTextureIndexAllocator& al
 					.metalMaskTextureIndex = metalMaskSRVIndexWithFallback,
 					.normalMapTextureIndex = normalMapSRVIndexWithFallback,
 					.indexOfRefraction     = getIndexOfRefraction(),
+					.alphaMaskTextureIndex = alphaMaskSRVIndexWithFallback,
+					.alphaMaskThreshold    = getAlphaMaskThreshold(),
 				};
 				std::memcpy(command->pMaterialData, &uniformData, sizeof(uniformData));
 
@@ -138,6 +145,7 @@ void MaterialAsset::writeMaterialCommand(const BindlessTextureIndexAllocator& al
 				command->textureParameters.push_back(normalMapTextureWithFallback);
 				command->textureParameters.push_back(roughnessTextureWithFallback);
 				command->textureParameters.push_back(metalMaskTextureWithFallback);
+				command->textureParameters.push_back(alphaMaskTextureWithFallback);
 			}
 			break;
 		default:

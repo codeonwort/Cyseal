@@ -83,6 +83,8 @@ struct Material_3
 	uint   metalMaskTextureIndex;
 	uint   normalMapTextureIndex;
 	float  indexOfRefraction;
+	uint   alphaMaskTextureIndex;
+	float  alphaMaskThreshold;
 };
 
 #endif // _MATERIAL_H

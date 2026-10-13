@@ -38,6 +38,9 @@ public:
 		inst->roughnessSRVIndex  = this->roughnessSRVIndex  ;
 		inst->metalMaskTexture   = this->metalMaskTexture   ;
 		inst->metalMaskSRVIndex  = this->metalMaskSRVIndex  ;
+		inst->alphaMaskTexture   = this->alphaMaskTexture   ;
+		inst->alphaMaskSRVIndex  = this->alphaMaskSRVIndex  ;
+		inst->alphaMaskThreshold = this->alphaMaskThreshold ;
 		return inst;
 	}
 
@@ -95,6 +98,12 @@ public:
 	inline const SharedPtr<TextureAsset>& getMetalMaskTexture() const { return metalMaskTexture; }
 	inline void setMetalMaskTexture(const SharedPtr<TextureAsset>& value) { bDirty = true; metalMaskTexture = value; }
 
+	inline const SharedPtr<TextureAsset>& getAlphaMaskTexture() const { return alphaMaskTexture; }
+	inline void setAlphaMaskTexture(const SharedPtr<TextureAsset>& value) { bDirty = true; alphaMaskTexture = value; }
+
+	inline float getAlphaMaskThreshold() const { return alphaMaskThreshold; }
+	inline void setAlphaMaskThreshold(float value) { bDirty = alphaMaskThreshold != value; alphaMaskThreshold = value; }
+
 private:
 	void updatePipelineKey();
 
@@ -122,4 +131,7 @@ private:
 	uint32                  roughnessSRVIndex   = 0xffffffff;
 	SharedPtr<TextureAsset> metalMaskTexture;
 	uint32                  metalMaskSRVIndex   = 0xffffffff;
+	SharedPtr<TextureAsset> alphaMaskTexture;
+	uint32                  alphaMaskSRVIndex   = 0xffffffff;
+	float                   alphaMaskThreshold  = 0.5f;
 };
