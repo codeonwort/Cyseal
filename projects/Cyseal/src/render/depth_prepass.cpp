@@ -77,6 +77,8 @@ void DepthPrepass::renderDepthPrepass(RenderCommandList* commandList, const Fram
 		SPT.constantBuffer("sceneUniform", passInput.sceneUniformBuffer);
 		SPT.structuredBuffer("gpuSceneBuffer", passInput.gpuScene->getGPUSceneBufferSRV());
 		SPT.structuredBuffer("transformBuffer", passInput.gpuScene->getTransformBufferSRV());
+		SPT.structuredBuffer("materialBuffer", gpuSceneDesc.materialBufferSRV);
+		SPT.texture("bindlessTextures", gpuSceneDesc.srvHeap, 0, gpuSceneDesc.srvCount);
 
 		uint32 requiredVolatiles = SPT.totalDescriptors();
 		passDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles);

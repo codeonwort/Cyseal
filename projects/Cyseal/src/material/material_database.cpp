@@ -174,6 +174,24 @@ GraphicsPipelineState* MaterialShaderDatabase::createDepthPipeline(
 
 	VertexInputLayout inputLayout = createVertexInputLayout();
 
+	// #todo-material: Need different samplers per material shader.
+	std::vector<StaticSamplerDesc> staticSamplers = {
+		StaticSamplerDesc{
+			.name             = "albedoSampler",
+			.filter           = ETextureFilter::MIN_MAG_MIP_LINEAR,
+			.addressU         = ETextureAddressMode::Wrap,
+			.addressV         = ETextureAddressMode::Wrap,
+			.addressW         = ETextureAddressMode::Wrap,
+			.mipLODBias       = 0.0f,
+			.maxAnisotropy    = 0,
+			.comparisonFunc   = EComparisonFunc::Always,
+			.borderColor      = EStaticBorderColor::TransparentBlack,
+			.minLOD           = 0.0f,
+			.maxLOD           = FLT_MAX,
+			.shaderVisibility = EShaderVisibility::All,
+		},
+	};
+
 	const bool bMSAAx4 = check4xMSAA(device);
 	GraphicsPipelineDesc pipelineDesc{
 		.vs                     = vs,
@@ -191,7 +209,7 @@ GraphicsPipelineState* MaterialShaderDatabase::createDepthPipeline(
 			.count              = bMSAAx4 ? 4u : 1u,
 			.quality            = bMSAAx4 ? (device->getMultiSampleQuality(EMultiSampleLevel::x4) - 1) : 0,
 		},
-		.staticSamplers         = {},
+		.staticSamplers         = std::move(staticSamplers),
 	};
 	for (uint32 i = 0; i < NUM_VBUFFERS; ++i)
 	{

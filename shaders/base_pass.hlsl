@@ -5,6 +5,13 @@
 	#error MATERIAL_ID should be defined and non-zero
 #endif
 
+// #todo-material: Let material shader assembler define this.
+#if MATERIAL_ID == MATERIAL_ID_TEMP_COMPLEX
+	#define USE_ALPHA_MASK 1
+#else
+	#define USE_ALPHA_MASK 0
+#endif
+
 #ifndef DEPTH_PREPASS
 	#define DEPTH_PREPASS 0
 #endif
@@ -27,8 +34,8 @@ ConstantBuffer<PushConstants>       pushConstants   : register(b0);
 ConstantBuffer<SceneUniform>        sceneUniform    : register(b1);
 StructuredBuffer<GPUSceneItem>      gpuSceneBuffer  : register(t0);
 StructuredBuffer<GPUSceneTransform> transformBuffer : register(t1);
-#if !DEPTH_PREPASS
 ByteAddressBuffer                   materialBuffer  : register(t2);
+#if !DEPTH_PREPASS
 Texture2D                           shadowMask      : register(t3);
 #endif
 
@@ -39,7 +46,6 @@ GPUSceneTransform getGPUSceneTransform(GPUSceneItem item, uint instanceID) { ret
 // ------------------------------------------------------------------------
 // Resource bindings (material-specific)
 
-#if !DEPTH_PREPASS
 Texture2D bindlessTextures[MAX_BINDLESS_TEXTURES] : register(t0, space1); // bindless in another space
 SamplerState albedoSampler                        : register(s0);
 
@@ -57,7 +63,6 @@ MaterialOutput_DefaultLit evaluateMaterial(GPUSceneItem sceneItem, MaterialEvalI
 #endif
 	return output;
 }
-#endif
 
 // ------------------------------------------------------------------------
 // Vertex shader
@@ -110,7 +115,22 @@ Interpolants mainVS(VertexInput input, uint instanceID : SV_InstanceID)
 
 #if DEPTH_PREPASS && !VISIBILITY_BUFFER
 
-void mainPS(Interpolants interpolants) {}
+void mainPS(Interpolants interpolants)
+{
+#if USE_ALPHA_MASK
+	GPUSceneItem sceneItem = getGPUSceneItem();
+	GPUSceneTransform transform = getGPUSceneTransform(sceneItem, interpolants.instanceID);
+	
+	MaterialEvalInput materialInput;
+	materialInput.texcoord         = interpolants.texcoord;
+	materialInput.materialBuffer   = materialBuffer;
+	materialInput.bindlessTextures = bindlessTextures;
+	materialInput.albedoSampler    = albedoSampler;
+	MaterialOutput_DefaultLit material = evaluateMaterial(sceneItem, materialInput);
+	
+	clip(material.alphaMask);
+#endif
+}
 
 #elif DEPTH_PREPASS && VISIBILITY_BUFFER
 
@@ -122,6 +142,20 @@ struct PixelOutput
 
 PixelOutput mainPS(Interpolants interpolants, uint primID : SV_PrimitiveId)
 {
+#if USE_ALPHA_MASK
+	GPUSceneItem sceneItem = getGPUSceneItem();
+	GPUSceneTransform transform = getGPUSceneTransform(sceneItem, interpolants.instanceID);
+	
+	MaterialEvalInput materialInput;
+	materialInput.texcoord         = interpolants.texcoord;
+	materialInput.materialBuffer   = materialBuffer;
+	materialInput.bindlessTextures = bindlessTextures;
+	materialInput.albedoSampler    = albedoSampler;
+	MaterialOutput_DefaultLit material = evaluateMaterial(sceneItem, materialInput);
+	
+	clip(material.alphaMask);
+#endif
+
 	VisibilityBufferData unpacked;
 	unpacked.objectID = getObjectId();
 	unpacked.instanceID = interpolants.instanceID;
@@ -163,6 +197,10 @@ PixelOutput mainPS(Interpolants interpolants)
 	materialInput.bindlessTextures = bindlessTextures;
 	materialInput.albedoSampler    = albedoSampler;
 	MaterialOutput_DefaultLit material = evaluateMaterial(sceneItem, materialInput);
+	
+#if USE_ALPHA_MASK
+	clip(material.alphaMask);
+#endif
 	
 	float3 N = applyNormalMap(interpolants.normalLS, interpolants.tangentLS, material.normalMap, transform.localToWorld);
 	
