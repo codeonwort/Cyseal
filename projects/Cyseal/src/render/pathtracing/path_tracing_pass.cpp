@@ -260,9 +260,9 @@ void PathTracingPass::initializeRaytracingPipeline()
 			.hitGroupName                 = PATH_TRACING_HIT_GROUP_NAME,
 			.hitGroupType                 = ERaytracingHitGroupType::Triangles,
 			.raygenShader                 = raygenShader,
+			.anyHitShader                 = nullptr, // #wip: AnyHit shader for PT
 			.closestHitShader             = closestHitShader,
 			.missShader                   = missShader,
-			.anyHitShader                 = nullptr, // #wip: AnyHit shader for PT
 			.raygenLocalParameters        = {},
 			.closestHitLocalParameters    = { "g_closestHitCB" },
 			.missLocalParameters          = {},

@@ -497,9 +497,9 @@ void D3DRaytracingPipelineStateObject::initialize(ID3D12Device5* device, const R
 	createRootSignatures(device, inDesc);
 
 	D3DShaderStage* raygenShader = static_cast<D3DShaderStage*>(inDesc.raygenShader);
+	D3DShaderStage* anyHitShader = static_cast<D3DShaderStage*>(inDesc.anyHitShader);
 	D3DShaderStage* closestHitShader = static_cast<D3DShaderStage*>(inDesc.closestHitShader);
 	D3DShaderStage* missShader = static_cast<D3DShaderStage*>(inDesc.missShader);
-	D3DShaderStage* anyHitShader = static_cast<D3DShaderStage*>(inDesc.anyHitShader);
 	// #todo-dxr: intersectionShader
 	D3DShaderStage* intersectionShader = static_cast<D3DShaderStage*>(nullptr/*desc.intersectionShader*/);
 
@@ -517,15 +517,15 @@ void D3DRaytracingPipelineStateObject::initialize(ID3D12Device5* device, const R
 		}
 	};
 	createRTShaderSubobject(raygenShader);
+	createRTShaderSubobject(anyHitShader);
 	createRTShaderSubobject(closestHitShader);
 	createRTShaderSubobject(missShader);
-	createRTShaderSubobject(anyHitShader);
 	//createRTShaderSubobject(intersectionShader); // #todo-dxr: intersectionShader
 
 	// Hit group
 	auto hitGroup = d3d_desc.CreateSubobject<CD3DX12_HIT_GROUP_SUBOBJECT>();
-	if (closestHitShader != nullptr) hitGroup->SetClosestHitShaderImport(closestHitShader->getEntryPointW());
 	if (anyHitShader != nullptr) hitGroup->SetAnyHitShaderImport(anyHitShader->getEntryPointW());
+	if (closestHitShader != nullptr) hitGroup->SetClosestHitShaderImport(closestHitShader->getEntryPointW());
 	if (intersectionShader != nullptr) {} // #todo-dxr: intersectionShader
 	hitGroup->SetHitGroupExport(inDesc.hitGroupName.c_str());
 	hitGroup->SetHitGroupType(into_d3d::hitGroupType(inDesc.hitGroupType));
@@ -550,9 +550,9 @@ void D3DRaytracingPipelineStateObject::initialize(ID3D12Device5* device, const R
 		}
 	};
 	bindLocalRootSignature(inDesc.raygenShader, localRootSignatureRaygen.Get());
+	bindLocalRootSignature(inDesc.anyHitShader, localRootSignatureAnyHit.Get());
 	bindLocalRootSignature(inDesc.closestHitShader, localRootSignatureClosestHit.Get());
 	bindLocalRootSignature(inDesc.missShader, localRootSignatureMiss.Get());
-	bindLocalRootSignature(inDesc.anyHitShader, localRootSignatureAnyHit.Get());
 	// #todo-dxr: intersectionShader
 	//bindLocalRootSignature(desc.intersectionShader, localRootSignatureIntersection.Get());
 
@@ -578,15 +578,15 @@ const D3DShaderParameter* D3DRaytracingPipelineStateObject::findGlobalShaderPara
 void D3DRaytracingPipelineStateObject::createRootSignatures(ID3D12Device* device, const RaytracingPipelineStateObjectDesc& desc)
 {
 	D3DShaderStage* raygen = static_cast<D3DShaderStage*>(desc.raygenShader);
+	D3DShaderStage* anyHit = static_cast<D3DShaderStage*>(desc.anyHitShader);
 	D3DShaderStage* closestHit = static_cast<D3DShaderStage*>(desc.closestHitShader);
 	D3DShaderStage* miss = static_cast<D3DShaderStage*>(desc.missShader);
-	D3DShaderStage* anyHit = static_cast<D3DShaderStage*>(desc.anyHitShader);
 	// #todo-dxr: intersectionShader
 	D3DShaderStage* intersection = static_cast<D3DShaderStage*>(nullptr/*desc.intersectionShader*/);
 	CHECK(raygen == nullptr || raygen->isPushConstantsDeclared());
+	CHECK(anyHit == nullptr || anyHit->isPushConstantsDeclared());
 	CHECK(closestHit == nullptr || closestHit->isPushConstantsDeclared());
 	CHECK(miss == nullptr || miss->isPushConstantsDeclared());
-	CHECK(anyHit == nullptr || anyHit->isPushConstantsDeclared());
 	CHECK(intersection == nullptr || intersection->isPushConstantsDeclared());
 
 	std::vector<std::string> allLocalParameters;
@@ -594,9 +594,9 @@ void D3DRaytracingPipelineStateObject::createRootSignatures(ID3D12Device* device
 		// If a parameter is used in multiple stages, exclude redundant reflections of it here.
 		std::vector<std::string> temp;
 		temp.insert(temp.end(), desc.raygenLocalParameters.begin(), desc.raygenLocalParameters.end());
+		temp.insert(temp.end(), desc.anyHitLocalParameters.begin(), desc.anyHitLocalParameters.end());
 		temp.insert(temp.end(), desc.closestHitLocalParameters.begin(), desc.closestHitLocalParameters.end());
 		temp.insert(temp.end(), desc.missLocalParameters.begin(), desc.missLocalParameters.end());
-		temp.insert(temp.end(), desc.anyHitLocalParameters.begin(), desc.anyHitLocalParameters.end());
 		// #todo-dxr: intersectionShader
 		//temp.insert(temp.end(), desc.intersectionLocalParameters.begin(), desc.intersectionLocalParameters.end());
 		std::sort(temp.begin(), temp.end());
@@ -608,7 +608,7 @@ void D3DRaytracingPipelineStateObject::createRootSignatures(ID3D12Device* device
 
 	// Create global root signature.
 	auto globalRootSignatureFlags = D3D12_ROOT_SIGNATURE_FLAG_NONE;
-	buildShaderParameterTable(globalParameterTable, { raygen, closestHit, miss, anyHit, intersection }, allLocalParameters, ESpecialParameterSetPolicy::DiscardSet);
+	buildShaderParameterTable(globalParameterTable, { raygen, anyHit, closestHit, miss, intersection }, allLocalParameters, ESpecialParameterSetPolicy::DiscardSet);
 	createRootSignatureFromParameterTable(globalRootSignature, device, globalRootSignatureFlags, globalParameterTable, desc.staticSamplers);
 	createShaderParameterHashMap(globalParameterHashMap, globalParameterTable);
 
@@ -617,6 +617,11 @@ void D3DRaytracingPipelineStateObject::createRootSignatures(ID3D12Device* device
 	{
 		buildShaderParameterTable(localParameterTableRaygen, { raygen }, desc.raygenLocalParameters, ESpecialParameterSetPolicy::AcceptOnlySet);
 		createRootSignatureFromParameterTable(localRootSignatureRaygen, device, localRootSignatureFlags, localParameterTableRaygen);
+	}
+	if (desc.anyHitLocalParameters.size() > 0)
+	{
+		buildShaderParameterTable(localParameterTableAnyHit, { anyHit }, desc.anyHitLocalParameters, ESpecialParameterSetPolicy::AcceptOnlySet);
+		createRootSignatureFromParameterTable(localRootSignatureAnyHit, device, localRootSignatureFlags, localParameterTableAnyHit);
 	}
 	if (desc.closestHitLocalParameters.size() > 0)
 	{
@@ -627,11 +632,6 @@ void D3DRaytracingPipelineStateObject::createRootSignatures(ID3D12Device* device
 	{
 		buildShaderParameterTable(localParameterTableMiss, { miss }, desc.missLocalParameters, ESpecialParameterSetPolicy::AcceptOnlySet);
 		createRootSignatureFromParameterTable(localRootSignatureMiss, device, localRootSignatureFlags, localParameterTableMiss);
-	}
-	if (desc.anyHitLocalParameters.size() > 0)
-	{
-		buildShaderParameterTable(localParameterTableAnyHit, { anyHit }, desc.anyHitLocalParameters, ESpecialParameterSetPolicy::AcceptOnlySet);
-		createRootSignatureFromParameterTable(localRootSignatureAnyHit, device, localRootSignatureFlags, localParameterTableAnyHit);
 	}
 	// #todo-dxr: intersectionShader
 }

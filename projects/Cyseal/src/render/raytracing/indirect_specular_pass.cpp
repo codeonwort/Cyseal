@@ -405,9 +405,9 @@ void IndirecSpecularPass::initializeRaytracingPipeline()
 			.hitGroupName                 = INDIRECT_SPECULAR_HIT_GROUP_NAME,
 			.hitGroupType                 = ERaytracingHitGroupType::Triangles,
 			.raygenShader                 = raygenShaders[i],
+			.anyHitShader                 = nullptr, // #wip: AnyHit shader for Specular
 			.closestHitShader             = closestHitShader,
 			.missShader                   = missShader,
-			.anyHitShader                 = nullptr, // #wip: AnyHit shader for Specular
 			.raygenLocalParameters        = {},
 			.closestHitLocalParameters    = { "g_closestHitCB" },
 			.missLocalParameters          = {},

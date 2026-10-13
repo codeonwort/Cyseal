@@ -176,9 +176,9 @@ void IndirectDiffusePass::initializeRaytracingPipeline()
 		.hitGroupName                 = INDIRECT_DIFFUSE_HIT_GROUP_NAME,
 		.hitGroupType                 = ERaytracingHitGroupType::Triangles,
 		.raygenShader                 = raygenShader,
+		.anyHitShader                 = nullptr, // #wip: AnyHit shader for Diffuse
 		.closestHitShader             = closestHitShader,
 		.missShader                   = missShader,
-		.anyHitShader                 = nullptr, // #wip: AnyHit shader for Diffuse
 		.raygenLocalParameters        = {},
 		.closestHitLocalParameters    = { "g_closestHitCB" },
 		.missLocalParameters          = {},
