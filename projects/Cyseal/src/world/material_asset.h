@@ -55,6 +55,9 @@ public:
 
 	void writeMaterialCommand(const BindlessTextureIndexAllocator& allocator, struct GPUSceneMaterialCommand* command);
 
+	// Pixel shader might discard pixels and raytracing pipeline might require anyHit shaders.
+	bool usesAlphaClipping() const;
+
 // #todo-material: Need generic getters & setters, not each property hardcoded.
 // Material property getters & setters //
 public:

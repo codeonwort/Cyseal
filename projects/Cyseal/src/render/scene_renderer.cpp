@@ -1786,7 +1786,19 @@ void SceneRenderer::rebuildAccelerationStructure(RenderCommandList* commandList,
 			IndexBuffer* indexBuffer = section.indexBuffer->getGPUResource().get();
 
 			RaytracingGeometryDesc geomDesc{};
+			
 			geomDesc.type = ERaytracingGeometryType::Triangles;
+
+			geomDesc.flags = ERaytracingGeometryFlags::None;
+			if (section.material->usesAlphaClipping() == false)
+			{
+				// NOTE from Microsoft D3D12RaytracingHelloWorld sample:
+				// Mark the geometry as opaque.
+				// PERFORMANCE TIP: mark geometry as opaque whenever applicable as it can enable important ray processing optimizations.
+				// Note: When rays encounter opaque geometry an any hit shader will not be executed whether it is present or not.
+				geomDesc.flags = ERaytracingGeometryFlags::Opaque;
+			}
+
 			// modelMatrix is applied as BLAS instance transform, not as geometry transform.
 			//geomDesc.triangles.transform3x4Buffer = blasTransformBuffer.get();
 			//geomDesc.triangles.transformIndex = staticMeshIndex;
@@ -1796,12 +1808,6 @@ void SceneRenderer::rebuildAccelerationStructure(RenderCommandList* commandList,
 			geomDesc.triangles.vertexCount = vertexBuffer->getVertexCount();
 			geomDesc.triangles.indexBuffer = indexBuffer;
 			geomDesc.triangles.vertexBuffer = vertexBuffer;
-
-			// NOTE from Microsoft D3D12RaytracingHelloWorld sample:
-			// Mark the geometry as opaque.
-			// PERFORMANCE TIP: mark geometry as opaque whenever applicable as it can enable important ray processing optimizations.
-			// Note: When rays encounter opaque geometry an any hit shader will not be executed whether it is present or not.
-			geomDesc.flags = ERaytracingGeometryFlags::Opaque;
 
 			blasDesc.geomDescs.emplace_back(geomDesc);
 		}

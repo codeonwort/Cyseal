@@ -154,6 +154,12 @@ void MaterialAsset::writeMaterialCommand(const BindlessTextureIndexAllocator& al
 	}
 }
 
+bool MaterialAsset::usesAlphaClipping() const
+{
+	// #todo-material: Temp condition for alpha clipping materials.
+	return materialID == EMaterialId::TempComplex;
+}
+
 float MaterialAsset::getPerceptualRoughness() const
 {
 	return Cymath::sqrt(getRoughness());
