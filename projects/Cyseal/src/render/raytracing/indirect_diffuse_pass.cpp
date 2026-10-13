@@ -178,6 +178,7 @@ void IndirectDiffusePass::initializeRaytracingPipeline()
 		.raygenShader                 = raygenShader,
 		.closestHitShader             = closestHitShader,
 		.missShader                   = missShader,
+		.anyHitShader                 = nullptr, // #wip: AnyHit shader for Diffuse
 		.raygenLocalParameters        = {},
 		.closestHitLocalParameters    = { "g_closestHitCB" },
 		.missLocalParameters          = {},

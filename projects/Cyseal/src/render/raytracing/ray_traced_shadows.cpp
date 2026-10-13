@@ -86,6 +86,7 @@ void RayTracedShadowsPass::initialize(RenderDevice* inDevice)
 		.raygenShader                 = raygenShader,
 		.closestHitShader             = closestHitShader,
 		.missShader                   = missShader,
+		.anyHitShader                 = nullptr, // #wip: AnyHit shader for Shadows
 		.raygenLocalParameters        = {},
 		.closestHitLocalParameters    = { "g_closestHitCB" },
 		.missLocalParameters          = {},

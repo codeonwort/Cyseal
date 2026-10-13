@@ -407,6 +407,7 @@ void IndirecSpecularPass::initializeRaytracingPipeline()
 			.raygenShader                 = raygenShaders[i],
 			.closestHitShader             = closestHitShader,
 			.missShader                   = missShader,
+			.anyHitShader                 = nullptr, // #wip: AnyHit shader for Specular
 			.raygenLocalParameters        = {},
 			.closestHitLocalParameters    = { "g_closestHitCB" },
 			.missLocalParameters          = {},

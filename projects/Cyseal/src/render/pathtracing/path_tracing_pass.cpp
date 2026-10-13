@@ -262,6 +262,7 @@ void PathTracingPass::initializeRaytracingPipeline()
 			.raygenShader                 = raygenShader,
 			.closestHitShader             = closestHitShader,
 			.missShader                   = missShader,
+			.anyHitShader                 = nullptr, // #wip: AnyHit shader for PT
 			.raygenLocalParameters        = {},
 			.closestHitLocalParameters    = { "g_closestHitCB" },
 			.missLocalParameters          = {},

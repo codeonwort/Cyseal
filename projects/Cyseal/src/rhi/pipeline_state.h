@@ -529,9 +529,8 @@ struct RaytracingPipelineStateObjectDesc
 	ShaderStage* raygenShader = nullptr;
 	ShaderStage* closestHitShader = nullptr;
 	ShaderStage* missShader = nullptr;
-	// #todo-dxr: anyHitShader, intersectionShader
-	//ShaderStage* anyHitShader = nullptr;
-	//ShaderStage* intersectionShader = nullptr;
+	ShaderStage* anyHitShader = nullptr;
+	//ShaderStage* intersectionShader = nullptr; // #todo-dxr: intersectionShader
 
 	// https://microsoft.github.io/DirectX-Specs/d3d/Raytracing.html#resource-binding
 	// Local root signature  : Arguments come from individual shader tables
@@ -541,6 +540,8 @@ struct RaytracingPipelineStateObjectDesc
 	std::vector<std::string> raygenLocalParameters;
 	std::vector<std::string> closestHitLocalParameters;
 	std::vector<std::string> missLocalParameters;
+	std::vector<std::string> anyHitLocalParameters;
+	//std::vector<std::string> intersectionLocalParameters; // #todo-dxr: intersectionShader
 
 	uint32 maxPayloadSizeInBytes = 0;
 	uint32 maxAttributeSizeInBytes = 0;
