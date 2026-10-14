@@ -415,6 +415,15 @@ void D3DGraphicsPipelineState::initialize(ID3D12Device* device, const GraphicsPi
 	HR( device->CreateGraphicsPipelineState(&d3d_desc, IID_PPV_ARGS(&pipelineState)) );
 }
 
+void D3DGraphicsPipelineState::setDebugName(const wchar_t* inDebugName)
+{
+	pipelineState->SetName(inDebugName);
+
+	std::wstring rootSigName = L"RootSig_";
+	rootSigName += inDebugName;
+	rootSignature->SetName(rootSigName.c_str());
+}
+
 const D3DShaderParameter* D3DGraphicsPipelineState::findShaderParameter(const std::string& name) const
 {
 	auto it = parameterHashMap.find(name);
@@ -464,6 +473,15 @@ void D3DComputePipelineState::initialize(ID3D12Device* device, const ComputePipe
 	};
 
 	HR( device->CreateComputePipelineState(&pipelineDesc, IID_PPV_ARGS(&pipelineState)) );
+}
+
+void D3DComputePipelineState::setDebugName(const wchar_t* inDebugName)
+{
+	pipelineState->SetName(inDebugName);
+
+	std::wstring rootSigName = L"RootSig_";
+	rootSigName += inDebugName;
+	rootSignature->SetName(rootSigName.c_str());
 }
 
 const D3DShaderParameter* D3DComputePipelineState::findShaderParameter(const std::string& name) const

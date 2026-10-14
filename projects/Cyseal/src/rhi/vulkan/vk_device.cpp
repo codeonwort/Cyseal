@@ -1064,8 +1064,8 @@ GraphicsPipelineState* VulkanDevice::createGraphicsPipelineState(const GraphicsP
 
 ComputePipelineState* VulkanDevice::createComputePipelineState(const ComputePipelineDesc& inDesc)
 {
-	VulkanComputePipelineState* pipeline = new(EMemoryTag::RHI) VulkanComputePipelineState;
-	pipeline->initialize(vkDevice, inDesc);
+	VulkanComputePipelineState* pipeline = new(EMemoryTag::RHI) VulkanComputePipelineState(this);
+	pipeline->initialize(inDesc);
 	return pipeline;
 }
 

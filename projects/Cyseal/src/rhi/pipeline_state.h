@@ -507,6 +507,8 @@ class PipelineState
 {
 public:
 	virtual ~PipelineState() = default;
+
+	virtual void setDebugName(const wchar_t* inDebugName) = 0;
 };
 class GraphicsPipelineState : public PipelineState {};
 class ComputePipelineState : public PipelineState {};

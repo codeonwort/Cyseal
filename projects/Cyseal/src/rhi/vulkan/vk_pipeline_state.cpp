@@ -1,5 +1,6 @@
 #include "vk_pipeline_state.h"
 #include "vk_shader.h"
+#include "util/string_conversion.h"
 
 static void createShaderParameterHashMap(
 	std::map<std::string, const VulkanShaderParameter*>& outParameterHashMap,
@@ -17,11 +18,22 @@ static void createShaderParameterHashMap(
 	build(parameterTable.sampledImages);
 }
 
+void VulkanGraphicsPipelineState::setDebugName(const wchar_t* inDebugNameW)
+{
+	std::string debugNameA;
+	wstr_to_str(inDebugNameW, debugNameA);
+	device->setObjectDebugName(
+		VK_DEBUG_REPORT_OBJECT_TYPE_PIPELINE_EXT,
+		(uint64)vkPipeline,
+		debugNameA.c_str());
+}
+
 // --------------------------------------------------------
 // VulkanComputePipelineState
 
 VulkanComputePipelineState::~VulkanComputePipelineState()
 {
+	VkDevice vkDevice = device->getRaw();
 	vkDestroyPipeline(vkDevice, vkPipeline, nullptr);
 	vkDestroyPipelineLayout(vkDevice, vkPipelineLayout, nullptr);
 
@@ -32,9 +44,19 @@ VulkanComputePipelineState::~VulkanComputePipelineState()
 	}
 }
 
-void VulkanComputePipelineState::initialize(VkDevice inVkDevice, const ComputePipelineDesc& inDesc)
+void VulkanComputePipelineState::setDebugName(const wchar_t* inDebugNameW)
 {
-	vkDevice = inVkDevice;
+	std::string debugNameA;
+	wstr_to_str(inDebugNameW, debugNameA);
+	device->setObjectDebugName(
+		VK_DEBUG_REPORT_OBJECT_TYPE_PIPELINE_EXT,
+		(uint64)vkPipeline,
+		debugNameA.c_str());
+}
+
+void VulkanComputePipelineState::initialize(const ComputePipelineDesc& inDesc)
+{
+	VkDevice vkDevice = device->getRaw();
 
 	VulkanShaderStage* shaderStage = static_cast<VulkanShaderStage*>(inDesc.cs);
 	CHECK(shaderStage != nullptr);
@@ -107,6 +129,7 @@ void VulkanComputePipelineState::createPipelineLayout(const ComputePipelineDesc&
 		.pPushConstantRanges    = ranges.data(),
 	};
 	
+	VkDevice vkDevice = device->getRaw();
 	VkResult vkRet = vkCreatePipelineLayout(vkDevice, &createInfo, nullptr, &vkPipelineLayout);
 	CHECK(vkRet == VK_SUCCESS);
 }
