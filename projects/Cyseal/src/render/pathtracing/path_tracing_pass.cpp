@@ -17,9 +17,11 @@
 // Rather see MAX_BOUNCE in path_tracing.hlsl.
 #define PATH_TRACING_MAX_RECURSION            2
 #define PATH_TRACING_HIT_GROUP_NAME           L"PathTracing_HitGroup"
+#define PATH_TRACING_HIT_GROUP_CB             "g_hitGroupCB"
 
 #define SHADER_SOURCE_FILE                    L"path_tracing.hlsl"
 #define MAIN_RAYGEN                           "MainRaygen"
+#define MAIN_ANY_HIT                          "MainAnyHit"
 #define MAIN_CLOSEST_HIT                      "MainClosestHit"
 #define MAIN_MISS                             "MainMiss"
 
@@ -80,11 +82,11 @@ struct TriangleIntersectionAttributes
 	float texcoord[2];
 };
 
-struct ClosestHitPushConstants
+struct HitGroupPushConstants
 {
 	uint32 objectID; // item index in gpu scene buffer
 };
-static_assert(sizeof(ClosestHitPushConstants) % 4 == 0);
+static_assert(sizeof(HitGroupPushConstants) % 4 == 0);
 
 static StaticSamplerDesc getLinearSamplerDesc()
 {
@@ -215,12 +217,15 @@ void PathTracingPass::initializeRaytracingPipeline()
 	{
 		// Shaders
 		ShaderStage* raygenShader = device->createShader(EShaderStage::RT_RAYGEN_SHADER, "PathTracing_Raygen");
+		ShaderStage* anyHitShader = device->createShader(EShaderStage::RT_ANYHIT_SHADER, "PathTracing_AnyHit");
 		ShaderStage* closestHitShader = device->createShader(EShaderStage::RT_CLOSESTHIT_SHADER, "PathTracing_ClosestHit");
 		ShaderStage* missShader = device->createShader(EShaderStage::RT_MISS_SHADER, "PathTracing_Miss");
 		raygenShader->declarePushConstants();
-		closestHitShader->declarePushConstants({ {"g_closestHitCB", 1} });
+		anyHitShader->declarePushConstants({ {PATH_TRACING_HIT_GROUP_CB, 1} });
+		closestHitShader->declarePushConstants({ {PATH_TRACING_HIT_GROUP_CB, 1} });
 		missShader->declarePushConstants();
 		raygenShader->loadFromFile(SHADER_SOURCE_FILE, MAIN_RAYGEN);
+		anyHitShader->loadFromFile(SHADER_SOURCE_FILE, MAIN_ANY_HIT);
 		closestHitShader->loadFromFile(SHADER_SOURCE_FILE, MAIN_CLOSEST_HIT);
 		missShader->loadFromFile(SHADER_SOURCE_FILE, MAIN_MISS);
 
@@ -260,11 +265,12 @@ void PathTracingPass::initializeRaytracingPipeline()
 			.hitGroupName                 = PATH_TRACING_HIT_GROUP_NAME,
 			.hitGroupType                 = ERaytracingHitGroupType::Triangles,
 			.raygenShader                 = raygenShader,
-			.anyHitShader                 = nullptr, // #wip: AnyHit shader for PT
+			.anyHitShader                 = anyHitShader,
 			.closestHitShader             = closestHitShader,
 			.missShader                   = missShader,
 			.raygenLocalParameters        = {},
-			.closestHitLocalParameters    = { "g_closestHitCB" },
+			.anyHitLocalParameters        = { PATH_TRACING_HIT_GROUP_CB },
+			.closestHitLocalParameters    = { PATH_TRACING_HIT_GROUP_CB },
 			.missLocalParameters          = {},
 			.maxPayloadSizeInBytes        = sizeof(RayPayload),
 			.maxAttributeSizeInBytes      = sizeof(TriangleIntersectionAttributes),
@@ -292,6 +298,7 @@ void PathTracingPass::initializeRaytracingPipeline()
 
 		// Cleanup
 		delete raygenShader;
+		delete anyHitShader;
 		delete closestHitShader;
 		delete missShader;
 	}
@@ -672,7 +679,7 @@ void PathTracingPass::resizeHitGroupShaderTable(uint32 resourceIndex, const Scen
 
 	struct RootArguments
 	{
-		ClosestHitPushConstants pushConstants;
+		HitGroupPushConstants pushConstants;
 	};
 
 	hitGroupShaderTable[resourceIndex] = UniquePtr<RaytracingShaderTable>(
@@ -682,7 +689,7 @@ void PathTracingPass::resizeHitGroupShaderTable(uint32 resourceIndex, const Scen
 	for (uint32 i = 0; i < totalRecords; ++i)
 	{
 		RootArguments rootArguments{
-			.pushConstants = ClosestHitPushConstants{ .objectID = i }
+			.pushConstants = HitGroupPushConstants{ .objectID = i }
 		};
 
 		hitGroupShaderTable[resourceIndex]->uploadRecord(i, PATH_TRACING_HIT_GROUP_NAME, &rootArguments, sizeof(rootArguments));

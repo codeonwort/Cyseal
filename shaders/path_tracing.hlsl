@@ -44,7 +44,7 @@ struct PassUniform
 	uint        renderTargetHeight;
 };
 
-struct ClosestHitPushConstants
+struct HitGroupPushConstants
 {
 	uint objectID;
 };
@@ -76,7 +76,7 @@ SamplerState linearSampler : register(s2, space0);
 // Local root signature (closest hit)
 
 [[vk::push_constant]]
-ConstantBuffer<ClosestHitPushConstants> g_closestHitCB : register(b0, space2);
+ConstantBuffer<HitGroupPushConstants> g_hitGroupCB : register(b0, space2);
 
 // ---------------------------------------------------------
 
@@ -475,10 +475,34 @@ void MainRaygen()
 #endif
 }
 
+[shader("anyhit")]
+void MainAnyHit(inout RayPayload payload, in IntersectionAttributes attr)
+{
+	uint objectID = g_hitGroupCB.objectID;
+	uint instanceID = InstanceID();
+	GPUSceneItem sceneItem = gpuSceneBuffer.Load(objectID);
+	GPUSceneTransform transform = transformBuffer.Load(sceneItem.transformIndex + instanceID);
+	
+	hwrt::PrimitiveHitResult hitResult = hwrt::onPrimitiveHit(
+		PrimitiveIndex(), attr.barycentrics, sceneItem, transform, gVertexBuffer, gIndexBuffer);
+	
+	MaterialEvalInput materialInput;
+	materialInput.texcoord         = hitResult.texcoord;
+	materialInput.materialBuffer   = materialBuffer;
+	materialInput.bindlessTextures = bindlessTextures;
+	materialInput.albedoSampler    = albedoSampler;
+	MaterialOutput_DefaultLit material = evaluateMaterialUber(sceneItem, materialInput);
+	
+	if (material.alphaMask < 0.0)
+	{
+		IgnoreHit();
+	}
+}
+
 [shader("closesthit")]
 void MainClosestHit(inout RayPayload payload, in IntersectionAttributes attr)
 {
-	uint objectID = g_closestHitCB.objectID;
+	uint objectID = g_hitGroupCB.objectID;
 	uint instanceID = InstanceID();
 	GPUSceneItem sceneItem = gpuSceneBuffer.Load(objectID);
 	GPUSceneTransform transform = transformBuffer.Load(sceneItem.transformIndex + instanceID);
