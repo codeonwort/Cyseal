@@ -216,7 +216,11 @@ GraphicsPipelineState* MaterialShaderDatabase::createDepthPipeline(
 		pipelineDesc.rtvFormats[i] = bUseVisibilityBuffer ? PF_visibilityBuffers[i] : EPixelFormat::UNKNOWN;
 	}
 
-	return device->createGraphicsPipelineState(pipelineDesc);
+	GraphicsPipelineState* pso = device->createGraphicsPipelineState(pipelineDesc);
+	std::wstring psoName = bUseVisibilityBuffer ? L"DepthAndVis_" : L"Depth_";
+	psoName += std::to_wstring(GraphicsPipelineKeyDesc::assemblePipelineKey(pipelineKeyDesc));
+	pso->setDebugName(psoName.c_str());
+	return pso;
 }
 
 GraphicsPipelineState* MaterialShaderDatabase::createBasePipeline(
@@ -288,7 +292,11 @@ GraphicsPipelineState* MaterialShaderDatabase::createBasePipeline(
 	pipelineDesc.rtvFormats[rtvIndex++] = PF_velocityMap;
 	CHECK(rtvIndex == numRTVs);
 
-	return device->createGraphicsPipelineState(pipelineDesc);
+	GraphicsPipelineState* pso = device->createGraphicsPipelineState(pipelineDesc);
+	std::wstring psoName = L"Base_";
+	psoName += std::to_wstring(GraphicsPipelineKeyDesc::assemblePipelineKey(pipelineKeyDesc));
+	pso->setDebugName(psoName.c_str());
+	return pso;
 }
 
 void MaterialShaderDatabase::createFreeNumberForPipelineKey(GraphicsPipelineKey key)
