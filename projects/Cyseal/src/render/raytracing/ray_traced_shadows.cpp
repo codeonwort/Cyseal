@@ -118,6 +118,12 @@ void RayTracedShadowsPass::initialize(RenderDevice* inDevice)
 	}
 	// Hit group shader table is created in resizeHitGroupShaderTable().
 	// ...
+
+	// Cleanup
+	delete raygenShader;
+	delete anyHitShader;
+	delete closestHitShader;
+	delete missShader;
 }
 
 bool RayTracedShadowsPass::isAvailable() const
@@ -208,7 +214,7 @@ void RayTracedShadowsPass::resizeHitGroupShaderTable(uint32 resourceIndex, uint3
 	};
 
 	hitGroupShaderTable[resourceIndex] = UniquePtr<RaytracingShaderTable>(
-		device->createRaytracingShaderTable(RTPSO.get(), maxRecords, sizeof(RootArguments), L"HitGroupShaderTable"));
+		device->createRaytracingShaderTable(RTPSO.get(), maxRecords, sizeof(RootArguments), L"Shadows_HitGroupShaderTable"));
 
 	for (uint32 i = 0; i < maxRecords; ++i)
 	{
