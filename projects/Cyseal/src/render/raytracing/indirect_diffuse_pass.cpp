@@ -20,6 +20,7 @@
 // Rather see MAX_BOUNCE in indirect_diffuse_raytracing.hlsl.
 #define INDIRECT_DIFFUSE_MAX_RECURSION      1
 #define INDIRECT_DIFFUSE_HIT_GROUP_NAME     L"IndirectDiffuse_HitGroup"
+#define INDIRECT_DIFFUSE_HIT_CB_NAME        "g_hitGroupCB"
 
 #define RANDOM_SEQUENCE_LENGTH              (64 * 64)
 
@@ -63,11 +64,11 @@ struct TriangleIntersectionAttributes
 	float texcoord[2];
 };
 
-struct ClosestHitPushConstants
+struct HitGroupPushConstants
 {
 	uint32 objectID;
 };
-static_assert(sizeof(ClosestHitPushConstants) % 4 == 0);
+static_assert(sizeof(HitGroupPushConstants) % 4 == 0);
 
 static StaticSamplerDesc getLinearSamplerDesc()
 {
@@ -130,12 +131,15 @@ void IndirectDiffusePass::initializeRaytracingPipeline()
 	momentHistory.initialize(PF_momentHistory, ETextureAccessFlags::UAV | ETextureAccessFlags::SRV, L"RT_DiffuseMomentHistory");
 
 	ShaderStage* raygenShader = device->createShader(EShaderStage::RT_RAYGEN_SHADER, "Diffuse_Raygen");
+	ShaderStage* anyHitShader = device->createShader(EShaderStage::RT_ANYHIT_SHADER, "RTShadows_AnyHit");
 	ShaderStage* closestHitShader = device->createShader(EShaderStage::RT_CLOSESTHIT_SHADER, "Diffuse_ClosestHit");
 	ShaderStage* missShader = device->createShader(EShaderStage::RT_MISS_SHADER, "Diffuse_Miss");
 	raygenShader->declarePushConstants();
-	closestHitShader->declarePushConstants({ { "g_closestHitCB", 1} });
+	anyHitShader->declarePushConstants({ { INDIRECT_DIFFUSE_HIT_CB_NAME, 1} });
+	closestHitShader->declarePushConstants({ { INDIRECT_DIFFUSE_HIT_CB_NAME, 1} });
 	missShader->declarePushConstants();
 	raygenShader->loadFromFile(L"indirect_diffuse_raytracing.hlsl", "MainRaygen");
+	anyHitShader->loadFromFile(L"indirect_diffuse_raytracing.hlsl", "MainAnyHit");
 	closestHitShader->loadFromFile(L"indirect_diffuse_raytracing.hlsl", "MainClosestHit");
 	missShader->loadFromFile(L"indirect_diffuse_raytracing.hlsl", "MainMiss");
 
@@ -176,11 +180,12 @@ void IndirectDiffusePass::initializeRaytracingPipeline()
 		.hitGroupName                 = INDIRECT_DIFFUSE_HIT_GROUP_NAME,
 		.hitGroupType                 = ERaytracingHitGroupType::Triangles,
 		.raygenShader                 = raygenShader,
-		.anyHitShader                 = nullptr, // #wip: AnyHit shader for Diffuse
+		.anyHitShader                 = anyHitShader,
 		.closestHitShader             = closestHitShader,
 		.missShader                   = missShader,
 		.raygenLocalParameters        = {},
-		.closestHitLocalParameters    = { "g_closestHitCB" },
+		.anyHitLocalParameters        = { INDIRECT_DIFFUSE_HIT_CB_NAME },
+		.closestHitLocalParameters    = { INDIRECT_DIFFUSE_HIT_CB_NAME },
 		.missLocalParameters          = {},
 		.maxPayloadSizeInBytes        = sizeof(RayPayload),
 		.maxAttributeSizeInBytes      = sizeof(TriangleIntersectionAttributes),
@@ -207,11 +212,10 @@ void IndirectDiffusePass::initializeRaytracingPipeline()
 	// ...
 
 	// Cleanup
-	{
-		delete raygenShader;
-		delete closestHitShader;
-		delete missShader;
-	}
+	delete raygenShader;
+	delete anyHitShader;
+	delete closestHitShader;
+	delete missShader;
 }
 
 void IndirectDiffusePass::initializeTemporalPipeline()
@@ -352,16 +356,16 @@ void IndirectDiffusePass::resizeHitGroupShaderTable(uint32 swapchainIndex, uint3
 
 	struct RootArguments
 	{
-		ClosestHitPushConstants pushConstants;
+		HitGroupPushConstants pushConstants;
 	};
 
 	hitGroupShaderTable[swapchainIndex] = UniquePtr<RaytracingShaderTable>(
-		device->createRaytracingShaderTable(RTPSO.get(), maxRecords, sizeof(RootArguments), L"HitGroupShaderTable"));
+		device->createRaytracingShaderTable(RTPSO.get(), maxRecords, sizeof(RootArguments), L"IndirectDiffuse_HitGroupShaderTable"));
 
 	for (uint32 i = 0; i < maxRecords; ++i)
 	{
 		RootArguments rootArguments{
-			.pushConstants = ClosestHitPushConstants{ .objectID = i }
+			.pushConstants = HitGroupPushConstants{ .objectID = i }
 		};
 
 		hitGroupShaderTable[swapchainIndex]->uploadRecord(i, INDIRECT_DIFFUSE_HIT_GROUP_NAME, &rootArguments, sizeof(rootArguments));
