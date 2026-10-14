@@ -52,7 +52,7 @@ Texture2D bindlessTextures[MAX_BINDLESS_TEXTURES] : register(t0, space3); // bin
 SamplerState albedoSampler : register(s0, space0);
 
 // ---------------------------------------------------------
-// Local root signature (closest hit)
+// Local root signature (any/closest hit)
 
 [[vk::push_constant]]
 ConstantBuffer<HitGroupPushConstants> g_hitGroupCB : register(b0, space2);

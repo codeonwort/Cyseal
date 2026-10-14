@@ -77,7 +77,7 @@ SamplerState linearSampler : register(s2, space0);
 SamplerState pointSampler  : register(s3, space0);
 
 // ---------------------------------------------------------
-// Local root signature (closest hit)
+// Local root signature (any/closest hit)
 
 [[vk::push_constant]]
 ConstantBuffer<HitGroupPushConstants> g_hitGroupCB : register(b0, space2);

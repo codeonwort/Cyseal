@@ -131,7 +131,7 @@ void IndirectDiffusePass::initializeRaytracingPipeline()
 	momentHistory.initialize(PF_momentHistory, ETextureAccessFlags::UAV | ETextureAccessFlags::SRV, L"RT_DiffuseMomentHistory");
 
 	ShaderStage* raygenShader = device->createShader(EShaderStage::RT_RAYGEN_SHADER, "Diffuse_Raygen");
-	ShaderStage* anyHitShader = device->createShader(EShaderStage::RT_ANYHIT_SHADER, "RTShadows_AnyHit");
+	ShaderStage* anyHitShader = device->createShader(EShaderStage::RT_ANYHIT_SHADER, "Diffuse_AnyHit");
 	ShaderStage* closestHitShader = device->createShader(EShaderStage::RT_CLOSESTHIT_SHADER, "Diffuse_ClosestHit");
 	ShaderStage* missShader = device->createShader(EShaderStage::RT_MISS_SHADER, "Diffuse_Miss");
 	raygenShader->declarePushConstants();
