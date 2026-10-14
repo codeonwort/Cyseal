@@ -87,9 +87,14 @@ struct StaticMeshRenderingInput
 	EIndirectDrawMode                       indirectDrawMode;
 	bool                                    bGpuCulling;
 
+	ConstantBufferView*                     sceneUniformBuffer;
 	GPUScene*                               gpuScene;
 	GPUCulling*                             gpuCulling;
 	const GraphicsPipelineStatePermutation* psoPermutation;
+
+	ShaderParameterTable*                   SPT;
+	DescriptorHeap*                         passDescriptor;
+	DescriptorIndexTracker*                 descriptorIndexTracker;
 };
 
 class StaticMeshRendering final

@@ -7,9 +7,6 @@
 #include "core/smart_pointer.h"
 #include "util/volatile_descriptor.h"
 
-// #todo-basepass: kMaxBasePassPermutation
-#define kMaxBasePassPermutation 4
-
 class SceneProxy;
 class Camera;
 class GPUScene;
@@ -43,4 +40,5 @@ private:
 	std::vector<EPixelFormat>        gbufferFormats;
 	EPixelFormat                     velocityMapFormat;
 	VolatileDescriptorHelper         passDescriptor;
+	DescriptorIndexTracker           descriptorIndexTracker;
 };

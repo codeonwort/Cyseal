@@ -41,48 +41,42 @@ void BasePass::initialize(RenderDevice* inRenderDevice, EPixelFormat inSceneColo
 
 void BasePass::renderBasePass(RenderCommandList* commandList, const FrameInfo& frameInfo, const BasePassInput& passInput)
 {
-	auto scene    = passInput.scene;
-	auto gpuScene = passInput.gpuScene;
-
-	if (gpuScene->getGPUSceneItemMaxCount() == 0)
+	if (passInput.gpuScene->getGPUSceneItemMaxCount() == 0)
 	{
 		// #todo-zero-size: Release resources if any.
 		return;
 	}
-
-	GPUScene::MaterialDescriptorsDesc gpuSceneDesc = gpuScene->queryMaterialDescriptors();
+	GPUScene::MaterialDescriptorsDesc gpuSceneDesc = passInput.gpuScene->queryMaterialDescriptors();
 
 	// Bind shader parameters except for root constants.
-	// #note: Assumes all permutation share the same root signature.
-	{
-		GraphicsPipelineKey pipelineKey;
-		MaterialShaderPasses passes;
-		MaterialShaderDatabase::get().getPipeline(0, &pipelineKey, &passes);
+	ShaderParameterTable SPT{};
+	SPT.constantBuffer("sceneUniform", passInput.sceneUniformBuffer);
+	SPT.structuredBuffer("gpuSceneBuffer", passInput.gpuScene->getGPUSceneBufferSRV());
+	SPT.structuredBuffer("transformBuffer", passInput.gpuScene->getTransformBufferSRV());
+	SPT.structuredBuffer("materialBuffer", gpuSceneDesc.materialBufferSRV);
+	SPT.texture("shadowMask", passInput.shadowMaskSRV);
+	SPT.texture("bindlessTextures", gpuSceneDesc.srvHeap, 0, gpuSceneDesc.srvCount);
 
-		auto defaultPipeline = pipelinePermutation.findPipeline(pipelineKey).pipelineState;
+	// #todo-material: Now pipelines may require different root signatures,
+	// but it seems super wasteful due to bindless SRVs range.
+	const uint32 kNumPipelines = (uint32)MaterialShaderDatabase::get().totalPipelineCount();
+	uint32 requiredVolatiles = (1 + SPT.totalDescriptors()) * kNumPipelines; // +1 for a root constant not set here.
 
-		ShaderParameterTable SPT{};
-		SPT.constantBuffer("sceneUniform", passInput.sceneUniformBuffer);
-		SPT.structuredBuffer("gpuSceneBuffer", gpuScene->getGPUSceneBufferSRV());
-		SPT.structuredBuffer("transformBuffer", gpuScene->getTransformBufferSRV());
-		SPT.structuredBuffer("materialBuffer", gpuSceneDesc.materialBufferSRV);
-		SPT.texture("shadowMask", passInput.shadowMaskSRV);
-		SPT.texture("bindlessTextures", gpuSceneDesc.srvHeap, 0, gpuSceneDesc.srvCount);
-
-		uint32 requiredVolatiles = SPT.totalDescriptors();
-		DescriptorHeap* volatileHeap = passDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles);
-
-		commandList->bindGraphicsShaderParameters(defaultPipeline, &SPT, volatileHeap);
-	}
+	auto descriptorHeap = passDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles);
+	descriptorIndexTracker.reset();
 
 	StaticMeshRenderingInput meshDrawInput{
-		.scene            = passInput.scene,
-		.camera           = passInput.camera,
-		.indirectDrawMode = passInput.indirectDrawMode,
-		.bGpuCulling      = passInput.bGPUCulling,
-		.gpuScene         = passInput.gpuScene,
-		.gpuCulling       = passInput.gpuCulling,
-		.psoPermutation   = &pipelinePermutation,
+		.scene                  = passInput.scene,
+		.camera                 = passInput.camera,
+		.indirectDrawMode       = passInput.indirectDrawMode,
+		.bGpuCulling            = passInput.bGPUCulling,
+		.sceneUniformBuffer     = passInput.sceneUniformBuffer,
+		.gpuScene               = passInput.gpuScene,
+		.gpuCulling             = passInput.gpuCulling,
+		.psoPermutation         = &pipelinePermutation,
+		.SPT                    = &SPT,
+		.passDescriptor         = descriptorHeap,
+		.descriptorIndexTracker = &descriptorIndexTracker,
 	};
 	StaticMeshRendering::renderStaticMeshes(commandList, frameInfo, meshDrawInput);
 }

@@ -59,42 +59,36 @@ void DepthPrepass::renderDepthPrepass(RenderCommandList* commandList, const Fram
 		// #todo-zero-size: Release resources if any.
 		return;
 	}
-
 	GPUScene::MaterialDescriptorsDesc gpuSceneDesc = passInput.gpuScene->queryMaterialDescriptors();
 
 	// Bind shader parameters except for root constants.
-	// #note: Assumes all permutation share the same root signature.
-	{
-		GraphicsPipelineKey pipelineKey;
-		MaterialShaderPasses passes;
-		MaterialShaderDatabase::get().getPipeline(0, &pipelineKey, &passes);
+	ShaderParameterTable SPT{};
+	SPT.constantBuffer("sceneUniform", passInput.sceneUniformBuffer);
+	SPT.structuredBuffer("gpuSceneBuffer", passInput.gpuScene->getGPUSceneBufferSRV());
+	SPT.structuredBuffer("transformBuffer", passInput.gpuScene->getTransformBufferSRV());
+	SPT.structuredBuffer("materialBuffer", gpuSceneDesc.materialBufferSRV);
+	SPT.texture("bindlessTextures", gpuSceneDesc.srvHeap, 0, gpuSceneDesc.srvCount);
 
-		auto defaultPipeline = passInput.bVisibilityBuffer
-			? visPipelinePermutation.findPipeline(pipelineKey).pipelineState
-			: pipelinePermutation.findPipeline(pipelineKey).pipelineState;
+	// #todo-material: Now pipelines may require different root signatures,
+	// but it seems super wasteful due to bindless SRVs range.
+	const uint32 kNumPipelines = (uint32)MaterialShaderDatabase::get().totalPipelineCount();
+	uint32 requiredVolatiles = (1 + SPT.totalDescriptors()) * kNumPipelines; // +1 for a root constant not set here.
 
-		ShaderParameterTable SPT{};
-		SPT.constantBuffer("sceneUniform", passInput.sceneUniformBuffer);
-		SPT.structuredBuffer("gpuSceneBuffer", passInput.gpuScene->getGPUSceneBufferSRV());
-		SPT.structuredBuffer("transformBuffer", passInput.gpuScene->getTransformBufferSRV());
-		SPT.structuredBuffer("materialBuffer", gpuSceneDesc.materialBufferSRV);
-		SPT.texture("bindlessTextures", gpuSceneDesc.srvHeap, 0, gpuSceneDesc.srvCount);
-
-		uint32 requiredVolatiles = SPT.totalDescriptors();
-		passDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles);
-
-		DescriptorHeap* volatileHeap = passDescriptor.getDescriptorHeap(frameInfo);
-		commandList->bindGraphicsShaderParameters(defaultPipeline, &SPT, volatileHeap);
-	}
+	auto descriptorHeap = passDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles);
+	descriptorIndexTracker.reset();
 
 	StaticMeshRenderingInput meshDrawInput{
-		.scene            = passInput.scene,
-		.camera           = passInput.camera,
-		.indirectDrawMode = passInput.indirectDrawMode,
-		.bGpuCulling      = passInput.bGPUCulling,
-		.gpuScene         = passInput.gpuScene,
-		.gpuCulling       = passInput.gpuCulling,
-		.psoPermutation   = passInput.bVisibilityBuffer ? &visPipelinePermutation : &pipelinePermutation,
+		.scene                  = passInput.scene,
+		.camera                 = passInput.camera,
+		.indirectDrawMode       = passInput.indirectDrawMode,
+		.bGpuCulling            = passInput.bGPUCulling,
+		.sceneUniformBuffer     = passInput.sceneUniformBuffer,
+		.gpuScene               = passInput.gpuScene,
+		.gpuCulling             = passInput.gpuCulling,
+		.psoPermutation         = passInput.bVisibilityBuffer ? &visPipelinePermutation : &pipelinePermutation,
+		.SPT                    = &SPT,
+		.passDescriptor         = descriptorHeap,
+		.descriptorIndexTracker = &descriptorIndexTracker,
 	};
 	StaticMeshRendering::renderStaticMeshes(commandList, frameInfo, meshDrawInput);
 }
