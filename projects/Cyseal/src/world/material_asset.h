@@ -14,14 +14,19 @@ public:
 	inline void setDirtyFlag() { bDirty = true; }
 	inline void clearDirtyFlag() { bDirty = false; }
 
-	SharedPtr<MaterialAsset> clone()
+	SharedPtr<MaterialAsset> clone(EMaterialId materialIdOverride = EMaterialId::None)
 	{
-		SharedPtr<MaterialAsset> inst = makeShared<MaterialAsset>(materialID);
-		inst->pipelineDesc       = this->pipelineDesc       ;
-		inst->pipelineKey        = this->pipelineKey        ;
-		inst->pipelineFreeNumber = this->pipelineFreeNumber ;
-		inst->bDoubleSided       = this->bDoubleSided       ;
+		SharedPtr<MaterialAsset> inst = makeShared<MaterialAsset>(materialIdOverride != EMaterialId::None ? materialIdOverride : materialID);
+		// could be different due to materialIdOverride; let the constructor initializes them.
+		//inst->pipelineDesc       = this->pipelineDesc       ;
+		//inst->pipelineKey        = this->pipelineKey        ;
+		//inst->pipelineFreeNumber = this->pipelineFreeNumber ;
+
 		inst->bDirty             = this->bDirty             ;
+
+		// Set properties that affect pipelineDesc and update again.
+		inst->setDoubleSided(this->bDoubleSided);
+		inst->updatePipelineKey();
 
 		inst->albedoTexture      = this->albedoTexture      ;
 		inst->albedoMultiplier   = this->albedoMultiplier   ;

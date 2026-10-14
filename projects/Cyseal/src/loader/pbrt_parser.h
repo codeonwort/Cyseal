@@ -95,6 +95,7 @@ namespace pbrt
 			std::vector<uint32>      indexBuffer;
 			PBRT4MaterialRef         materialName;
 			vec3                     areaLightEmission; // AreaLightSource attached to this mesh.
+			std::string              alphaMaskTexture;
 		};
 		struct PLYShapeDesc
 		{
@@ -102,6 +103,8 @@ namespace pbrt
 			PBRT4MaterialRef materialName;
 			Matrix           transform;
 			bool             bIdentityTransform;
+			vec3             areaLightEmission; // AreaLightSource attached to this mesh.
+			std::string      alphaMaskTexture;
 		};
 		struct ObjectDeclDesc
 		{
