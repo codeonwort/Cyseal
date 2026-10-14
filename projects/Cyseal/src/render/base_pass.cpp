@@ -70,7 +70,6 @@ void BasePass::renderBasePass(RenderCommandList* commandList, const FrameInfo& f
 		.camera                 = passInput.camera,
 		.indirectDrawMode       = passInput.indirectDrawMode,
 		.bGpuCulling            = passInput.bGPUCulling,
-		.sceneUniformBuffer     = passInput.sceneUniformBuffer,
 		.gpuScene               = passInput.gpuScene,
 		.gpuCulling             = passInput.gpuCulling,
 		.psoPermutation         = &pipelinePermutation,

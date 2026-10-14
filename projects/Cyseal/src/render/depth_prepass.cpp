@@ -82,7 +82,6 @@ void DepthPrepass::renderDepthPrepass(RenderCommandList* commandList, const Fram
 		.camera                 = passInput.camera,
 		.indirectDrawMode       = passInput.indirectDrawMode,
 		.bGpuCulling            = passInput.bGPUCulling,
-		.sceneUniformBuffer     = passInput.sceneUniformBuffer,
 		.gpuScene               = passInput.gpuScene,
 		.gpuCulling             = passInput.gpuCulling,
 		.psoPermutation         = passInput.bVisibilityBuffer ? &visPipelinePermutation : &pipelinePermutation,
