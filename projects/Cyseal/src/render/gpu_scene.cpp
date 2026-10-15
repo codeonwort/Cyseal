@@ -981,8 +981,11 @@ void GPUScene::resizeCommandBufferUtil(const ResizeCommandBufferParams& params)
 		params.srv.reset();
 	}
 	else if (params.buffer == nullptr
-		|| (params.buffer->getCreateParams().sizeInBytes / (uint64)params.stride) < (uint64)params.count
-		|| (params.buffer->getCreateParams().sizeInBytes / (uint64)params.stride) > (uint64)(params.count * 2))
+		// Assumes that stride = 0 means ByteAddressBuffer, then count = # of uint32.
+		|| (params.stride == 0 && (params.buffer->getCreateParams().sizeInBytes / (uint64)4) < (uint64)params.count)
+		|| (params.stride == 0 && (params.buffer->getCreateParams().sizeInBytes / (uint64)4) > (uint64)(params.count * 2))
+		|| (params.stride > 0 && (params.buffer->getCreateParams().sizeInBytes / (uint64)params.stride) < (uint64)params.count)
+		|| (params.stride > 0 && (params.buffer->getCreateParams().sizeInBytes / (uint64)params.stride) > (uint64)(params.count * 2)))
 	{
 		params.buffer = UniquePtr<Buffer>(device->createBuffer(
 			BufferCreateParams{
