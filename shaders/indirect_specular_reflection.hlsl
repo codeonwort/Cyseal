@@ -314,7 +314,7 @@ float4 traceIncomingRadiance(uint2 texel, float3 rayOrigin, float3 rayDir)
 
 		float3 nextRayOffset = 0;
 		MicrofacetBRDFOutput brdfOutput;
-		if (materialID == MATERIAL_ID_DEFAULT_LIT)
+		if (materialID == MATERIAL_ID_DEFAULT_LIT || materialID == MATERIAL_ID_TEMP_COMPLEX)
 		{
 			if (passUniform.traceMode == TRACE_BRDF)
 			{
@@ -440,7 +440,7 @@ void MainRaygen()
 	float3 Wo = 0;
 	float rayLength = 0.0;
 	MicrofacetBRDFOutput brdfOutput;
-	if (gbufferData.materialID == MATERIAL_ID_DEFAULT_LIT)
+	if (gbufferData.materialID == MATERIAL_ID_DEFAULT_LIT || gbufferData.materialID == MATERIAL_ID_TEMP_COMPLEX)
 	{
 		if (passUniform.traceMode == TRACE_BRDF)
 		{

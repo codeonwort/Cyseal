@@ -288,7 +288,7 @@ TracingResult traceIncomingRadiance(uint2 targetTexel, float3 cameraRayOrigin, f
 		float3 nextRayOffset = 0;
 		MicrofacetBRDFOutput brdfOutput;
 #if TRACE_MODE == TRACE_FULL_GI
-		if (materialID == MATERIAL_ID_DEFAULT_LIT)
+		if (materialID == MATERIAL_ID_DEFAULT_LIT || materialID == MATERIAL_ID_TEMP_COMPLEX)
 		{
 			float2 randoms = getRandoms(targetTexel, pathLen);
 			
