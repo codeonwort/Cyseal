@@ -11,6 +11,7 @@ struct StaticMeshProxy
 {
 	const StaticMeshLOD* lod; // #todo-renderer: Use-after-free hazard when multithreading comes.
 	                          // but must be a pointer for now, as StaticMeshProxy is allocated by StackAllocator so should be a POD.
+	const StaticMeshLOD* raytracingLod; // Raytracing scene rebuild can happen when RT is off and active LODs of meshes are non-zero, so pass LOD0 here separately.
 	Matrix               localToWorld;
 	Matrix               prevLocalToWorld;
 	bool                 bTransformDirty;
@@ -18,6 +19,7 @@ struct StaticMeshProxy
 	uint32               blasIndex;
 
 	inline const std::vector<StaticMeshSection>& getSections() const { return lod->sections; }
+	inline const std::vector<StaticMeshSection>& getRaytracingSections() const { return raytracingLod->sections; }
 	inline const Matrix& getLocalToWorld() const { return localToWorld; }
 	inline const Matrix& getPrevLocalToWorld() const { return prevLocalToWorld; }
 	inline bool isTransformDirty() const { return bTransformDirty; }

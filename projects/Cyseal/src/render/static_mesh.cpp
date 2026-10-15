@@ -210,6 +210,7 @@ StaticMeshProxy* StaticMesh::createStaticMeshProxy(StackAllocator* allocator) co
 	StaticMeshProxy* proxy = static_cast<StaticMeshProxy*>(allocator->alloc(sizeof(StaticMeshProxy)));
 
 	proxy->lod              = &(LODs[activeLOD]);
+	proxy->raytracingLod    = &(LODs[0]);
 	proxy->localToWorld     = transform.getMatrix();
 	proxy->prevLocalToWorld = prevModelMatrix;
 	proxy->bTransformDirty  = isTransformDirty();

@@ -84,6 +84,7 @@ InstancedStaticMeshProxy* InstancedStaticMesh::createInstancedStaticMeshProxy(St
 	uint32 dirtyTransformCount = 0;
 
 	proxy->lod                   = &(LODs[activeLOD]);
+	proxy->raytracingLod         = &(LODs[0]);
 	proxy->bLodDirty             = isLodDirty();
 	proxy->instanceCount         = instances;
 	proxy->localToWorldArray     = (Matrix*)(allocator->alloc(instances * sizeof(Matrix)));

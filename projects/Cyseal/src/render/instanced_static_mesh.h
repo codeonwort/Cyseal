@@ -9,9 +9,9 @@ class GPUSceneAllocators;
 
 struct InstancedStaticMeshProxy
 {
-	// #todo-renderer: Use-after-free hazard when multithreading comes.
-	// but must be a pointer for now, as StaticMeshProxy is allocated by StackAllocator so should be a POD.
+	// #todo-renderer: See StaticMeshProxy for the same problem.
 	const StaticMeshLOD* lod;
+	const StaticMeshLOD* raytracingLod;
 	bool                 bLodDirty;
 	uint32               instanceCount;
 	// No need to deallocate manually because they are allocated from stack allocator.
@@ -22,6 +22,7 @@ struct InstancedStaticMeshProxy
 	uint32               blasIndex;
 
 	inline const std::vector<StaticMeshSection>& getSections() const { return lod->sections; }
+	inline const std::vector<StaticMeshSection>& getRaytracingSections() const { return raytracingLod->sections; }
 	inline bool isLodDirty() const { return bLodDirty; }
 	inline const Matrix& getLocalToWorld(uint32 ix) const { return localToWorldArray[ix]; }
 	inline const Matrix& getPrevLocalToWorld(uint32 ix) const { return prevLocalToWorldArray[ix]; }

@@ -321,8 +321,6 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 	{
 		SCOPED_DRAW_EVENT(commandList, CreateRaytracingScene);
 
-		// #todo-raytracing: Is it possible that some mesh proxies were created with non-LOD0,
-		// the accel structure is built with such geometries, and we don't rebuild it?
 		rebuildAccelerationStructure(commandList, scene);
 	}
 
@@ -1780,12 +1778,12 @@ void SceneRenderer::rebuildAccelerationStructure(RenderCommandList* commandList,
 		StaticMeshProxy* staticMesh = scene->staticMeshes[staticMeshIndex];
 		BLASInstanceInitDesc& blasDesc = blasDescArray[currDescIndex++];
 
-		blasDesc.geomDescs.reserve(staticMesh->getSections().size());
+		blasDesc.geomDescs.reserve(staticMesh->getRaytracingSections().size());
 		blasDesc.instanceTransforms.resize(1);
 
 		blasDesc.instanceTransforms[0] = Float4x4(staticMesh->getLocalToWorld());
 
-		for (const StaticMeshSection& section : staticMesh->getSections())
+		for (const StaticMeshSection& section : staticMesh->getRaytracingSections())
 		{
 			VertexBuffer* vertexBuffer = section.positionBuffer->getGPUResource().get();
 			IndexBuffer* indexBuffer = section.indexBuffer->getGPUResource().get();
@@ -1825,7 +1823,7 @@ void SceneRenderer::rebuildAccelerationStructure(RenderCommandList* commandList,
 
 		totalBLASInstances += ism->instanceCount;
 
-		blasDesc.geomDescs.reserve(ism->getSections().size());
+		blasDesc.geomDescs.reserve(ism->getRaytracingSections().size());
 		blasDesc.instanceTransforms.resize(ism->instanceCount);
 
 		for (uint32 instanceIndex = 0; instanceIndex < ism->instanceCount; ++instanceIndex)
@@ -1833,7 +1831,7 @@ void SceneRenderer::rebuildAccelerationStructure(RenderCommandList* commandList,
 			blasDesc.instanceTransforms[instanceIndex] = Float4x4(ism->localToWorldArray[instanceIndex]);
 		}
 
-		for (const StaticMeshSection& section : ism->getSections())
+		for (const StaticMeshSection& section : ism->getRaytracingSections())
 		{
 			VertexBuffer* vertexBuffer = section.positionBuffer->getGPUResource().get();
 			IndexBuffer* indexBuffer = section.indexBuffer->getGPUResource().get();

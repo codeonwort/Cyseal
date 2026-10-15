@@ -40,17 +40,17 @@ public:
 	void clearSkybox();
 
 public:
-	DirectionalLight sun;
-	SharedPtr<TextureAsset> skyboxTexture;
+	DirectionalLight                     sun;
+	SharedPtr<TextureAsset>              skyboxTexture;
 
 private:
-	std::vector<StaticMesh*> staticMeshes;
-	std::vector<InstancedStaticMesh*> instancedStaticMeshes;
-	bool bRebuildGPUScene = false;
-	bool bRebuildRaytracingScene = false;
-
-	std::vector<StaticMesh*> staticMeshesToRemove;
-	std::vector<InstancedStaticMesh*> instancedStaticMeshesToRemove;
-
-	GPUSceneAllocators gpuSceneAllocators;
+	std::vector<StaticMesh*>             staticMeshes;
+	std::vector<InstancedStaticMesh*>    instancedStaticMeshes;
+	bool                                 bRebuildGPUScene = false;
+	// #note: Becomes true whenever bRebuildGPUScene is true, so RT scene rebuild can happen
+	// when active LOD of static meshes are non-zero. To deal with it render proxies provide both standard LOD and raytracing LOD meshes.
+	bool                                 bRebuildRaytracingScene = false;
+	std::vector<StaticMesh*>             staticMeshesToRemove;
+	std::vector<InstancedStaticMesh*>    instancedStaticMeshesToRemove;
+	GPUSceneAllocators                   gpuSceneAllocators;
 };
