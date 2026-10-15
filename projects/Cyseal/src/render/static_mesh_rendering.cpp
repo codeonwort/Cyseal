@@ -223,13 +223,15 @@ void StaticMeshRendering::renderStaticMeshes(
 		}
 	}
 
+	// #todo-material: Maybe iterate over fn at the very first???
 	for (size_t i = 0; i < kNumKeys; ++i)
 	{
 		GraphicsPipelineKey pipelineKey;
 		MaterialShaderPasses passes;
 		MaterialShaderDatabase::get().getPipeline(i, &pipelineKey, &passes);
+		const uint32 fn = MaterialShaderDatabase::get().getFreeNumberForPipelineKey(pipelineKey);
 
-		renderForPipeline(commandList, frameInfo, input, pipelineKey, drawsForPipelines[i]);
+		renderForPipeline(commandList, frameInfo, input, pipelineKey, drawsForPipelines[fn]);
 	}
 }
 
@@ -364,6 +366,7 @@ void StaticMeshRendering::renderForPipeline(
 	}
 
 	commandList->setGraphicsPipelineState(pipelineState);
+	commandList->bindGraphicsShaderParameters(pipelineState, input.SPT, input.passDescriptor, input.descriptorIndexTracker);
 	commandList->iaSetPrimitiveTopology(kPrimitiveTopology);
 	
 	if (indirectDrawMode != EIndirectDrawMode::Disabled)

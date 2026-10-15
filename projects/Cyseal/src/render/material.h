@@ -100,4 +100,7 @@ struct MaterialUniforms_3
 
 	uint32 normalMapTextureIndex = 0xffffffff;
 	float  indexOfRefraction     = 1.0f;
+
+	uint32 alphaMaskTextureIndex = 0xffffffff;
+	float  alphaMaskThreshold    = 0.5f;
 };

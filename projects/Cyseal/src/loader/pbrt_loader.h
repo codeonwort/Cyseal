@@ -80,6 +80,9 @@ private:
 
 	SharedPtr<MaterialAsset> findMaterialByRef(const pbrt::PBRT4MaterialRef& ref) const;
 
+	/// A shape can have parameters that may require material shader permutation.
+	SharedPtr<MaterialAsset> overrideMaterialForShape(SharedPtr<MaterialAsset> material, const vec3& areaLightEmission, const std::string& alphaMaskTexture) const;
+
 	std::map<std::wstring, SharedPtr<TextureAsset>> textureAssetDatabase; // filename -> texture asset
 	std::map<std::string, SharedPtr<TextureAsset>> textureDirectiveDatabase; // texture name -> texture asset
 	std::map<std::string, SharedPtr<MaterialAsset>> namedMaterialDatabase;

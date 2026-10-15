@@ -26,6 +26,7 @@
 // Rather see MAX_BOUNCE in indirect_specular_reflection.hlsl.
 #define INDIRECT_SPECULAR_MAX_RECURSION     2
 #define INDIRECT_SPECULAR_HIT_GROUP_NAME    L"IndirectSpecular_HitGroup"
+#define INDIRECT_SPECULAR_HIT_CB_NAME       "g_hitGroupCB"
 
 #define RANDOM_SEQUENCE_LENGTH              (64 * 64)
 
@@ -115,11 +116,11 @@ struct TriangleIntersectionAttributes
 	float texcoord[2];
 };
 
-struct ClosestHitPushConstants
+struct HitGroupPushConstants
 {
 	uint32 objectID;
 };
-static_assert(sizeof(ClosestHitPushConstants) % 4 == 0);
+static_assert(sizeof(HitGroupPushConstants) % 4 == 0);
 
 static StaticSamplerDesc getLinearSamplerDesc()
 {
@@ -352,14 +353,17 @@ void IndirecSpecularPass::initializeRaytracingPipeline()
 
 	ShaderStage* raygenShader = device->createShader(EShaderStage::RT_RAYGEN_SHADER, "RTR_Raygen");
 	ShaderStage* raygenDebugShader = device->createShader(EShaderStage::RT_RAYGEN_SHADER, "RTR_Raygen_Debug");
+	ShaderStage* anyHitShader = device->createShader(EShaderStage::RT_ANYHIT_SHADER, "RTR_AnyHit");
 	ShaderStage* closestHitShader = device->createShader(EShaderStage::RT_CLOSESTHIT_SHADER, "RTR_ClosestHit");
 	ShaderStage* missShader = device->createShader(EShaderStage::RT_MISS_SHADER, "RTR_Miss");
 	raygenShader->declarePushConstants();
 	raygenDebugShader->declarePushConstants();
-	closestHitShader->declarePushConstants({ { "g_closestHitCB", 1} });
+	anyHitShader->declarePushConstants({ { INDIRECT_SPECULAR_HIT_CB_NAME, 1} });
+	closestHitShader->declarePushConstants({ { INDIRECT_SPECULAR_HIT_CB_NAME, 1} });
 	missShader->declarePushConstants();
 	raygenShader->loadFromFile(L"indirect_specular_reflection.hlsl", "MainRaygen");
 	raygenDebugShader->loadFromFile(L"indirect_specular_reflection.hlsl", "MainRaygen", { L"ENABLE_DEBUG_MODE=1" });
+	anyHitShader->loadFromFile(L"indirect_specular_reflection.hlsl", "MainAnyHit");
 	closestHitShader->loadFromFile(L"indirect_specular_reflection.hlsl", "MainClosestHit");
 	missShader->loadFromFile(L"indirect_specular_reflection.hlsl", "MainMiss");
 
@@ -405,10 +409,12 @@ void IndirecSpecularPass::initializeRaytracingPipeline()
 			.hitGroupName                 = INDIRECT_SPECULAR_HIT_GROUP_NAME,
 			.hitGroupType                 = ERaytracingHitGroupType::Triangles,
 			.raygenShader                 = raygenShaders[i],
+			.anyHitShader                 = anyHitShader,
 			.closestHitShader             = closestHitShader,
 			.missShader                   = missShader,
 			.raygenLocalParameters        = {},
-			.closestHitLocalParameters    = { "g_closestHitCB" },
+			.anyHitLocalParameters        = { INDIRECT_SPECULAR_HIT_CB_NAME },
+			.closestHitLocalParameters    = { INDIRECT_SPECULAR_HIT_CB_NAME },
 			.missLocalParameters          = {},
 			.maxPayloadSizeInBytes        = sizeof(RayPayload),
 			.maxAttributeSizeInBytes      = sizeof(TriangleIntersectionAttributes),
@@ -438,6 +444,7 @@ void IndirecSpecularPass::initializeRaytracingPipeline()
 	// Cleanup
 	delete raygenShader;
 	delete raygenDebugShader;
+	delete anyHitShader;
 	delete closestHitShader;
 	delete missShader;
 
@@ -718,7 +725,7 @@ void IndirecSpecularPass::resizeHitGroupShaderTable(const PassFrameInfo& passFra
 
 	struct RootArguments
 	{
-		ClosestHitPushConstants pushConstants;
+		HitGroupPushConstants pushConstants;
 	};
 
 	for (size_t pipelineIx = 0; pipelineIx < _countof(raytracingPipelineResources); ++pipelineIx)
@@ -735,7 +742,7 @@ void IndirecSpecularPass::resizeHitGroupShaderTable(const PassFrameInfo& passFra
 		for (uint32 recordIx = 0; recordIx < maxRecords; ++recordIx)
 		{
 			RootArguments rootArguments{
-				.pushConstants = ClosestHitPushConstants{ .objectID = recordIx }
+				.pushConstants = HitGroupPushConstants{ .objectID = recordIx }
 			};
 			hitGroupShaderTable[resourceIndex]->uploadRecord(recordIx, INDIRECT_SPECULAR_HIT_GROUP_NAME, &rootArguments, sizeof(rootArguments));
 		}

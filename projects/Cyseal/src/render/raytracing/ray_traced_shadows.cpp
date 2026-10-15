@@ -15,6 +15,7 @@
 #include "util/logging.h"
 
 #define RAY_TRACED_SHADOWS_HIT_GROUP_NAME    L"RayTracedShadows_HitGroup"
+#define RAY_TRACED_SHADOWS_HIT_CB_NAME       "g_hitGroupCB"
 
 DEFINE_LOG_CATEGORY_STATIC(LogRayTracedShadows);
 
@@ -30,11 +31,11 @@ struct TriangleIntersectionAttributes
 {
 	float texcoord[2];
 };
-struct ClosestHitPushConstants
+struct HitGroupPushConstants
 {
 	uint32 objectID; // item index in gpu scene buffer
 };
-static_assert(sizeof(ClosestHitPushConstants) % 4 == 0);
+static_assert(sizeof(HitGroupPushConstants) % 4 == 0);
 
 void RayTracedShadowsPass::initialize(RenderDevice* inDevice)
 {
@@ -54,12 +55,15 @@ void RayTracedShadowsPass::initialize(RenderDevice* inDevice)
 	hitGroupShaderTable.initialize(swapchainCount);
 
 	ShaderStage* raygenShader = device->createShader(EShaderStage::RT_RAYGEN_SHADER, "RTShadows_Raygen");
+	ShaderStage* anyHitShader = device->createShader(EShaderStage::RT_ANYHIT_SHADER, "RTShadows_AnyHit");
 	ShaderStage* closestHitShader = device->createShader(EShaderStage::RT_CLOSESTHIT_SHADER, "RTShadows_ClosestHit");
 	ShaderStage* missShader = device->createShader(EShaderStage::RT_MISS_SHADER, "RTShadows_Miss");
 	raygenShader->declarePushConstants();
-	closestHitShader->declarePushConstants({ {"g_closestHitCB", 1} });
+	anyHitShader->declarePushConstants({ {RAY_TRACED_SHADOWS_HIT_CB_NAME, 1} });
+	closestHitShader->declarePushConstants({ {RAY_TRACED_SHADOWS_HIT_CB_NAME, 1} });
 	missShader->declarePushConstants();
 	raygenShader->loadFromFile(L"ray_traced_shadows.hlsl", "MainRaygen");
+	anyHitShader->loadFromFile(L"ray_traced_shadows.hlsl", "MainAnyHit");
 	closestHitShader->loadFromFile(L"ray_traced_shadows.hlsl", "MainClosestHit");
 	missShader->loadFromFile(L"ray_traced_shadows.hlsl", "MainMiss");
 
@@ -84,10 +88,12 @@ void RayTracedShadowsPass::initialize(RenderDevice* inDevice)
 		.hitGroupName                 = RAY_TRACED_SHADOWS_HIT_GROUP_NAME,
 		.hitGroupType                 = ERaytracingHitGroupType::Triangles,
 		.raygenShader                 = raygenShader,
+		.anyHitShader                 = anyHitShader,
 		.closestHitShader             = closestHitShader,
 		.missShader                   = missShader,
 		.raygenLocalParameters        = {},
-		.closestHitLocalParameters    = { "g_closestHitCB" },
+		.anyHitLocalParameters        = { RAY_TRACED_SHADOWS_HIT_CB_NAME },
+		.closestHitLocalParameters    = { RAY_TRACED_SHADOWS_HIT_CB_NAME },
 		.missLocalParameters          = {},
 		.maxPayloadSizeInBytes        = sizeof(RayPayload),
 		.maxAttributeSizeInBytes      = sizeof(TriangleIntersectionAttributes),
@@ -112,6 +118,12 @@ void RayTracedShadowsPass::initialize(RenderDevice* inDevice)
 	}
 	// Hit group shader table is created in resizeHitGroupShaderTable().
 	// ...
+
+	// Cleanup
+	delete raygenShader;
+	delete anyHitShader;
+	delete closestHitShader;
+	delete missShader;
 }
 
 bool RayTracedShadowsPass::isAvailable() const
@@ -198,16 +210,16 @@ void RayTracedShadowsPass::resizeHitGroupShaderTable(uint32 resourceIndex, uint3
 
 	struct RootArguments
 	{
-		ClosestHitPushConstants pushConstants;
+		HitGroupPushConstants pushConstants;
 	};
 
 	hitGroupShaderTable[resourceIndex] = UniquePtr<RaytracingShaderTable>(
-		device->createRaytracingShaderTable(RTPSO.get(), maxRecords, sizeof(RootArguments), L"HitGroupShaderTable"));
+		device->createRaytracingShaderTable(RTPSO.get(), maxRecords, sizeof(RootArguments), L"Shadows_HitGroupShaderTable"));
 
 	for (uint32 i = 0; i < maxRecords; ++i)
 	{
 		RootArguments rootArguments{
-			.pushConstants = ClosestHitPushConstants{ .objectID = i }
+			.pushConstants = HitGroupPushConstants{ .objectID = i }
 		};
 
 		hitGroupShaderTable[resourceIndex]->uploadRecord(i, RAY_TRACED_SHADOWS_HIT_GROUP_NAME, &rootArguments, sizeof(rootArguments));

@@ -372,17 +372,15 @@ void PBRT4Loader::loadTriangleMeshes(const std::vector<pbrt::PBRT4ParserOutput::
 	outMeshes.reserve(inDescs.size());
 	for (size_t i = 0; i < inDescs.size(); ++i)
 	{
-		SharedPtr<MaterialAsset> material = findMaterialByRef(inDescs[i].materialName);
-		if (inDescs[i].areaLightEmission.x >= 0.0f && material->getEmission() != inDescs[i].areaLightEmission)
-		{
-			material = material->clone();
-			material->setEmission(inDescs[i].areaLightEmission);
-		}
+		const pbrt::PBRT4ParserOutput::TriangleMeshDesc& desc = inDescs[i];
+		SharedPtr<MaterialAsset> material = findMaterialByRef(desc.materialName);
+		material = overrideMaterialForShape(material, desc.areaLightEmission, desc.alphaMaskTexture);
+
 		outMeshes.emplace_back(PBRT4TriangleMesh{
-			.positionBuffer = inDescs[i].positionBuffer,
-			.normalBuffer   = inDescs[i].normalBuffer,
-			.texcoordBuffer = inDescs[i].texcoordBuffer,
-			.indexBuffer    = inDescs[i].indexBuffer,
+			.positionBuffer = desc.positionBuffer,
+			.normalBuffer   = desc.normalBuffer,
+			.texcoordBuffer = desc.texcoordBuffer,
+			.indexBuffer    = desc.indexBuffer,
 			.material       = material,
 		});
 	}
@@ -408,7 +406,11 @@ void PBRT4Loader::loadPLYMeshes(const std::wstring& baseDir, const std::vector<p
 			}
 			else
 			{
-				plyMesh->material = findMaterialByRef(desc.materialName);
+				SharedPtr<MaterialAsset> material = findMaterialByRef(desc.materialName);
+				material = overrideMaterialForShape(material, desc.areaLightEmission, desc.alphaMaskTexture);
+
+				plyMesh->material = material;
+
 				if (!desc.bIdentityTransform)
 				{
 					plyMesh->applyTransform(desc.transform);
@@ -458,4 +460,19 @@ SharedPtr<MaterialAsset> PBRT4Loader::findMaterialByRef(const pbrt::PBRT4Materia
 	}
 	auto it = namedMaterialDatabase.find(ref.name);
 	return it == namedMaterialDatabase.end() ? nullptr : it->second;
+}
+
+SharedPtr<MaterialAsset> PBRT4Loader::overrideMaterialForShape(SharedPtr<MaterialAsset> material, const vec3& areaLightEmission, const std::string& alphaMaskTexture) const
+{
+	// Default value is negative, so just checking x is enough.
+	bool bCloneForEmission = areaLightEmission.x >= 0.0f && material->getEmission() != areaLightEmission;
+	bool bCloneForAlphaMask = alphaMaskTexture.size() > 0;
+	EMaterialId materialIdOverride = bCloneForAlphaMask ? EMaterialId::TempComplex : EMaterialId::None;
+	if (bCloneForEmission || bCloneForAlphaMask)
+	{
+		material = material->clone(materialIdOverride);
+		if (bCloneForEmission) material->setEmission(areaLightEmission);
+		if (bCloneForAlphaMask) material->setAlphaMaskTexture(textureDirectiveDatabase.find(alphaMaskTexture)->second);
+	}
+	return material;
 }

@@ -28,7 +28,7 @@ struct VertexAttributes
 	float2 texcoord;
 };
 
-struct ClosestHitPushConstants
+struct HitGroupPushConstants
 {
 	uint objectID;
 };
@@ -52,10 +52,10 @@ Texture2D bindlessTextures[MAX_BINDLESS_TEXTURES] : register(t0, space3); // bin
 SamplerState albedoSampler : register(s0, space0);
 
 // ---------------------------------------------------------
-// Local root signature (closest hit)
+// Local root signature (any/closest hit)
 
 [[vk::push_constant]]
-ConstantBuffer<ClosestHitPushConstants> g_closestHitCB          : register(b0, space2);
+ConstantBuffer<HitGroupPushConstants> g_hitGroupCB : register(b0, space2);
 
 // ---------------------------------------------------------
 
@@ -183,10 +183,39 @@ void MainRaygen()
 	renderTarget[texel] = shadowMask;
 }
 
+[shader("anyhit")]
+void MainAnyHit(inout RayPayload payload, in MyAttributes attr)
+{
+	uint objectID = g_hitGroupCB.objectID;
+	uint instanceID = InstanceID();
+	GPUSceneItem sceneItem = gpuSceneBuffer.Load(objectID);
+	GPUSceneTransform transform = transformBuffer.Load(sceneItem.transformIndex + instanceID);
+	
+	hwrt::PrimitiveHitResult hitResult = hwrt::onPrimitiveHit(
+		PrimitiveIndex(), attr.barycentrics, sceneItem, transform, gVertexBuffer, gIndexBuffer);
+	
+	MaterialEvalInput materialInput;
+	materialInput.texcoord         = hitResult.texcoord;
+	materialInput.materialBuffer   = materialBuffer;
+	materialInput.bindlessTextures = bindlessTextures;
+	materialInput.albedoSampler    = albedoSampler;
+	MaterialOutput_DefaultLit material = evaluateMaterialUber(sceneItem, materialInput);
+	
+	if (material.alphaMask < 0.0)
+	{
+		IgnoreHit();
+	}
+	else
+	{
+		// NOTE: Do not invoke AcceptHitAndEndSearch() here. Any hits occur in random order,
+		// just exit then closest hit will handle it.
+	}
+}
+
 [shader("closesthit")]
 void MainClosestHit(inout RayPayload payload, in MyAttributes attr)
 {
-	uint objectID = g_closestHitCB.objectID;
+	uint objectID = g_hitGroupCB.objectID;
 	uint instanceID = InstanceID();
 	GPUSceneItem sceneItem = gpuSceneBuffer.Load(objectID);
 	GPUSceneTransform transform = transformBuffer.Load(sceneItem.transformIndex + instanceID);

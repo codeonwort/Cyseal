@@ -1044,6 +1044,21 @@ namespace pbrt
 			}
 		}
 
+		auto pAlpha = findParameter(inDesc.parameters, "alpha");
+		COMPILER_OPTIONAL_PARAMETER2(pAlpha, PBRT4ParameterType::Float, PBRT4ParameterType::Texture);
+		std::string alphaTextureName;
+		if (pAlpha != nullptr)
+		{
+			if (pAlpha->datatype == PBRT4ParameterType::Float)
+			{
+				// #todo-pbrt-parser: Parse "float alpha" parameter for Shape
+			}
+			else if (pAlpha->datatype == PBRT4ParameterType::Texture)
+			{
+				alphaTextureName = pAlpha->asString;
+			}
+		}
+
 		if (inDesc.name == "plymesh")
 		{
 			const auto pFilename = findParameter(inDesc.parameters, "filename");
@@ -1058,6 +1073,8 @@ namespace pbrt
 				.materialName       = inDesc.materialName,
 				.transform          = inDesc.transform,
 				.bIdentityTransform = inDesc.bIdentityTransform,
+				.areaLightEmission  = graphicsState.areaLightEmission,
+				.alphaMaskTexture   = alphaTextureName,
 			};
 			if (anyActiveObject())
 			{
@@ -1086,6 +1103,7 @@ namespace pbrt
 				.indexBuffer       = toUIntArray(std::move(pIndices->asIntArray)),
 				.materialName      = inDesc.materialName,
 				.areaLightEmission = graphicsState.areaLightEmission,
+				.alphaMaskTexture  = alphaTextureName,
 			};
 			applyTransform(outDesc.positionBuffer, outDesc.normalBuffer, inDesc.transform);
 
@@ -1124,6 +1142,7 @@ namespace pbrt
 				.indexBuffer       = std::move(geom.indices),
 				.materialName      = inDesc.materialName,
 				.areaLightEmission = graphicsState.areaLightEmission,
+				.alphaMaskTexture  = alphaTextureName,
 			};
 			applyTransform(outDesc.positionBuffer, outDesc.normalBuffer, inDesc.transform);
 

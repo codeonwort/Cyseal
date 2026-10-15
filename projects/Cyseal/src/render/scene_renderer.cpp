@@ -40,12 +40,13 @@
 #include "render/frame_gen_pass.h"
 #include "render/final_blit_pass.h"
 
+#include "material/material_database.h"
+
 #include "util/profiling.h"
 
 #include <thread>
 
 #define SCENE_UNIFORM_MEMORY_POOL_SIZE (64 * 1024) // 64 KiB
-#define MAX_CULL_OPERATIONS            (2 * kMaxBasePassPermutation) // depth prepass + base pass
 #define MAX_BLIT_OPERATIONS            64 // Set large enough for all passes. (for present, actual count: 2 if frame generation is enabled, 1 otherwise)
 #define AVG_FRAME_TIME_WINDOW_SIZE     16
 
@@ -127,9 +128,13 @@ void SceneRenderer::initialize(RenderDevice* renderDevice)
 		sceneRenderPasses.push_back(frameGenPass = new(EMemoryTag::Renderer) FrameGenPass);
 		sceneRenderPasses.push_back(finalBlitPass = new(EMemoryTag::Renderer) FinalBlitPass);
 
+		// 2 = 1 for depthOnly or depthAndVisibility pass and 1 for base pass.
+		// (we don't execute both depthOnly and depthAndVisibility passes, so 2 not 3)
+		const uint32 kMaxCullOperations = 2 * (uint32)MaterialShaderDatabase::get().totalPipelineCount();
+
 		clearResourcePass->initialize(renderDevice);
 		gpuScene->initialize(renderDevice);
-		gpuCulling->initialize(renderDevice, MAX_CULL_OPERATIONS);
+		gpuCulling->initialize(renderDevice, kMaxCullOperations);
 		svgfPass->initialize(renderDevice);
 		rayTracedShadowsPass->initialize(renderDevice);
 		depthPrepass->initialize(renderDevice);
@@ -1786,7 +1791,19 @@ void SceneRenderer::rebuildAccelerationStructure(RenderCommandList* commandList,
 			IndexBuffer* indexBuffer = section.indexBuffer->getGPUResource().get();
 
 			RaytracingGeometryDesc geomDesc{};
+			
 			geomDesc.type = ERaytracingGeometryType::Triangles;
+
+			geomDesc.flags = ERaytracingGeometryFlags::None;
+			if (section.material->usesAlphaClipping() == false)
+			{
+				// NOTE from Microsoft D3D12RaytracingHelloWorld sample:
+				// Mark the geometry as opaque.
+				// PERFORMANCE TIP: mark geometry as opaque whenever applicable as it can enable important ray processing optimizations.
+				// Note: When rays encounter opaque geometry an any hit shader will not be executed whether it is present or not.
+				geomDesc.flags = ERaytracingGeometryFlags::Opaque;
+			}
+
 			// modelMatrix is applied as BLAS instance transform, not as geometry transform.
 			//geomDesc.triangles.transform3x4Buffer = blasTransformBuffer.get();
 			//geomDesc.triangles.transformIndex = staticMeshIndex;
@@ -1796,12 +1813,6 @@ void SceneRenderer::rebuildAccelerationStructure(RenderCommandList* commandList,
 			geomDesc.triangles.vertexCount = vertexBuffer->getVertexCount();
 			geomDesc.triangles.indexBuffer = indexBuffer;
 			geomDesc.triangles.vertexBuffer = vertexBuffer;
-
-			// NOTE from Microsoft D3D12RaytracingHelloWorld sample:
-			// Mark the geometry as opaque.
-			// PERFORMANCE TIP: mark geometry as opaque whenever applicable as it can enable important ray processing optimizations.
-			// Note: When rays encounter opaque geometry an any hit shader will not be executed whether it is present or not.
-			geomDesc.flags = ERaytracingGeometryFlags::Opaque;
 
 			blasDesc.geomDescs.emplace_back(geomDesc);
 		}

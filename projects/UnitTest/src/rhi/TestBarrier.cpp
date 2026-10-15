@@ -192,6 +192,8 @@ namespace UnitTest
 			srvHeap.reset();
 			writePassDescriptor.destroy();
 			readPassDescriptor.destroy();
+			shaders.bufferReadShader.reset();
+			shaders.bufferWriteShader.reset();
 
 			renderDevice->destroy();
 			delete renderDevice;
@@ -437,6 +439,8 @@ namespace UnitTest
 			srvHeap.reset();
 			writePassDescriptor.destroy();
 			readPassDescriptor.destroy();
+			shaders.textureReadShader.reset();
+			shaders.textureWriteShader.reset();
 
 			renderDevice->destroy();
 			delete renderDevice;

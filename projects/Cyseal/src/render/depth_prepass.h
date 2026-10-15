@@ -41,4 +41,5 @@ private:
 	GraphicsPipelineStatePermutation visPipelinePermutation;
 
 	VolatileDescriptorHelper         passDescriptor;
+	DescriptorIndexTracker           descriptorIndexTracker;
 };

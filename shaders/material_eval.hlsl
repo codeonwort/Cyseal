@@ -42,6 +42,7 @@ MaterialOutput_DefaultLit evaluateMaterial_1(GPUSceneItem sceneItem, MaterialEva
 	output.transmittance      = material.transmittance;
 	output.indexOfRefraction  = material.indexOfRefraction;
 	output.normalMap          = float3(0, 0, 1);
+	output.alphaMask          = 1;
 	return output;
 }
 
@@ -64,6 +65,7 @@ MaterialOutput_DefaultLit evaluateMaterial_2(GPUSceneItem sceneItem, MaterialEva
 	output.transmittance      = material.transmittance;
 	output.indexOfRefraction  = material.indexOfRefraction;
 	output.normalMap          = float3(0, 0, 1);
+	output.alphaMask          = 1;
 	return output;
 }
 
@@ -76,6 +78,9 @@ MaterialOutput_DefaultLit evaluateMaterial_3(GPUSceneItem sceneItem, MaterialEva
 	Texture2D roughnessTex = input.bindlessTextures[NonUniformResourceIndex(material.roughnessTextureIndex)];
 	Texture2D metalMaskTex = input.bindlessTextures[NonUniformResourceIndex(material.metalMaskTextureIndex)];
 	
+	Texture2D alphaMaskTex = input.bindlessTextures[NonUniformResourceIndex(material.alphaMaskTextureIndex)];
+	float alphaMaskValue = alphaMaskTex.SampleLevel(input.albedoSampler, input.texcoord, 0.0).r;
+	
 	MaterialOutput_DefaultLit output;
 	output.materialID         = material.materialID;
 	output.pipelineFreeNumber = material.pipelineFreeNumber;
@@ -87,6 +92,7 @@ MaterialOutput_DefaultLit evaluateMaterial_3(GPUSceneItem sceneItem, MaterialEva
 	output.transmittance      = material.transmittance;
 	output.indexOfRefraction  = material.indexOfRefraction;
 	output.normalMap          = normalize(2.0 * normalMapTex.SampleLevel(input.albedoSampler, input.texcoord, 0.0).rgb - 1.0);
+	output.alphaMask          = alphaMaskValue - material.alphaMaskThreshold;
 	return output;
 }
 

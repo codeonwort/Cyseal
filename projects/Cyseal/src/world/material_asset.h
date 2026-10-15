@@ -14,14 +14,19 @@ public:
 	inline void setDirtyFlag() { bDirty = true; }
 	inline void clearDirtyFlag() { bDirty = false; }
 
-	SharedPtr<MaterialAsset> clone()
+	SharedPtr<MaterialAsset> clone(EMaterialId materialIdOverride = EMaterialId::None)
 	{
-		SharedPtr<MaterialAsset> inst = makeShared<MaterialAsset>(materialID);
-		inst->pipelineDesc       = this->pipelineDesc       ;
-		inst->pipelineKey        = this->pipelineKey        ;
-		inst->pipelineFreeNumber = this->pipelineFreeNumber ;
-		inst->bDoubleSided       = this->bDoubleSided       ;
+		SharedPtr<MaterialAsset> inst = makeShared<MaterialAsset>(materialIdOverride != EMaterialId::None ? materialIdOverride : materialID);
+		// could be different due to materialIdOverride; let the constructor initializes them.
+		//inst->pipelineDesc       = this->pipelineDesc       ;
+		//inst->pipelineKey        = this->pipelineKey        ;
+		//inst->pipelineFreeNumber = this->pipelineFreeNumber ;
+
 		inst->bDirty             = this->bDirty             ;
+
+		// Set properties that affect pipelineDesc and update again.
+		inst->setDoubleSided(this->bDoubleSided);
+		inst->updatePipelineKey();
 
 		inst->albedoTexture      = this->albedoTexture      ;
 		inst->albedoMultiplier   = this->albedoMultiplier   ;
@@ -38,6 +43,9 @@ public:
 		inst->roughnessSRVIndex  = this->roughnessSRVIndex  ;
 		inst->metalMaskTexture   = this->metalMaskTexture   ;
 		inst->metalMaskSRVIndex  = this->metalMaskSRVIndex  ;
+		inst->alphaMaskTexture   = this->alphaMaskTexture   ;
+		inst->alphaMaskSRVIndex  = this->alphaMaskSRVIndex  ;
+		inst->alphaMaskThreshold = this->alphaMaskThreshold ;
 		return inst;
 	}
 
@@ -51,6 +59,9 @@ public:
 	void updateBindlessTextureIndices(BindlessTextureIndexAllocator& allocator);
 
 	void writeMaterialCommand(const BindlessTextureIndexAllocator& allocator, struct GPUSceneMaterialCommand* command);
+
+	// Pixel shader might discard pixels and raytracing pipeline might require anyHit shaders.
+	bool usesAlphaClipping() const;
 
 // #todo-material: Need generic getters & setters, not each property hardcoded.
 // Material property getters & setters //
@@ -95,6 +106,12 @@ public:
 	inline const SharedPtr<TextureAsset>& getMetalMaskTexture() const { return metalMaskTexture; }
 	inline void setMetalMaskTexture(const SharedPtr<TextureAsset>& value) { bDirty = true; metalMaskTexture = value; }
 
+	inline const SharedPtr<TextureAsset>& getAlphaMaskTexture() const { return alphaMaskTexture; }
+	inline void setAlphaMaskTexture(const SharedPtr<TextureAsset>& value) { bDirty = true; alphaMaskTexture = value; }
+
+	inline float getAlphaMaskThreshold() const { return alphaMaskThreshold; }
+	inline void setAlphaMaskThreshold(float value) { bDirty = alphaMaskThreshold != value; alphaMaskThreshold = value; }
+
 private:
 	void updatePipelineKey();
 
@@ -122,4 +139,7 @@ private:
 	uint32                  roughnessSRVIndex   = 0xffffffff;
 	SharedPtr<TextureAsset> metalMaskTexture;
 	uint32                  metalMaskSRVIndex   = 0xffffffff;
+	SharedPtr<TextureAsset> alphaMaskTexture;
+	uint32                  alphaMaskSRVIndex   = 0xffffffff;
+	float                   alphaMaskThreshold  = 0.5f;
 };

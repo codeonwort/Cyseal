@@ -23,6 +23,8 @@ class D3DGraphicsPipelineState : public GraphicsPipelineState
 public:
 	void initialize(ID3D12Device* device, const GraphicsPipelineDesc& inDesc);
 
+	virtual void setDebugName(const wchar_t* inDebugName) override;
+
 	inline ID3D12RootSignature* getRootSignature() const { return rootSignature.Get(); }
 	inline ID3D12PipelineState* getPipelineState() const { return pipelineState.Get(); }
 
@@ -42,6 +44,8 @@ class D3DComputePipelineState : public ComputePipelineState
 {
 public:
 	void initialize(ID3D12Device* device, const ComputePipelineDesc& inDesc);
+
+	virtual void setDebugName(const wchar_t* inDebugName) override;
 
 	inline ID3D12RootSignature* getRootSignature() const { return rootSignature.Get(); }
 	inline ID3D12PipelineState* getPipelineState() const { return pipelineState.Get(); }

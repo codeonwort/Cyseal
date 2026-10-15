@@ -14,22 +14,26 @@
 class VulkanGraphicsPipelineState : public GraphicsPipelineState
 {
 public:
-	VulkanGraphicsPipelineState(VkPipeline inVkPipeline, VkRenderPass inVkRenderPass)
-		: vkPipeline(inVkPipeline)
+	VulkanGraphicsPipelineState(VulkanDevice* inDevice, VkPipeline inVkPipeline, VkRenderPass inVkRenderPass)
+		: device(inDevice)
+		, vkPipeline(inVkPipeline)
 		, vkRenderPass(inVkRenderPass)
 	{
 	}
 
 	~VulkanGraphicsPipelineState()
 	{
-		VkDevice vkDevice = static_cast<VulkanDevice*>(gRenderDevice)->getRaw();
+		VkDevice vkDevice = device->getRaw();
 		vkDestroyPipeline(vkDevice, vkPipeline, nullptr);
 		vkDestroyRenderPass(vkDevice, vkRenderPass, nullptr);
 	}
 
+	virtual void setDebugName(const wchar_t* inDebugName) override;
+
 	inline VkPipeline getVkPipeline() const { return vkPipeline; }
 
 private:
+	VulkanDevice* device = nullptr;
 	VkPipeline vkPipeline = VK_NULL_HANDLE;
 	VkRenderPass vkRenderPass = VK_NULL_HANDLE;
 };
@@ -37,9 +41,15 @@ private:
 class VulkanComputePipelineState : public ComputePipelineState
 {
 public:
+	VulkanComputePipelineState(VulkanDevice* inDevice)
+		: device(inDevice)
+	{}
+
 	~VulkanComputePipelineState();
 
-	void initialize(VkDevice inVkDevice, const ComputePipelineDesc& inDesc);
+	virtual void setDebugName(const wchar_t* inDebugName) override;
+
+	void initialize(const ComputePipelineDesc& inDesc);
 
 	const VulkanPushConstantParameter* findPushConstantParameter(const std::string& name) const;
 	const VulkanShaderParameter* findShaderParameter(const std::string& name) const;
@@ -52,7 +62,7 @@ private:
 	void createPipelineLayout(const ComputePipelineDesc& inDesc);
 
 private:
-	VkDevice vkDevice = VK_NULL_HANDLE;
+	VulkanDevice* device = nullptr;
 	VkPipeline vkPipeline = VK_NULL_HANDLE;
 	VkPipelineLayout vkPipelineLayout = VK_NULL_HANDLE;
 
