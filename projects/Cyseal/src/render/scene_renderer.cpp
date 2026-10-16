@@ -1122,7 +1122,10 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 	}
 
 	frameID += 1;
-	avgFrameTime.push(renderOptions.prevFrameTime - prevInterpTime);
+	// Frame delta soar to the sky when loading a heavy 3D model or when in debugging, and might cause present timeout.
+	const float kMaxDeltaFrameTime = 1000.0f / 15.0f;
+	float deltaToAccum = renderOptions.prevFrameTime - prevInterpTime;
+	avgFrameTime.push(deltaToAccum > kMaxDeltaFrameTime ? kMaxDeltaFrameTime : deltaToAccum);
 	prevInterpTime = interpTimeMS;
 
 	prevScaledRenderResolutionX = sceneWidth;
