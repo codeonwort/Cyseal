@@ -45,6 +45,13 @@ Scene::~Scene()
 	CHECK(skyboxTexture == nullptr);
 }
 
+void Scene::clearAllGpuRelatedObjects()
+{
+	clearStaticMeshes();
+	clearInstancedStaticMeshes();
+	clearSkybox();
+}
+
 void Scene::garbageCollect()
 {
 	uint32 n1, n2;

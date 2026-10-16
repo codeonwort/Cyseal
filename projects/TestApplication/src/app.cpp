@@ -137,10 +137,9 @@ void TestApplication::onTick(float deltaSeconds)
 	if (bChangeWorld)
 	{
 		// Clear GPU scene residency.
-		scene.clearStaticMeshes();
-		scene.clearSkybox();
+		scene.clearAllGpuRelatedObjects();
 		SceneProxy* sceneProxy = scene.createProxy();
-		// #todo-renderer: How to update gpu scene only, without executing other render passes?
+		// #todo-renderer: Better to run only GPUScene pass, excluding other render passes.
 		cysealEngine.renderScene(sceneProxy, &camera, appState.rendererOptions);
 		delete sceneProxy;
 

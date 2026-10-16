@@ -20,6 +20,12 @@ class Scene
 public:
 	~Scene();
 
+	/// Clear every objects that involve GPU resources.
+	/// NOTE: After that, need to clear GPU scene also.
+	///   1. Create a scene proxy and render the scene to also clear GPU scene items.
+	///   2. Invoke garbageCollect() to clear GPU residency of materials and textures.
+	void clearAllGpuRelatedObjects();
+
 	void garbageCollect();
 
 	// Methods should be called before creating a scene proxy.
