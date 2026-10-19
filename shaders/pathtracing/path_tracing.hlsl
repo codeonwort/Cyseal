@@ -1,7 +1,7 @@
-#include "common.hlsl"
-#include "raytracing_common.hlsl"
-#include "bsdf.hlsl"
-#include "material_eval.hlsl"
+#include "../common.hlsl"
+#include "../raytracing_common.hlsl"
+#include "../bsdf.hlsl"
+#include "../material_eval.hlsl"
 
 //#ifndef SHADER_STAGE
 //    #error Definition of SHADER_STAGE must be provided

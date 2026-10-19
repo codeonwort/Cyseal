@@ -432,6 +432,9 @@
     <ClInclude Include="src\util\texture_util.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="src\render\pathtracing\path_tracing_mega_kernel.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\memory\mem_alloc.cpp">
@@ -720,6 +723,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\util\texture_util.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\render\pathtracing\path_tracing_mega_kernel.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

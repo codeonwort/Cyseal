@@ -1,5 +1,7 @@
 #pragma once
 
+#include "path_tracing_mega_kernel.h"
+
 #include "core/int_types.h"
 #include "core/cymath.h"
 #include "core/smart_pointer.h"
@@ -42,6 +44,7 @@ struct PathTracingInput
 	ShaderResourceView*        skyboxSRV;
 };
 
+
 class PathTracingPass final : public SceneRenderPass
 {
 public:
@@ -52,7 +55,6 @@ public:
 	void renderPathTracing(RenderCommandList* commandList, const FrameInfo& frameInfo, const PathTracingInput& passInput);
 
 private:
-	void initializeRaytracingPipeline();
 	void initializeTemporalPipeline();
 	void initializeFinalMergePipeline();
 
@@ -70,42 +72,33 @@ private:
 	void executeFinalMerge(RenderCommandList* commandList, const FrameInfo& frameInfo, const PathTracingInput& passInput, const FinalMergeParams& mergeInput);
 
 	void resizeTextures(RenderCommandList* commandList, uint32 newWidth, uint32 newHeight);
-	void resizeHitGroupShaderTable(uint32 resourceIndex, const SceneProxy* scene);
 
 private:
 	RenderDevice*                            device = nullptr;
 
-	RNG<float>                               rng;
+	// Raytracing kernels //
 
-	// Raytracing pass
-	UniquePtr<RaytracingPipelineStateObject> RTPSO;
-	UniquePtr<RaytracingShaderTable>         raygenShaderTable;
-	UniquePtr<RaytracingShaderTable>         missShaderTable;
-	BufferedUniquePtr<RaytracingShaderTable> hitGroupShaderTable;
-	std::vector<uint32>                      totalHitGroupShaderRecord;
-	VolatileDescriptorHelper                 rayPassDescriptor;
-
-	// Temporal reprojection pass
-	UniquePtr<ComputePipelineState>          temporalPipeline;
-	VolatileDescriptorHelper                 temporalPassDescriptor;
-
-	// Spatial reconstruction resources
-	uint32                                   historyWidth = 0;
-	uint32                                   historyHeight = 0;
-	// One for direct lighting; another for indirect lighting.
+	PathTracingMegaKernel                    megaKernel;
+	// Noisy result of raytracing kernels. One for direct lighting, another for indirect lighting.
 	UniquePtr<Texture>                       raytracingTextures[2];
 	UniquePtr<ShaderResourceView>            raytracingSRVs[2];
 	UniquePtr<UnorderedAccessView>           raytracingUAVs[2];
-	// Track and filter direct and indirect lighting separately.
+
+	// Spatiotemporal reconstruction //
+
+	UniquePtr<ComputePipelineState>          temporalPipeline;
+	VolatileDescriptorHelper                 temporalPassDescriptor;
+	uint32                                   historyWidth = 0;
+	uint32                                   historyHeight = 0;
 	TextureSequence                          directColorHistory;
 	TextureSequence                          directMomentHistory;
 	TextureSequence                          giColorHistory;
 	TextureSequence                          giMomentHistory;
-	// Final direct and indirect lighting results.
-	UniquePtr<Texture>                       finalTextures[2];
-	UniquePtr<UnorderedAccessView>           finalUAVs[2];
 
-	// Final merge
+	// Final merge //
+
 	UniquePtr<ComputePipelineState>          finalMergePipeline;
 	VolatileDescriptorHelper                 finalMergePassDescriptor;
+	UniquePtr<Texture>                       finalTextures[2]; // Final direct lighting.
+	UniquePtr<UnorderedAccessView>           finalUAVs[2]; // Final indirect lighting.
 };
