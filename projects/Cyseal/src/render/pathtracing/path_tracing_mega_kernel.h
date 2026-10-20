@@ -6,7 +6,6 @@
 
 class SceneProxy;
 
-// Mega kernel resources for PathTracingPass.
 class PathTracingMegaKernel
 {
 public:

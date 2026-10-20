@@ -126,6 +126,7 @@
     <ClInclude Include="src\render\base_pass.h" />
     <ClInclude Include="src\render\instanced_static_mesh.h" />
     <ClInclude Include="src\render\pathtracing\path_tracing_mega_kernel.h" />
+    <ClInclude Include="src\render\pathtracing\path_tracing_wavefront_kernel.h" />
     <ClInclude Include="src\render\static_mesh_common.h" />
     <ClInclude Include="src\render\svgf_pass.h" />
     <ClInclude Include="src\render\buffer_visualization.h" />

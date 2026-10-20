@@ -435,6 +435,9 @@
     <ClInclude Include="src\render\pathtracing\path_tracing_mega_kernel.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="src\render\pathtracing\path_tracing_wavefront_kernel.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\memory\mem_alloc.cpp">
