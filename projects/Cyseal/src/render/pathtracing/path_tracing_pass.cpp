@@ -121,7 +121,7 @@ void PathTracingPass::renderPathTracing(RenderCommandList* commandList, const Fr
 	}
 	else
 	{
-		// #todo-pathtracing: Implement wavefront kernel.
+		executeWavefrontKernel(commandList, frameInfo, passInput);
 	}
 
 	executeTemporalReconstruction(commandList, frameInfo, passInput);
@@ -205,6 +205,28 @@ void PathTracingPass::executeMegaKernel(RenderCommandList* commandList, const Fr
 	};
 
 	megaKernel.executeKernel(commandList, frameInfo, megaKernelPassInput);
+}
+
+void PathTracingPass::executeWavefrontKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PathTracingInput& passInput)
+{
+	SCOPED_DRAW_EVENT(commandList, PathTracingWavefrontKernel);
+
+	PathTracingWavefrontKernel::PassInput wavefrontKernelPassInput
+	{
+		.scene              = passInput.scene,
+		.gpuScene           = passInput.gpuScene,
+		.raytracingScene    = passInput.raytracingScene,
+		.renderTargetWidth  = passInput.sceneWidth,
+		.renderTargetHeight = passInput.sceneHeight,
+		.randomSeed         = passInput.randomSeed,
+		.sceneUniformBuffer = passInput.sceneUniformBuffer,
+		.sceneDepthSRV      = passInput.sceneDepthSRV,
+		.skyboxSRV          = passInput.skyboxSRV,
+		.raytracingTextures = { raytracingTextures[0].get(), raytracingTextures[1].get() },
+		.raytracingUAVs     = { raytracingUAVs[0].get(), raytracingUAVs[1].get() },
+	};
+
+	wavefrontKernel.executeKernel(commandList, frameInfo, wavefrontKernelPassInput);
 }
 
 void PathTracingPass::executeTemporalReconstruction(RenderCommandList* commandList, const FrameInfo& frameInfo, const PathTracingInput& passInput)

@@ -56,6 +56,27 @@ private:
 	std::uniform_real_distribution<T> dist;
 };
 
+template<typename T>
+class RNGInt
+{
+public:
+	RNGInt() {}
+	RNGInt(T minValue, T maxValue) { init(minValue, maxValue); }
+
+	void init(T minValue, T maxValue)
+	{
+		std::random_device rd;
+		gen = std::mt19937(rd());
+		dist = std::uniform_int_distribution<T>(minValue, maxValue);
+	}
+
+	inline void resetSeed(uint32 seed) { gen = std::mt19937(seed); }
+	inline T get() { return dist(gen); }
+private:
+	std::mt19937 gen;
+	std::uniform_int_distribution<T> dist;
+};
+
 float Cymath::radians(float degree)
 {
 	return degree * TO_RADIAN;

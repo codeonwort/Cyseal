@@ -60,6 +60,7 @@ private:
 	void initializeFinalMergePipeline();
 
 	void executeMegaKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PathTracingInput& passInput);
+	void executeWavefrontKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PathTracingInput& passInput);
 	void executeTemporalReconstruction(RenderCommandList* commandList, const FrameInfo& frameInfo, const PathTracingInput& passInput);
 	void executeVarianceGuidedFilter(RenderCommandList* commandList, const FrameInfo& frameInfo, const PathTracingInput& passInput);
 

@@ -14,8 +14,8 @@ public:
 		const SceneProxy*          scene;
 		class GPUScene*            gpuScene;
 		AccelerationStructure*     raytracingScene;
-		uint32                     sceneWidth;
-		uint32                     sceneHeight;
+		uint32                     renderTargetWidth;
+		uint32                     renderTargetHeight;
 		uint32                     randomSeed;
 		// Input resources
 		ConstantBufferView*        sceneUniformBuffer;
@@ -33,12 +33,13 @@ public:
 private:
 	void initializePipelines();
 	void initializeResources();
+	void executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void resizeHitGroupShaderTable(uint32 resourceIndex, const SceneProxy* scene);
 
 private:
 	RenderDevice* device = nullptr;
 
-	RNG<float>                               rng;
+	RNGInt<uint32>                           sobolSeedRng;
 
 	UniquePtr<ComputePipelineState>          logicKernelPipeline;
 	VolatileDescriptorHelper                 logicPassDescriptor;
@@ -57,4 +58,7 @@ private:
 	std::vector<uint32>                      totalHitGroupShaderRecord;
 
 	UniquePtr<Buffer>                        pathPoolBuffer;
+	UniquePtr<UnorderedAccessView>           pathPoolBufferUAV;
+	UniquePtr<Buffer>                        pathPoolCounterBuffer;
+	UniquePtr<UnorderedAccessView>           pathPoolCounterBufferUAV;
 };

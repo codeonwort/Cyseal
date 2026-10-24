@@ -63,6 +63,10 @@ float3 cosineWeightedHemisphereSample(float u0, float u1)
 void mainCS(uint3 tid : SV_DispatchThreadID)
 {
 	uint2 texel = tid.xy;
+	if (texel.x >= passUniform.renderTargetWidth || texel.y >= passUniform.renderTargetHeight)
+	{
+		return;
+	}
 
 	float3 cameraRayOrigin, cameraRayDir;
 	generateCameraRay(texel, cameraRayOrigin, cameraRayDir);
