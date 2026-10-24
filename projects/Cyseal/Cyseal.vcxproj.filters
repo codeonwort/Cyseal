@@ -731,6 +731,9 @@
     <ClCompile Include="src\render\pathtracing\path_tracing_mega_kernel.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="src\render\pathtracing\path_tracing_wavefront_kernel.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

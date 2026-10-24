@@ -86,6 +86,7 @@ void PathTracingPass::initialize(RenderDevice* inDevice)
 	giMomentHistory.initialize(PF_momentHistory, ETextureAccessFlags::UAV | ETextureAccessFlags::SRV, L"RT_PathTracing_GiMomentHistory");
 
 	megaKernel.initialize(device);
+	wavefrontKernel.initialize(device);
 	initializeTemporalPipeline();
 	initializeFinalMergePipeline();
 }

@@ -104,6 +104,11 @@
     <FxCompile Include="..\..\shaders\base_pass.hlsl" />
     <FxCompile Include="..\..\shaders\gpu_scene_transform.hlsl" />
     <FxCompile Include="..\..\shaders\material_eval.hlsl" />
+    <FxCompile Include="..\..\shaders\pathtracing\path_tracing.hlsl" />
+    <FxCompile Include="..\..\shaders\pathtracing\path_tracing_final_merge.hlsl" />
+    <FxCompile Include="..\..\shaders\pathtracing\path_tracing_temporal.hlsl" />
+    <FxCompile Include="..\..\shaders\pathtracing\wavefront_common.hlsl" />
+    <FxCompile Include="..\..\shaders\pathtracing\wavefront_new_path.hlsl" />
     <FxCompile Include="..\..\shaders\svgf_iteration.hlsl" />
     <FxCompile Include="..\..\shaders\svgf_bilateral7x7.hlsl" />
     <FxCompile Include="..\..\shaders\svgf_init.hlsl" />
@@ -127,10 +132,7 @@
     <FxCompile Include="..\..\shaders\indirect_specular_classifier.hlsl" />
     <FxCompile Include="..\..\shaders\indirect_specular_temporal.hlsl" />
     <FxCompile Include="..\..\shaders\material.hlsl" />
-    <FxCompile Include="..\..\shaders\path_tracing.hlsl" />
     <FxCompile Include="..\..\shaders\indirect_specular_reflection.hlsl" />
-    <FxCompile Include="..\..\shaders\path_tracing_final_merge.hlsl" />
-    <FxCompile Include="..\..\shaders\path_tracing_temporal.hlsl" />
     <FxCompile Include="..\..\shaders\raytracing_common.hlsl" />
     <FxCompile Include="..\..\shaders\ray_traced_shadows.hlsl" />
     <FxCompile Include="..\..\shaders\sky_pass.hlsl" />

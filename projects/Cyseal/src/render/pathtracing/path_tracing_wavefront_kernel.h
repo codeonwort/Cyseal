@@ -31,6 +31,8 @@ public:
 	void executeKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 
 private:
+	void initializePipelines();
+	void initializeResources();
 	void resizeHitGroupShaderTable(uint32 resourceIndex, const SceneProxy* scene);
 
 private:
@@ -38,12 +40,21 @@ private:
 
 	RNG<float>                               rng;
 
-	// #wip: Prepare pipeline per phase
-	UniquePtr<RaytracingPipelineStateObject> raytracingPipeline;
-	VolatileDescriptorHelper                 passDescriptor;
+	UniquePtr<ComputePipelineState>          logicKernelPipeline;
+	VolatileDescriptorHelper                 logicPassDescriptor;
 
+	UniquePtr<ComputePipelineState>          newPathKernelPipeline;
+	VolatileDescriptorHelper                 newPathPassDescriptor;
+
+	UniquePtr<ComputePipelineState>          materialKernelPipeline;
+	VolatileDescriptorHelper                 materialPassDescriptor;
+
+	UniquePtr<RaytracingPipelineStateObject> raytracingPipeline;
+	VolatileDescriptorHelper                 raytracingPassDescriptor;
 	UniquePtr<RaytracingShaderTable>         raygenShaderTable;
 	UniquePtr<RaytracingShaderTable>         missShaderTable;
 	BufferedUniquePtr<RaytracingShaderTable> hitGroupShaderTable;
 	std::vector<uint32>                      totalHitGroupShaderRecord;
+
+	UniquePtr<Buffer>                        pathPoolBuffer;
 };

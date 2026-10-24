@@ -1,6 +1,7 @@
 #pragma once
 
 #include "path_tracing_mega_kernel.h"
+#include "path_tracing_wavefront_kernel.h"
 
 #include "core/int_types.h"
 #include "core/cymath.h"
@@ -79,6 +80,7 @@ private:
 	// Raytracing kernels //
 
 	PathTracingMegaKernel                    megaKernel;
+	PathTracingWavefrontKernel               wavefrontKernel;
 	// Noisy result of raytracing kernels. One for direct lighting, another for indirect lighting.
 	UniquePtr<Texture>                       raytracingTextures[2];
 	UniquePtr<ShaderResourceView>            raytracingSRVs[2];

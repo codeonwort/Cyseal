@@ -262,6 +262,7 @@
     <ClCompile Include="src\render\base_pass.cpp" />
     <ClCompile Include="src\render\instanced_static_mesh.cpp" />
     <ClCompile Include="src\render\pathtracing\path_tracing_mega_kernel.cpp" />
+    <ClCompile Include="src\render\pathtracing\path_tracing_wavefront_kernel.cpp" />
     <ClCompile Include="src\render\svgf_pass.cpp" />
     <ClCompile Include="src\render\buffer_visualization.cpp" />
     <ClCompile Include="src\render\combine_lighting_pass.cpp" />
