@@ -11,6 +11,8 @@
 #define MAX_FRAMES_IN_FLIGHT      2
 #define MAX_NEW_CAMERA_RAYS       (3840 * 2160)
 
+DEFINE_LOG_CATEGORY_STATIC(LogPathTracingWavefrontKernel);
+
 // Should match with the definition in wavefront_common.hlsl
 struct RayPath
 {
@@ -34,7 +36,101 @@ struct PassUniform_NewPath
 	uint32   renderTargetHeight;
 };
 
-DEFINE_LOG_CATEGORY_STATIC(LogPathTracingWavefrontKernel);
+namespace IntersectClosest
+{
+	const uint32 kMaxRecursion = 2;
+	const wchar_t* kHitGroupName = L"PathTracing_Wavefront_IntersectClosest_HitGroup";
+	const char* kHitGroupCB = "g_hitGroupCB";
+
+	struct PassUniform
+	{
+		uint32   renderTargetWidth;
+		uint32   renderTargetHeight;
+	};
+
+	// Just to calculate size in bytes. Should match with RayPayload in the shader.
+	struct RayPayload
+	{
+		float    surfaceNormal[3];
+		float    roughness;
+		float    albedo[3];
+		float    hitTime;
+		float    emission[3];
+		uint32   objectID;
+		float    metalMask;
+		uint32   materialID;
+		float    indexOfRefraction;
+		uint32   _pad0;
+		float    transmittance[3];
+		uint32   _pad1;
+	};
+
+	// Just to calculate size in bytes. Should match with IntersectionAttributes in the shader.
+	struct TriangleIntersectionAttributes
+	{
+		float    texcoord[2];
+	};
+
+	struct HitGroupPushConstants
+	{
+		uint32 objectID; // item index in gpu scene buffer
+	};
+	static_assert(sizeof(HitGroupPushConstants) % 4 == 0);
+}
+
+static StaticSamplerDesc getAlbedoSamplerDesc()
+{
+	return StaticSamplerDesc{
+		.name             = "albedoSampler",
+		.filter           = ETextureFilter::MIN_MAG_MIP_LINEAR,
+		.addressU         = ETextureAddressMode::Wrap,
+		.addressV         = ETextureAddressMode::Wrap,
+		.addressW         = ETextureAddressMode::Wrap,
+		.mipLODBias       = 0.0f,
+		.maxAnisotropy    = 0,
+		.comparisonFunc   = EComparisonFunc::Always,
+		.borderColor      = EStaticBorderColor::TransparentBlack,
+		.minLOD           = 0.0f,
+		.maxLOD           = FLT_MAX,
+		.shaderVisibility = EShaderVisibility::All,
+	};
+}
+
+static StaticSamplerDesc getSkyboxSamplerDesc()
+{
+	return StaticSamplerDesc{
+		.name             = "skyboxSampler",
+		.filter           = ETextureFilter::MIN_MAG_LINEAR_MIP_POINT,
+		.addressU         = ETextureAddressMode::Wrap,
+		.addressV         = ETextureAddressMode::Wrap,
+		.addressW         = ETextureAddressMode::Wrap,
+		.mipLODBias       = 0.0f,
+		.maxAnisotropy    = 0,
+		.comparisonFunc   = EComparisonFunc::Always,
+		.borderColor      = EStaticBorderColor::TransparentBlack,
+		.minLOD           = 0.0f,
+		.maxLOD           = 0.0f,
+		.shaderVisibility = EShaderVisibility::All,
+	};
+}
+
+static StaticSamplerDesc getLinearSamplerDesc()
+{
+	return StaticSamplerDesc{
+		.name             = "linearSampler",
+		.filter           = ETextureFilter::MIN_MAG_LINEAR_MIP_POINT,
+		.addressU         = ETextureAddressMode::Clamp,
+		.addressV         = ETextureAddressMode::Clamp,
+		.addressW         = ETextureAddressMode::Clamp,
+		.mipLODBias       = 0.0f,
+		.maxAnisotropy    = 0,
+		.comparisonFunc   = EComparisonFunc::Always,
+		.borderColor      = EStaticBorderColor::TransparentBlack,
+		.minLOD           = 0.0f,
+		.maxLOD           = FLT_MAX,
+		.shaderVisibility = EShaderVisibility::All,
+	};
+}
 
 void PathTracingWavefrontKernel::initialize(RenderDevice* inDevice)
 {
@@ -49,6 +145,7 @@ void PathTracingWavefrontKernel::initialize(RenderDevice* inDevice)
 void PathTracingWavefrontKernel::executeKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput)
 {
 	executeNewPathKernel(commandList, frameInfo, passInput);
+	executeIntersectClosestKernel(commandList, frameInfo, passInput);
 }
 
 void PathTracingWavefrontKernel::initializePipelines()
@@ -62,7 +159,7 @@ void PathTracingWavefrontKernel::initializePipelines()
 	{
 		newPathPassDescriptor.initialize(L"PathTracing_Wavefront_NewPath", MAX_FRAMES_IN_FLIGHT, sizeof(PassUniform_NewPath));
 
-		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "PathTracing_NewPathCS");
+		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "PathTracing_Wavefront_NewPathCS");
 		shader->declarePushConstants();
 		shader->loadFromFile(L"pathtracing/wavefront_new_path.hlsl", "mainCS");
 
@@ -73,12 +170,120 @@ void PathTracingWavefrontKernel::initializePipelines()
 		delete shader;
 	}
 
+	// prepareIntersectClosestPipeline
 	{
-		// #wip: materialKernelPipeline
+		CommandSignatureDesc commandSignatureDesc{
+			.argumentDescs = { IndirectArgumentDesc{ .type = EIndirectArgumentType::DISPATCH_RAYS, }, },
+			.nodeMask = 0,
+		};
+		// Pass null instead of RTPSO because root signature won't be changed by indirect commands.
+		prepareIntersectClosestCommandSignature = UniquePtr<CommandSignature>(device->createCommandSignature(commandSignatureDesc, (RaytracingPipelineStateObject*)nullptr));
+		prepareIntersectClosestCommandGenerator = UniquePtr<IndirectCommandGenerator>(device->createIndirectCommandGenerator(commandSignatureDesc, 1));
+		prepareIntersectClosestCommandBuffer = UniquePtr<Buffer>(device->createBuffer(
+			BufferCreateParams{
+				.sizeInBytes = prepareIntersectClosestCommandGenerator->getCommandByteStride(),
+				.alignment   = 0,
+				.accessFlags = EBufferAccessFlags::CPU_WRITE | EBufferAccessFlags::UAV,
+			}
+		));
+		prepareIntersectClosestCommandBufferUAV = UniquePtr<UnorderedAccessView>(device->createUAV(prepareIntersectClosestCommandBuffer.get(),
+			UnorderedAccessViewDesc{
+				.format        = EPixelFormat::UNKNOWN,
+				.viewDimension = EUAVDimension::Buffer,
+				.buffer        = BufferUAVDesc{
+					.firstElement         = 0,
+					.numElements          = 1,
+					.structureByteStride  = prepareIntersectClosestCommandGenerator->getCommandByteStride(),
+					.counterOffsetInBytes = 0,
+					.flags                = EBufferUAVFlags::None,
+				},
+			}
+		));
+
+		prepareIntersectClosestPassDescriptor.initialize(L"PathTracing_Wavefront_PrepareIntersectClosest", MAX_FRAMES_IN_FLIGHT, 0);
+		intersectClosestTotalHitGroupShaderRecord.resize(MAX_FRAMES_IN_FLIGHT, 0);
+		intersectClosestHitGroupShaderTable.initialize(MAX_FRAMES_IN_FLIGHT);
+
+		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "PathTracing_Wavefront_PrepareIntersectClosestCS");
+		shader->declarePushConstants();
+		shader->loadFromFile(L"pathtracing/wavefront_prepare_intersect_closest.hlsl", "mainCS");
+		prepareIntersectClosestPipeline = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
+			ComputePipelineDesc{ .cs = shader, .nodeMask = 0, }
+		));
+
+		delete shader;
+	}
+
+	// intersectClosestKernelPipeline
+	{
+		intersectClosestPassDescriptor.initialize(L"PathTracing_Wavefront_IntersectClosest", MAX_FRAMES_IN_FLIGHT, sizeof(IntersectClosest::PassUniform));
+
+		const wchar_t* kKernelFilepath = L"pathtracing/wavefront_intersect_closest.hlsl";
+
+		// Shaders
+		ShaderStage* raygenShader = device->createShader(EShaderStage::RT_RAYGEN_SHADER, "PathTracing_Wavefront_IntersectClosest_Raygen");
+		ShaderStage* closestHitShader = device->createShader(EShaderStage::RT_CLOSESTHIT_SHADER, "PathTracing_Wavefront_IntersectClosest_ClosestHit");
+		ShaderStage* missShader = device->createShader(EShaderStage::RT_MISS_SHADER, "PathTracing_Wavefront_IntersectClosest_Miss");
+		raygenShader->declarePushConstants();
+		closestHitShader->declarePushConstants({ {IntersectClosest::kHitGroupCB, 1} });
+		missShader->declarePushConstants();
+		raygenShader->loadFromFile(kKernelFilepath, "MainRaygen");
+		closestHitShader->loadFromFile(kKernelFilepath, "MainClosestHit");
+		missShader->loadFromFile(kKernelFilepath, "MainMiss");
+
+		// Pipeline
+		std::vector<StaticSamplerDesc> staticSamplers = {
+			getAlbedoSamplerDesc(),
+			getSkyboxSamplerDesc(),
+			getLinearSamplerDesc(),
+		};
+		RaytracingPipelineStateObjectDesc pipelineDesc{
+			.hitGroupName                 = IntersectClosest::kHitGroupName,
+			.hitGroupType                 = ERaytracingHitGroupType::Triangles,
+			.raygenShader                 = raygenShader,
+			.anyHitShader                 = nullptr,
+			.closestHitShader             = closestHitShader,
+			.missShader                   = missShader,
+			.raygenLocalParameters        = {},
+			.anyHitLocalParameters        = {},
+			.closestHitLocalParameters    = { IntersectClosest::kHitGroupCB },
+			.missLocalParameters          = {},
+			.maxPayloadSizeInBytes        = sizeof(IntersectClosest::RayPayload),
+			.maxAttributeSizeInBytes      = sizeof(IntersectClosest::TriangleIntersectionAttributes),
+			.maxTraceRecursionDepth       = IntersectClosest::kMaxRecursion,
+			.staticSamplers               = std::move(staticSamplers),
+		};
+		intersectClosestPipeline = UniquePtr<RaytracingPipelineStateObject>(device->createRaytracingPipelineStateObject(pipelineDesc));
+
+		// Raygen shader table
+		{
+			const uint32 numShaderRecords = 1;
+			auto table = device->createRaytracingShaderTable(
+				intersectClosestPipeline.get(), numShaderRecords, 0, L"Wavefront_IntersectClosest_RayGenShaderTable");
+			table->uploadRecord(0, raygenShader, nullptr, 0);
+
+			intersectClosestRaygenShaderTable = UniquePtr<RaytracingShaderTable>(table);
+		}
+		// Miss shader table
+		{
+			const uint32 numShaderRecords = 1;
+			auto table = device->createRaytracingShaderTable(
+				intersectClosestPipeline.get(), numShaderRecords, 0, L"Wavefront_IntersectClosest_MissShaderTable");
+			table->uploadRecord(0, missShader, nullptr, 0);
+
+			intersectClosestMissShaderTable = UniquePtr<RaytracingShaderTable>(table);
+		}
+		// Hit group shader table is created in executeIntersectClosestKernel().
+		// ...
+
+		// Cleanup shaders
+		delete raygenShader;
+		delete closestHitShader;
+		delete missShader;
 	}
 
 	{
-		// #wip: raytracingPipeline
+		// #wip: materialKernelPipeline
 	}
 }
 
@@ -89,6 +294,19 @@ void PathTracingWavefrontKernel::initializeResources()
 			.sizeInBytes = sizeof(RayPath) * MAX_NEW_CAMERA_RAYS,
 			.alignment   = 0,
 			.accessFlags = EBufferAccessFlags::UAV,
+		}
+	));
+	pathPoolBufferSRV = UniquePtr<ShaderResourceView>(device->createSRV(
+		pathPoolBuffer.get(),
+		ShaderResourceViewDesc{
+			.format        = EPixelFormat::UNKNOWN,
+			.viewDimension = ESRVDimension::Buffer,
+			.buffer        = BufferSRVDesc{
+				.firstElement        = 0,
+				.numElements         = MAX_NEW_CAMERA_RAYS,
+				.structureByteStride = sizeof(RayPath),
+				.flags               = EBufferSRVFlags::None,
+			}
 		}
 	));
 	pathPoolBufferUAV = UniquePtr<UnorderedAccessView>(device->createUAV(
@@ -111,6 +329,19 @@ void PathTracingWavefrontKernel::initializeResources()
 			.sizeInBytes = sizeof(uint32) * 4u,
 			.alignment   = 0,
 			.accessFlags = EBufferAccessFlags::CPU_WRITE | EBufferAccessFlags::UAV,
+		}
+	));
+	pathPoolCounterBufferSRV = UniquePtr<ShaderResourceView>(device->createSRV(
+		pathPoolCounterBuffer.get(),
+		ShaderResourceViewDesc{
+			.format        = EPixelFormat::UNKNOWN,
+			.viewDimension = ESRVDimension::Buffer,
+			.buffer        = BufferSRVDesc{
+				.firstElement        = 0,
+				.numElements         = 4,
+				.structureByteStride = sizeof(uint32),
+				.flags               = EBufferSRVFlags::None,
+			}
 		}
 	));
 	pathPoolCounterBufferUAV = UniquePtr<UnorderedAccessView>(device->createUAV(
@@ -158,8 +389,8 @@ void PathTracingWavefrontKernel::executeNewPathKernel(RenderCommandList* command
 		delete uboData;
 	}
 
-	uint32 zeroValue = 0u;
-	pathPoolCounterBuffer->singleWriteToGPU(commandList, &zeroValue, sizeof(uint32), 0);
+	uint32 zeroValues[] = { 0u, 0u, 0u, 0u };
+	pathPoolCounterBuffer->singleWriteToGPU(commandList, zeroValues, sizeof(zeroValues), 0);
 
 	BufferBarrierAuto bufferBarriers[] = {
 		{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, pathPoolBuffer.get() },
@@ -184,7 +415,129 @@ void PathTracingWavefrontKernel::executeNewPathKernel(RenderCommandList* command
 	commandList->dispatchCompute(dispatchX, dispatchY, 1);
 }
 
-void PathTracingWavefrontKernel::resizeHitGroupShaderTable(uint32 resourceIndex, const SceneProxy* scene)
+void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput)
 {
-	//
+	SCOPED_DRAW_EVENT(commandList, IntersectClosestKernel);
+
+	const uint32 currFrame = frameInfo.frameID % 2;
+	const uint32 prevFrame = (frameInfo.frameID + 1) % 2;
+
+	if (passInput.scene->bRebuildGPUScene || intersectClosestHitGroupShaderTable[currFrame] == nullptr)
+	{
+		const uint32 totalRecords = passInput.scene->totalMeshSectionsLOD0;
+		intersectClosestTotalHitGroupShaderRecord[currFrame] = totalRecords;
+
+		struct RootArguments
+		{
+			IntersectClosest::HitGroupPushConstants pushConstants;
+		};
+
+		intersectClosestHitGroupShaderTable[currFrame] = UniquePtr<RaytracingShaderTable>(
+			device->createRaytracingShaderTable(
+				intersectClosestPipeline.get(), totalRecords, sizeof(RootArguments), L"PathTracing_Wavefront_IntersectClosest_HitGroupShaderTable"));
+
+		for (uint32 i = 0; i < totalRecords; ++i)
+		{
+			RootArguments rootArguments{
+				.pushConstants = IntersectClosest::HitGroupPushConstants{ .objectID = i }
+			};
+
+			intersectClosestHitGroupShaderTable[currFrame]->uploadRecord(i, IntersectClosest::kHitGroupName, &rootArguments, sizeof(rootArguments));
+		}
+
+		CYLOG(LogPathTracingWavefrontKernel, Log, L"Resize hit group shader table [%u]: %u records", currFrame, totalRecords);
+	}
+
+	{
+		SCOPED_DRAW_EVENT(commandList, PrepareIndirectDispatch);
+
+		DispatchRaysDesc dispatchDesc{
+			.raygenShaderTable = intersectClosestRaygenShaderTable.get(),
+			.missShaderTable   = intersectClosestMissShaderTable.get(),
+			.hitGroupTable     = intersectClosestHitGroupShaderTable.at(currFrame),
+			.width             = 1, // Will be modified by prepareIntersectClosestPipeline.
+			.height            = 1,
+			.depth             = 1,
+		};
+		prepareIntersectClosestCommandGenerator->beginCommand(0);
+		prepareIntersectClosestCommandGenerator->writeDispatchRaysArguments(dispatchDesc);
+		prepareIntersectClosestCommandGenerator->endCommand();
+		prepareIntersectClosestCommandGenerator->copyToBuffer(commandList, 1, prepareIntersectClosestCommandBuffer.get(), 0);
+
+		BufferBarrierAuto bufferBarriers[] = {
+			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, pathPoolCounterBuffer.get() },
+			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, prepareIntersectClosestCommandBuffer.get() },
+		};
+		commandList->barrierAuto(_countof(bufferBarriers), bufferBarriers, 0, nullptr, 0, nullptr);
+
+		ShaderParameterTable SPT{};
+		SPT.rwBuffer("rwPathPoolCounterBuffer", pathPoolCounterBufferUAV.get());
+		SPT.rwBuffer("rwDispatchCommandBuffer", prepareIntersectClosestCommandBufferUAV.get());
+
+		uint32 requiredVolatiles = SPT.totalDescriptors();
+		DescriptorHeap* volatileHeap = prepareIntersectClosestPassDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);
+
+		commandList->setComputePipelineState(prepareIntersectClosestPipeline.get());
+		commandList->bindComputeShaderParameters(prepareIntersectClosestPipeline.get(), &SPT, volatileHeap);
+
+		commandList->dispatchCompute(1, 1, 1);
+
+		GlobalBarrier globalBarrier = {
+			EBarrierSync::COMPUTE_SHADING, EBarrierSync::COMPUTE_SHADING,
+			EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::UNORDERED_ACCESS,
+		};
+		commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
+	}
+
+	{
+		SCOPED_DRAW_EVENT(commandList, IntersectClosest);
+
+		ConstantBufferView* uniformCBV = intersectClosestPassDescriptor.getUniformCBV(currFrame);
+		IntersectClosest::PassUniform passUniform{
+			.renderTargetWidth = passInput.renderTargetWidth,
+			.renderTargetHeight = passInput.renderTargetHeight,
+		};
+		uniformCBV->writeToGPU(commandList, &passUniform, sizeof(passUniform));
+
+		BufferBarrierAuto bufferBarriers[] = {
+			{ EBarrierSync::RAYTRACING, EBarrierAccess::SHADER_RESOURCE, pathPoolBuffer.get() },
+			{ EBarrierSync::RAYTRACING, EBarrierAccess::SHADER_RESOURCE, pathPoolCounterBuffer.get() },
+		};
+		commandList->barrierAuto(_countof(bufferBarriers), bufferBarriers, 0, nullptr, 0, nullptr);
+
+		auto gpuSceneDesc = passInput.gpuScene->queryMaterialDescriptors();
+
+		ShaderParameterTable SPT{};
+		// Common resources
+		SPT.constantBuffer("sceneUniform", passInput.sceneUniformBuffer);
+		SPT.constantBuffer("passUniform", uniformCBV);
+		SPT.accelerationStructure("rtScene", passInput.raytracingScene->getSRV());
+		SPT.byteAddressBuffer("gIndexBuffer", gIndexBufferPool->getByteAddressBufferView());
+		SPT.byteAddressBuffer("gVertexBuffer", gVertexBufferPool->getByteAddressBufferView());
+		SPT.structuredBuffer("gpuSceneBuffer", passInput.gpuScene->getGPUSceneBufferSRV());
+		SPT.structuredBuffer("transformBuffer", passInput.gpuScene->getTransformBufferSRV());
+		SPT.structuredBuffer("materialBuffer", gpuSceneDesc.materialBufferSRV);
+		SPT.texture("skyboxTexture", passInput.skyboxSRV);
+		SPT.texture("sceneDepthTexture", passInput.sceneDepthSRV);
+		// Path pool resources
+		SPT.structuredBuffer("pathPoolBuffer", pathPoolBufferSRV.get());
+		SPT.structuredBuffer("pathPoolCounterBuffer", pathPoolCounterBufferSRV.get());
+		// Bindless
+		SPT.texture("bindlessTextures", gpuSceneDesc.srvHeap, 0, gpuSceneDesc.srvCount);
+
+		// Resize volatile heaps if needed.
+		uint32 requiredVolatiles = SPT.totalDescriptors();
+		DescriptorHeap* volatileHeap = intersectClosestPassDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);
+
+		commandList->setRaytracingPipelineState(intersectClosestPipeline.get());
+		commandList->bindRaytracingShaderParameters(intersectClosestPipeline.get(), &SPT, volatileHeap);
+
+		commandList->executeIndirect(prepareIntersectClosestCommandSignature.get(), 1, prepareIntersectClosestCommandBuffer.get(), 0);
+
+		GlobalBarrier globalBarrier = {
+			EBarrierSync::EXECUTE_INDIRECT, EBarrierSync::COMPUTE_SHADING,
+			EBarrierAccess::INDIRECT_ARGUMENT, EBarrierAccess::UNORDERED_ACCESS
+		};
+		commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
+	}
 }

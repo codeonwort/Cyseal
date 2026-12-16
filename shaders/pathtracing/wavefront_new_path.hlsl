@@ -13,10 +13,10 @@ struct PassUniform
 	uint     renderTargetHeight;
 };
 
-ConstantBuffer<SceneUniform>    sceneUniform;
-ConstantBuffer<PassUniform>     passUniform;
-RWStructuredBuffer<RayPath>     rwPathPoolBuffer;
-RWBuffer<uint>                  rwCounterBuffer;
+ConstantBuffer<SceneUniform>               sceneUniform;
+ConstantBuffer<PassUniform>                passUniform;
+RWStructuredBuffer<wavefront::RayPath>     rwPathPoolBuffer;
+RWBuffer<uint>                             rwPathPoolCounterBuffer;
 
 void generateCameraRay(uint2 texel, out float3 origin, out float3 direction)
 {
@@ -48,14 +48,6 @@ float2 getRandoms(uint2 texel, uint sobolSeed)
 	return float2(0, 0);
 }
 
-// Return a random direction given u0, u1 in [0, 1)
-float3 cosineWeightedHemisphereSample(float u0, float u1)
-{
-	float theta = acos(sqrt(u0));
-	float phi = u1 * PI * 2.0;
-	return float3(cos(phi) * cos(theta), sin(phi) * cos(theta), sin(theta));
-}
-
 // ---------------------------------------------------------
 // Shader stages
 
@@ -73,19 +65,19 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	
 	// #wip: Exclude sky pixels here?
 	
-	RayPath path;
+	wavefront::RayPath path;
 	path.positionWS        = cameraRayOrigin;
 	path.sobolSeed         = 0; // #wip: Set sobol seed
 	path.directionWS       = cameraRayDir;
 	path.indexOfRefraction = IOR_AIR;
-	path.modulation        = float3(1, 1, 1);
+	path.modulation        = float3(1, 1, 1); // Accumulation of (brdf * cosine_term), better name?
 	path.pathLength        = 0;
 	path.directLighting    = float3(0, 0, 0);
-	path._pad0             = 0;
+	path.imageCoordX       = texel.x;
 	path.indirectLighting  = float3(0, 0, 0);
-	path._pad1             = 0;
+	path.imageCoordY       = texel.y;
 	
 	uint ix;
-	InterlockedAdd(rwCounterBuffer[0], 1, ix);
+	InterlockedAdd(rwPathPoolCounterBuffer[0], 1, ix);
 	rwPathPoolBuffer[ix] = path;
 }
