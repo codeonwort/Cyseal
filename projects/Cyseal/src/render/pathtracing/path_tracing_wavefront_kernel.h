@@ -32,8 +32,19 @@ public:
 	void executeKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 
 private:
+	struct PathPoolResources
+	{
+		UniquePtr<Buffer>                    buffer;
+		UniquePtr<ShaderResourceView>        bufferSRV;
+		UniquePtr<UnorderedAccessView>       bufferUAV;
+		UniquePtr<Buffer>                    counterBuffer;
+		UniquePtr<ShaderResourceView>        counterBufferSRV;
+		UniquePtr<UnorderedAccessView>       counterBufferUAV;
+	};
+
 	void initializePipelines();
 	void initializeResources();
+	void initializePathPoolResources(PathPoolResources* resources, uint32 maxPathCount, const wchar_t* bufferDebugName, const wchar_t* counterBufferDebugName);
 	void executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeIntersectClosestKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 
@@ -52,12 +63,9 @@ private:
 	UniquePtr<ComputePipelineState>          newPathKernelPipeline;
 	VolatileDescriptorHelper                 newPathPassDescriptor;
 
-	UniquePtr<Buffer>                        pathPoolBuffer;
-	UniquePtr<ShaderResourceView>            pathPoolBufferSRV;
-	UniquePtr<UnorderedAccessView>           pathPoolBufferUAV;
-	UniquePtr<Buffer>                        pathPoolCounterBuffer;
-	UniquePtr<ShaderResourceView>            pathPoolCounterBufferSRV;
-	UniquePtr<UnorderedAccessView>           pathPoolCounterBufferUAV;
+	PathPoolResources                        pathPool;
+	PathPoolResources                        nextPathPool;
+	PathPoolResources                        escapedPathPool;
 
 	// IntersectClosest kernel
 
