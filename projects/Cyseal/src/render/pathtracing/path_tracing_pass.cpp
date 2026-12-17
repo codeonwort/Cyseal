@@ -115,36 +115,41 @@ void PathTracingPass::renderPathTracing(RenderCommandList* commandList, const Fr
 
 	FinalMergeParams finalMergeParams{}; // Determined by passInput.mode
 
+	bool bDebugOutputFromRaytracingKernel = false;
 	if (passInput.kernel == EPathTracingKernel::MegaKernel)
 	{
 		executeMegaKernel(commandList, frameInfo, passInput);
 	}
 	else
 	{
-		executeWavefrontKernel(commandList, frameInfo, passInput);
+		auto passOutput = executeWavefrontKernel(commandList, frameInfo, passInput);
+		bDebugOutputFromRaytracingKernel = passOutput.bDebugOutput;
 	}
 
-	executeTemporalReconstruction(commandList, frameInfo, passInput);
-
-	if (passInput.mode == EPathTracingMode::Offline || passInput.mode == EPathTracingMode::RealtimeDenoising)
+	if (bDebugOutputFromRaytracingKernel == false)
 	{
-		// Skip spatial filter and use the result of temporal reconstruction.
-		finalMergeParams.inputTexture0 = directColorHistory.getTexture(currFrame);
-		finalMergeParams.inputUAV0     = directColorHistory.getUAV(currFrame);
-		finalMergeParams.inputTexture1 = giColorHistory.getTexture(currFrame);
-		finalMergeParams.inputUAV1     = giColorHistory.getUAV(currFrame);
-	}
-	else
-	{
-		executeVarianceGuidedFilter(commandList, frameInfo, passInput);
+		executeTemporalReconstruction(commandList, frameInfo, passInput);
 
-		finalMergeParams.inputTexture0 = finalTextures[0].get();
-		finalMergeParams.inputUAV0     = finalUAVs[0].get();
-		finalMergeParams.inputTexture1 = finalTextures[1].get();
-		finalMergeParams.inputUAV1     = finalUAVs[1].get();
-	}
+		if (passInput.mode == EPathTracingMode::Offline || passInput.mode == EPathTracingMode::RealtimeDenoising)
+		{
+			// Skip spatial filter and use the result of temporal reconstruction.
+			finalMergeParams.inputTexture0 = directColorHistory.getTexture(currFrame);
+			finalMergeParams.inputUAV0     = directColorHistory.getUAV(currFrame);
+			finalMergeParams.inputTexture1 = giColorHistory.getTexture(currFrame);
+			finalMergeParams.inputUAV1     = giColorHistory.getUAV(currFrame);
+		}
+		else
+		{
+			executeVarianceGuidedFilter(commandList, frameInfo, passInput);
+
+			finalMergeParams.inputTexture0 = finalTextures[0].get();
+			finalMergeParams.inputUAV0     = finalUAVs[0].get();
+			finalMergeParams.inputTexture1 = finalTextures[1].get();
+			finalMergeParams.inputUAV1     = finalUAVs[1].get();
+		}
 	
-	executeFinalMerge(commandList, frameInfo, passInput, finalMergeParams);
+		executeFinalMerge(commandList, frameInfo, passInput, finalMergeParams);
+	}
 }
 
 void PathTracingPass::initializeTemporalPipeline()
@@ -207,7 +212,7 @@ void PathTracingPass::executeMegaKernel(RenderCommandList* commandList, const Fr
 	megaKernel.executeKernel(commandList, frameInfo, megaKernelPassInput);
 }
 
-void PathTracingPass::executeWavefrontKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PathTracingInput& passInput)
+PathTracingWavefrontKernel::PassOutput PathTracingPass::executeWavefrontKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PathTracingInput& passInput)
 {
 	SCOPED_DRAW_EVENT(commandList, PathTracingWavefrontKernel);
 
@@ -224,9 +229,11 @@ void PathTracingPass::executeWavefrontKernel(RenderCommandList* commandList, con
 		.skyboxSRV          = passInput.skyboxSRV,
 		.raytracingTextures = { raytracingTextures[0].get(), raytracingTextures[1].get() },
 		.raytracingUAVs     = { raytracingUAVs[0].get(), raytracingUAVs[1].get() },
+		.sceneColorTexture  = passInput.sceneColorTexture,
+		.sceneColorUAV      = passInput.sceneColorUAV,
 	};
 
-	wavefrontKernel.executeKernel(commandList, frameInfo, wavefrontKernelPassInput);
+	return wavefrontKernel.executeKernel(commandList, frameInfo, wavefrontKernelPassInput);
 }
 
 void PathTracingPass::executeTemporalReconstruction(RenderCommandList* commandList, const FrameInfo& frameInfo, const PathTracingInput& passInput)

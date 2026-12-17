@@ -63,10 +63,12 @@ ByteAddressBuffer                      materialBuffer           : register(t5, s
 TextureCube                            skyboxTexture            : register(t6, space0);
 Texture2D                              sceneDepthTexture        : register(t7, space0);
 
-StructuredBuffer<wavefront::RayPath>   pathPoolBuffer           : register(t0, space1);
-Buffer<uint>                           pathPoolCounterBuffer    : register(t1, space1);
-RWStructuredBuffer<wavefront::RayPath> rwFinalPathPoolBuffer    : register(u0, space1);
-RWBuffer<uint>                         rwFinalPathCounterBuffer : register(u1, space1);
+StructuredBuffer<wavefront::RayPath>   pathPoolBuffer                 : register(t0, space1);
+Buffer<uint>                           pathPoolCounterBuffer          : register(t1, space1);
+RWStructuredBuffer<wavefront::RayPath> rwNextPathPoolBuffer           : register(u0, space1);
+RWBuffer<uint>                         rwNextPathPoolCounterBuffer    : register(u1, space1);
+RWStructuredBuffer<wavefront::RayPath> rwEscapedPathPoolBuffer        : register(u2, space1);
+RWBuffer<uint>                         rwEscapedPathPoolCounterBuffer : register(u3, space1);
 
 // Material binding
 Texture2D bindlessTextures[MAX_BINDLESS_TEXTURES] : register(t0, space2); // bindless in another space
@@ -104,6 +106,11 @@ RayPayload createRayPayload()
 	payload.indexOfRefraction = IOR_AIR;
 	payload.transmittance     = float3(0, 0, 0);
 	return payload;
+}
+
+float3 sampleSky(float3 dir)
+{
+	return skyboxTexture.SampleLevel(skyboxSampler, dir, 0.0).rgb;
 }
 
 [shader("raygeneration")]
@@ -153,13 +160,24 @@ void MainRaygen()
 
 	if (hitPayload.objectID == OBJECT_ID_NONE)
 	{
-		// Hit the sky. Sample the skybox.
-		//float3 L_sky = rayPath.modulation * sampleSky(rayDesc.Direction);
-		rayPath.pathLength += 1;
+		wavefront::RayPath escapedPath = rayPath;
+		escapedPath.indirectLighting = rayPath.modulation * sampleSky(rayDesc.Direction);
+		escapedPath.pathLength += 1;
+		
+		uint ix;
+		InterlockedAdd(rwEscapedPathPoolCounterBuffer[0], 1, ix);
+		rwEscapedPathPoolBuffer[ix] = escapedPath;
 	}
 	else
 	{
-		//
+		wavefront::RayPath nextPath = rayPath;
+		nextPath.positionWS = hitPayload.hitTime * rayDesc.Direction + rayDesc.Origin;
+		nextPath.directionWS = hitPayload.surfaceNormal;
+		nextPath.pathLength += 1;
+		
+		uint ix;
+		InterlockedAdd(rwNextPathPoolCounterBuffer[0], 1, ix);
+		rwNextPathPoolBuffer[ix] = nextPath;
 	}
 
 #if 0

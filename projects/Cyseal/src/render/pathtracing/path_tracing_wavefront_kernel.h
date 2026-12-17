@@ -4,6 +4,7 @@
 #include "core/smart_pointer.h"
 #include "rhi/pipeline_state.h"
 #include "render/util/volatile_descriptor.h"
+#include "render/util/indirect_dispatch_helper.h"
 
 class SceneProxy;
 
@@ -25,11 +26,18 @@ public:
 		// Output resources; one for direct lighting, another for indirect lighting.
 		Texture*                   raytracingTextures[2];
 		UnorderedAccessView*       raytracingUAVs[2];
+		// #wip: For debugging
+		Texture*                   sceneColorTexture;
+		UnorderedAccessView*       sceneColorUAV;
+	};
+	struct PassOutput
+	{
+		bool                       bDebugOutput;
 	};
 
 	void initialize(RenderDevice* inDevice);
 
-	void executeKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
+	PassOutput executeKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 
 private:
 	struct PathPoolResources
@@ -47,6 +55,7 @@ private:
 	void initializePathPoolResources(PathPoolResources* resources, uint32 maxPathCount, const wchar_t* bufferDebugName, const wchar_t* counterBufferDebugName);
 	void executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeIntersectClosestKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
+	void executeDebugVisualization(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 
 private:
 	RenderDevice*                            device = nullptr;
@@ -82,4 +91,12 @@ private:
 	UniquePtr<RaytracingShaderTable>         intersectClosestMissShaderTable;
 	BufferedUniquePtr<RaytracingShaderTable> intersectClosestHitGroupShaderTable;
 	std::vector<uint32>                      intersectClosestTotalHitGroupShaderRecord;
+
+	// Debug visualization
+
+	UniquePtr<ComputePipelineState>          prepareDebugPipeline;
+	VolatileDescriptorHelper                 prepareDebugPassDescriptor;
+	UniquePtr<ComputePipelineState>          debugPipelines[2];
+	VolatileDescriptorHelper                 debugPassDescriptors[2];
+	IndirectDispatchComputeHelper            debugDispatchHelpers[2];
 };
