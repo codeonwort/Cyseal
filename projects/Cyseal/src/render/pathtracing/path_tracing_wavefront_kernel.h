@@ -4,9 +4,10 @@
 #include "core/smart_pointer.h"
 #include "rhi/pipeline_state.h"
 #include "render/util/volatile_descriptor.h"
-#include "render/util/indirect_dispatch_helper.h"
 
 class SceneProxy;
+class GPUScene;
+class IndirectDispatchHelper;
 
 class PathTracingWavefrontKernel
 {
@@ -14,7 +15,8 @@ public:
 	struct PassInput
 	{
 		const SceneProxy*          scene;
-		class GPUScene*            gpuScene;
+		GPUScene*                  gpuScene;
+		IndirectDispatchHelper*    indirectDispatchHelper;
 		AccelerationStructure*     raytracingScene;
 		uint32                     renderTargetWidth;
 		uint32                     renderTargetHeight;
@@ -94,9 +96,6 @@ private:
 
 	// Debug visualization
 
-	UniquePtr<ComputePipelineState>          prepareDebugPipeline;
-	VolatileDescriptorHelper                 prepareDebugPassDescriptor;
 	UniquePtr<ComputePipelineState>          debugPipelines[2];
 	VolatileDescriptorHelper                 debugPassDescriptors[2];
-	IndirectDispatchComputeHelper            debugDispatchHelpers[2];
 };

@@ -1,5 +1,6 @@
 #include "path_tracing_wavefront_kernel.h"
 #include "render/gpu_scene.h"
+#include "render/util/indirect_dispatch_helper.h"
 #include "world/scene_proxy.h"
 #include "rhi/render_device.h"
 #include "rhi/render_command.h"
@@ -294,20 +295,6 @@ void PathTracingWavefrontKernel::initializePipelines()
 		// #wip: materialKernelPipeline
 	}
 
-	// prepareDebugPipeline
-	{
-		prepareDebugPassDescriptor.initialize(L"PathTracing_Wavefront_Debug", MAX_FRAMES_IN_FLIGHT, 0);
-
-		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "PathTracing_Wavefront_DebugCS");
-		shader->declarePushConstants();
-		shader->loadFromFile(L"pathtracing/wavefront_debug.hlsl", "prepareDispatchCS");
-
-		prepareDebugPipeline = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
-			ComputePipelineDesc{ .cs = shader, .nodeMask = 0, }
-		));
-
-		delete shader;
-	}
 	// debugPipelines
 	for (uint32 i = 0; i < 2; ++i)
 	{
@@ -329,8 +316,6 @@ void PathTracingWavefrontKernel::initializePipelines()
 		debugPipelines[i] = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
 			ComputePipelineDesc{ .cs = shader, .nodeMask = 0, }
 		));
-
-		debugDispatchHelpers[i].initialize(device);
 
 		delete shader;
 	}
@@ -631,8 +616,6 @@ void PathTracingWavefrontKernel::executeDebugVisualization(RenderCommandList* co
 			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, escapedPathPool.counterBuffer.get() },
 			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, nextPathPool.buffer.get() },
 			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, nextPathPool.counterBuffer.get() },
-			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, debugDispatchHelpers[0].getCommandBuffer() },
-			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, debugDispatchHelpers[1].getCommandBuffer() },
 		};
 		TextureBarrierAuto textureBarriers[] = {
 			TextureBarrierAuto::toUnorderedAccess(outTexture, EBarrierSync::COMPUTE_SHADING),
@@ -640,40 +623,12 @@ void PathTracingWavefrontKernel::executeDebugVisualization(RenderCommandList* co
 		commandList->barrierAuto(_countof(bufferBarriers), bufferBarriers, _countof(textureBarriers), textureBarriers, 0, nullptr);
 	}
 
-	// Prepare indirect dispatch
-	{
-		DescriptorIndexTracker tracker{};
-
-		ShaderParameterTable SPT{};
-		SPT.structuredBuffer("pathPoolCounterBuffer", escapedPathPool.counterBufferSRV.get());
-		SPT.rwStructuredBuffer("rwDispatchCommandBuffer", debugDispatchHelpers[0].getCommandBufferUAV());
-
-		const uint32 requiredDescriptors = 2 * SPT.totalDescriptors(); // dispatch twice, so (* 2)
-		DescriptorHeap* volatileHeap = prepareDebugPassDescriptor.resizeDescriptorHeap(currFrame, requiredDescriptors);
-		ComputePipelineState* pipelineState = prepareDebugPipeline.get();
-
-		commandList->setComputePipelineState(pipelineState);
-
-		commandList->bindComputeShaderParameters(pipelineState, &SPT, volatileHeap, &tracker);
-		commandList->dispatchCompute(1, 1, 1);
-
-		SPT = ShaderParameterTable{};
-		SPT.structuredBuffer("pathPoolCounterBuffer", nextPathPool.counterBufferSRV.get());
-		SPT.rwStructuredBuffer("rwDispatchCommandBuffer", debugDispatchHelpers[1].getCommandBufferUAV());
-
-		commandList->bindComputeShaderParameters(pipelineState, &SPT, volatileHeap, &tracker);
-		commandList->dispatchCompute(1, 1, 1);
-
-		GlobalBarrier globalBarrier = {
-			EBarrierSync::COMPUTE_SHADING, EBarrierSync::COMPUTE_SHADING,
-			EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::UNORDERED_ACCESS,
-		};
-		commandList->barrierAuto(0, nullptr, 0, nullptr, 1, &globalBarrier);
-	}
-
 	for (uint32 i = 0; i < 2; ++i)
 	{
 		const auto& pool = (i == 0) ? escapedPathPool : nextPathPool;
+
+		passInput.indirectDispatchHelper->prepareIndirectDispatchX(
+			commandList, frameInfo, pool.counterBuffer.get(), pool.counterBufferSRV.get(), 64);
 
 		ShaderParameterTable SPT{};
 		SPT.structuredBuffer("pathPoolBuffer", pool.bufferSRV.get());
@@ -686,7 +641,7 @@ void PathTracingWavefrontKernel::executeDebugVisualization(RenderCommandList* co
 		commandList->setComputePipelineState(pipelineState);
 		commandList->bindComputeShaderParameters(pipelineState, &SPT, volatileHeap);
 		
-		debugDispatchHelpers[i].dispatchIndirect(commandList);
+		passInput.indirectDispatchHelper->executeIndirectDispatch(commandList);
 
 		GlobalBarrier globalBarrier = {
 			EBarrierSync::COMPUTE_SHADING, EBarrierSync::COMPUTE_SHADING,

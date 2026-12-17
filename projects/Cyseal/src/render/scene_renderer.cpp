@@ -19,6 +19,7 @@
 #include "render/static_mesh.h"
 #include "render/instanced_static_mesh.h"
 #include "render/util/clear_resource_pass.h"
+#include "render/util/indirect_dispatch_helper.h"
 #include "render/gpu_scene.h"
 #include "render/gpu_culling.h"
 #include "render/svgf_pass.h"
@@ -46,9 +47,10 @@
 
 #include <thread>
 
-#define SCENE_UNIFORM_MEMORY_POOL_SIZE (64 * 1024) // 64 KiB
-#define MAX_BLIT_OPERATIONS            64 // Set large enough for all passes. (for present, actual count: 2 if frame generation is enabled, 1 otherwise)
-#define AVG_FRAME_TIME_WINDOW_SIZE     16
+#define SCENE_UNIFORM_MEMORY_POOL_SIZE             (64 * 1024) // 64 KiB
+#define MAX_BLIT_OPERATIONS                        64 // Set large enough for all passes. (for present, actual count: 2 if frame generation is enabled, 1 otherwise)
+#define MAX_INDIRECT_DISPATCH_HELPER_OPERATIONS    128 // Set large enough for all passes.
+#define AVG_FRAME_TIME_WINDOW_SIZE                 16
 
 static uint32 fullMipCount(uint32 width, uint32 height)
 {
@@ -107,6 +109,7 @@ void SceneRenderer::initialize(RenderDevice* renderDevice)
 	// Render passes
 	{
 		sceneRenderPasses.push_back(clearResourcePass = new(EMemoryTag::Renderer) ClearResourcePass);
+		sceneRenderPasses.push_back(indirectDispatchHelper = new(EMemoryTag::Renderer) IndirectDispatchHelper);
 		sceneRenderPasses.push_back(gpuScene = new(EMemoryTag::Renderer) GPUScene);
 		sceneRenderPasses.push_back(gpuCulling = new(EMemoryTag::Renderer) GPUCulling);
 		sceneRenderPasses.push_back(svgfPass = new(EMemoryTag::Renderer) SVGFPass);
@@ -133,6 +136,7 @@ void SceneRenderer::initialize(RenderDevice* renderDevice)
 		const uint32 kMaxCullOperations = 2 * (uint32)MaterialShaderDatabase::get().totalPipelineCount();
 
 		clearResourcePass->initialize(renderDevice);
+		indirectDispatchHelper->initialize(renderDevice, MAX_INDIRECT_DISPATCH_HELPER_OPERATIONS);
 		gpuScene->initialize(renderDevice);
 		gpuCulling->initialize(renderDevice, kMaxCullOperations);
 		svgfPass->initialize(renderDevice);
@@ -263,6 +267,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 	const bool bRenderFrameGeneration = renderOptions.bGenerateFrame && !bRenderPathTracing && bRenderToBackbuffer;
 
 	clearResourcePass->resetPerFrameResources(frameInfo);
+	indirectDispatchHelper->resetPerFrameResources(frameInfo);
 	svgfPass->resetPerFrameResources(frameInfo);
 	finalBlitPass->resetPerFrameResources(frameInfo);
 
@@ -568,26 +573,27 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 		if (bRenderPathTracing && !keepDenoisingResult)
 		{
 			PathTracingInput passInput{
-				.scene                 = scene,
-				.camera                = camera,
-				.mode                  = renderOptions.pathTracing,
-				.kernel                = renderOptions.pathTracingKernel,
-				.randomSeed            = renderOptions.pathTracingRandomSeed,
-				.bCameraHasMoved       = renderOptions.bCameraHasMoved,
-				.sceneWidth            = sceneWidth,
-				.sceneHeight           = sceneHeight,
-				.gpuScene              = gpuScene,
-				.svgfPass              = svgfPass,
-				.raytracingScene       = accelStructure.get(),
-				.sceneUniformBuffer    = sceneUniformCBV,
-				.sceneColorTexture     = RT_pathTracing.get(),
-				.sceneColorUAV         = pathTracingUAV.get(),
-				.sceneColorRTV         = pathTracingRTV.get(),
-				.sceneDepthSRV         = sceneDepthSRV.get(),
-				.prevSceneDepthSRV     = prevSceneDepthSRV.get(),
-				.velocityMapSRV        = velocityMapSRV.get(),
-				.gbufferSRVs           = { currentGBufferSRV0, currentGBufferSRV1, currentGBufferSRV2 },
-				.skyboxSRV             = skyboxSRV.get(),
+				.scene                  = scene,
+				.camera                 = camera,
+				.mode                   = renderOptions.pathTracing,
+				.kernel                 = renderOptions.pathTracingKernel,
+				.randomSeed             = renderOptions.pathTracingRandomSeed,
+				.bCameraHasMoved        = renderOptions.bCameraHasMoved,
+				.sceneWidth             = sceneWidth,
+				.sceneHeight            = sceneHeight,
+				.gpuScene               = gpuScene,
+				.svgfPass               = svgfPass,
+				.indirectDispatchHelper = indirectDispatchHelper,
+				.raytracingScene        = accelStructure.get(),
+				.sceneUniformBuffer     = sceneUniformCBV,
+				.sceneColorTexture      = RT_pathTracing.get(),
+				.sceneColorUAV          = pathTracingUAV.get(),
+				.sceneColorRTV          = pathTracingRTV.get(),
+				.sceneDepthSRV          = sceneDepthSRV.get(),
+				.prevSceneDepthSRV      = prevSceneDepthSRV.get(),
+				.velocityMapSRV         = velocityMapSRV.get(),
+				.gbufferSRVs            = { currentGBufferSRV0, currentGBufferSRV1, currentGBufferSRV2 },
+				.skyboxSRV              = skyboxSRV.get(),
 			};
 			pathTracingPass->renderPathTracing(commandList, frameInfo, passInput);
 		}

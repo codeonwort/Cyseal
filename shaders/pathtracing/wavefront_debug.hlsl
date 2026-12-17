@@ -1,5 +1,4 @@
 #include "../common.hlsl"
-#include "../indirect_arguments.hlsl"
 #include "wavefront_common.hlsl"
 
 #define PATH_POOL_TYPE_ESCAPED    1
@@ -8,24 +7,10 @@
 StructuredBuffer<wavefront::RayPath>         pathPoolBuffer;
 Buffer<uint>                                 pathPoolCounterBuffer;
 
-RWStructuredBuffer<D3D12_DISPATCH_ARGUMENTS> rwDispatchCommandBuffer;
 RWTexture2D<float4>                          rwColorTexture;
 
 // ---------------------------------------------------------
 // Shader stages
-
-[numthreads(1, 1, 1)]
-void prepareDispatchCS()
-{
-	uint counter = pathPoolCounterBuffer.Load(0);
-	
-	D3D12_DISPATCH_ARGUMENTS desc;
-	desc.ThreadGroupCountX = (counter + 63) / 64;
-	desc.ThreadGroupCountY = 1;
-	desc.ThreadGroupCountZ = 1;
-	
-	rwDispatchCommandBuffer[0] = desc;
-}
 
 [numthreads(64, 1, 1)]
 void mainCS(uint3 tid : SV_DispatchThreadID)

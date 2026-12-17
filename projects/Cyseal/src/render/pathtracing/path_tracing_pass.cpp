@@ -218,19 +218,20 @@ PathTracingWavefrontKernel::PassOutput PathTracingPass::executeWavefrontKernel(R
 
 	PathTracingWavefrontKernel::PassInput wavefrontKernelPassInput
 	{
-		.scene              = passInput.scene,
-		.gpuScene           = passInput.gpuScene,
-		.raytracingScene    = passInput.raytracingScene,
-		.renderTargetWidth  = passInput.sceneWidth,
-		.renderTargetHeight = passInput.sceneHeight,
-		.randomSeed         = passInput.randomSeed,
-		.sceneUniformBuffer = passInput.sceneUniformBuffer,
-		.sceneDepthSRV      = passInput.sceneDepthSRV,
-		.skyboxSRV          = passInput.skyboxSRV,
-		.raytracingTextures = { raytracingTextures[0].get(), raytracingTextures[1].get() },
-		.raytracingUAVs     = { raytracingUAVs[0].get(), raytracingUAVs[1].get() },
-		.sceneColorTexture  = passInput.sceneColorTexture,
-		.sceneColorUAV      = passInput.sceneColorUAV,
+		.scene                  = passInput.scene,
+		.gpuScene               = passInput.gpuScene,
+		.indirectDispatchHelper = passInput.indirectDispatchHelper,
+		.raytracingScene        = passInput.raytracingScene,
+		.renderTargetWidth      = passInput.sceneWidth,
+		.renderTargetHeight     = passInput.sceneHeight,
+		.randomSeed             = passInput.randomSeed,
+		.sceneUniformBuffer     = passInput.sceneUniformBuffer,
+		.sceneDepthSRV          = passInput.sceneDepthSRV,
+		.skyboxSRV              = passInput.skyboxSRV,
+		.raytracingTextures     = { raytracingTextures[0].get(), raytracingTextures[1].get() },
+		.raytracingUAVs         = { raytracingUAVs[0].get(), raytracingUAVs[1].get() },
+		.sceneColorTexture      = passInput.sceneColorTexture,
+		.sceneColorUAV          = passInput.sceneColorUAV,
 	};
 
 	return wavefrontKernel.executeKernel(commandList, frameInfo, wavefrontKernelPassInput);

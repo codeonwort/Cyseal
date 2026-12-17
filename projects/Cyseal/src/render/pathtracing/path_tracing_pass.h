@@ -17,6 +17,7 @@
 
 class SceneProxy;
 class Camera;
+class IndirectDispatchHelper;
 
 struct PathTracingInput
 {
@@ -32,6 +33,7 @@ struct PathTracingInput
 
 	class GPUScene*            gpuScene;
 	class SVGFPass*            svgfPass;
+	IndirectDispatchHelper*    indirectDispatchHelper;
 
 	AccelerationStructure*     raytracingScene;
 	ConstantBufferView*        sceneUniformBuffer;
