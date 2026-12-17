@@ -127,6 +127,9 @@
     <FxCompile Include="..\..\shaders\util\indirect_dispatch_helper.hlsl">
       <Filter>util</Filter>
     </FxCompile>
+    <FxCompile Include="..\..\shaders\pathtracing\wavefront_eval_material.hlsl">
+      <Filter>pathtracing</Filter>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="amd">

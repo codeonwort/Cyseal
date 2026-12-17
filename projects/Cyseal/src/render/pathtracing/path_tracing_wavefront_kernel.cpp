@@ -82,6 +82,14 @@ namespace IntersectClosest
 	static_assert(sizeof(HitGroupPushConstants) % 4 == 0);
 }
 
+namespace EvalMaterial
+{
+	struct PassUniform
+	{
+		uint32 pad0;
+	};
+}
+
 static StaticSamplerDesc getAlbedoSamplerDesc()
 {
 	return StaticSamplerDesc{
@@ -150,6 +158,7 @@ PathTracingWavefrontKernel::PassOutput PathTracingWavefrontKernel::executeKernel
 {
 	executeNewPathKernel(commandList, frameInfo, passInput);
 	executeIntersectClosestKernel(commandList, frameInfo, passInput);
+	executeEvalMaterialKernel(commandList, frameInfo, passInput);
 	executeDebugVisualization(commandList, frameInfo, passInput);
 
 	return PathTracingWavefrontKernel::PassOutput{
@@ -291,8 +300,19 @@ void PathTracingWavefrontKernel::initializePipelines()
 		delete missShader;
 	}
 
+	// evalMaterialKernelPipeline
 	{
-		// #wip: materialKernelPipeline
+		evalMaterialPassDescriptor.initialize(L"PathTracing_Wavefront_EvalMaterial", MAX_FRAMES_IN_FLIGHT, sizeof(EvalMaterial::PassUniform));
+
+		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "PathTracing_Wavefront_EvalMaterialCS");
+		shader->declarePushConstants();
+		shader->loadFromFile(L"pathtracing/wavefront_eval_material.hlsl", "mainCS");
+
+		evalMaterialKernelPipeline = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
+			ComputePipelineDesc{ .cs = shader, .nodeMask = 0, }
+		));
+
+		delete shader;
 	}
 
 	// debugPipelines
@@ -597,6 +617,13 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 		};
 		commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
 	}
+}
+
+void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput)
+{
+	SCOPED_DRAW_EVENT(commandList, EvalMaterialKernel);
+
+	// #wip: Implement executeEvalMaterialKernel().
 }
 
 void PathTracingWavefrontKernel::executeDebugVisualization(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput)

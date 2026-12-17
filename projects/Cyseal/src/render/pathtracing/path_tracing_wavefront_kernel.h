@@ -57,6 +57,7 @@ private:
 	void initializePathPoolResources(PathPoolResources* resources, uint32 maxPathCount, const wchar_t* bufferDebugName, const wchar_t* counterBufferDebugName);
 	void executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeIntersectClosestKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
+	void executeEvalMaterialKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeDebugVisualization(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 
 private:
@@ -93,6 +94,11 @@ private:
 	UniquePtr<RaytracingShaderTable>         intersectClosestMissShaderTable;
 	BufferedUniquePtr<RaytracingShaderTable> intersectClosestHitGroupShaderTable;
 	std::vector<uint32>                      intersectClosestTotalHitGroupShaderRecord;
+
+	// EvalMaterial kernel
+
+	UniquePtr<ComputePipelineState>          evalMaterialKernelPipeline;
+	VolatileDescriptorHelper                 evalMaterialPassDescriptor;
 
 	// Debug visualization
 
