@@ -103,8 +103,8 @@ private:
 
 	// EvalMaterial kernel
 
-	UniquePtr<ComputePipelineState>          evalMaterialKernelPipeline;
-	VolatileDescriptorHelper                 evalMaterialPassDescriptor;
+	UniquePtr<ComputePipelineState>          evalMaterialKernelPipelines[(uint32)EMaterialId::kLast];
+	VolatileDescriptorHelper                 evalMaterialPassDescriptors[(uint32)EMaterialId::kLast];
 
 	// Debug visualization
 

@@ -1,5 +1,12 @@
 #include "../common.hlsl"
+#include "../material_eval.hlsl"
 #include "wavefront_common.hlsl"
+
+#define NUM_THREADS 64
+
+#if !defined(EVAL_MATERIAL_ID)
+	#error EVAL_MATERIAL_ID is undefined
+#endif
 
 struct PassUniform
 {
@@ -14,7 +21,7 @@ Buffer<uint>                               pathPoolCounterBuffer;
 // ---------------------------------------------------------
 // Shader stages
 
-[numthreads(8, 8, 1)]
+[numthreads(NUM_THREADS, 1, 1)]
 void mainCS(uint3 tid : SV_DispatchThreadID)
 {
 	uint pathIx = tid.x;

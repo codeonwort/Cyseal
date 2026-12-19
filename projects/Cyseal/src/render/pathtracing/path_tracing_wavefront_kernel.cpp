@@ -324,14 +324,18 @@ void PathTracingWavefrontKernel::initializePipelines()
 	}
 
 	// evalMaterialKernelPipeline
+	for (uint32 i = 0; i < (uint32)EMaterialId::kLast; ++i)
 	{
-		evalMaterialPassDescriptor.initialize(L"PathTracing_Wavefront_EvalMaterial", MAX_FRAMES_IN_FLIGHT, sizeof(EvalMaterial::PassUniform));
+		const uint32 materialID = (uint32)EMaterialId::kFirst + i;
+		const std::wstring EVAL_MATERIAL_ID = L"EVAL_MATERIAL_ID=" + std::to_wstring(materialID);
+
+		evalMaterialPassDescriptors[i].initialize(L"PathTracing_Wavefront_EvalMaterial", MAX_FRAMES_IN_FLIGHT, sizeof(EvalMaterial::PassUniform));
 
 		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "PathTracing_Wavefront_EvalMaterialCS");
 		shader->declarePushConstants();
-		shader->loadFromFile(L"pathtracing/wavefront_eval_material.hlsl", "mainCS");
+		shader->loadFromFile(L"pathtracing/wavefront_eval_material.hlsl", "mainCS", { EVAL_MATERIAL_ID });
 
-		evalMaterialKernelPipeline = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
+		evalMaterialKernelPipelines[i] = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
 			ComputePipelineDesc{ .cs = shader, .nodeMask = 0, }
 		));
 
@@ -690,36 +694,38 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 	const uint32 currFrame = frameInfo.frameID % 2;
 	const uint32 prevFrame = (frameInfo.frameID + 1) % 2;
 
-	// #wip: execute kernel per material type
 #if 0
 	std::vector<BufferBarrierAuto> bufferBarriers;
-	for (uint32 i = 0; i <= (uint32)EMaterialId::kLast; ++i)
+	for (uint32 i = 0; i < (uint32)EMaterialId::kLast; ++i)
 	{
-		bufferBarriers.push_back({ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, nextPathPools[i].buffer.get() });
-		bufferBarriers.push_back({ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, nextPathPools[i].counterBuffer.get() });
+		bufferBarriers.push_back({ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, nextPathPools.buffers.at(i) });
+		bufferBarriers.push_back({ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, nextPathPools.counterBuffers.at(i) });
 	}
 	commandList->barrierAuto((uint32)bufferBarriers.size(), bufferBarriers.data(), 0, nullptr, 0, nullptr);
 
-	passInput.indirectDispatchHelper->prepareIndirectDispatchX(
-		commandList, frameInfo, nextPathPool.counterBuffer.get(), nextPathPool.counterBufferSRV.get(), 64);
+	for (uint32 i = 0; i < (uint32)EMaterialId::kLast; ++i)
+	{
+		passInput.indirectDispatchHelper->prepareIndirectDispatchX(
+			commandList, frameInfo, nextPathPools.counterBuffers.at(i), nextPathPools.counterBufferSRVs.at(i), 64);
 
-	ShaderParameterTable SPT{};
-	SPT.structuredBuffer("pathPoolBuffer", nextPathPool.bufferSRV.get());
-	SPT.structuredBuffer("pathPoolCounterBuffer", nextPathPool.counterBufferSRV.get());
+		ShaderParameterTable SPT{};
+		SPT.structuredBuffer("pathPoolBuffer", nextPathPools.bufferSRVs.at(i));
+		SPT.structuredBuffer("pathPoolCounterBuffer", nextPathPools.counterBufferSRVs.at(i));
 
-	DescriptorHeap* volatileHeap = evalMaterialPassDescriptor.resizeDescriptorHeap(currFrame, SPT.totalDescriptors());
-	ComputePipelineState* pipelineState = evalMaterialKernelPipeline.get();
+		DescriptorHeap* volatileHeap = evalMaterialPassDescriptors[i].resizeDescriptorHeap(currFrame, SPT.totalDescriptors());
+		ComputePipelineState* pipelineState = evalMaterialKernelPipelines[i].get();
 
-	commandList->setComputePipelineState(pipelineState);
-	commandList->bindComputeShaderParameters(pipelineState, &SPT, volatileHeap);
+		commandList->setComputePipelineState(pipelineState);
+		commandList->bindComputeShaderParameters(pipelineState, &SPT, volatileHeap);
 
-	passInput.indirectDispatchHelper->executeIndirectDispatch(commandList);
+		passInput.indirectDispatchHelper->executeIndirectDispatch(commandList);
 
-	GlobalBarrier globalBarrier = {
-		EBarrierSync::COMPUTE_SHADING, EBarrierSync::COMPUTE_SHADING,
-		EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::UNORDERED_ACCESS,
-	};
-	commandList->barrierAuto(0, nullptr, 0, nullptr, 1, &globalBarrier);
+		GlobalBarrier globalBarrier = {
+			EBarrierSync::COMPUTE_SHADING, EBarrierSync::COMPUTE_SHADING,
+			EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::UNORDERED_ACCESS,
+		};
+		commandList->barrierAuto(0, nullptr, 0, nullptr, 1, &globalBarrier);
+	}
 #endif
 }
 
