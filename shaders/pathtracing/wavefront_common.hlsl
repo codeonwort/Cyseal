@@ -18,6 +18,9 @@ namespace wavefront
 		
 		float3   indirectLighting;
 		uint     imageCoordY;
+		
+		uint     materialID;
+		uint3    _pad0;
 	};
 
 	// Return a random direction given u0, u1 in [0, 1)

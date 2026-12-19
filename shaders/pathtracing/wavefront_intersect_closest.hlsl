@@ -63,15 +63,15 @@ ByteAddressBuffer                      materialBuffer           : register(t5, s
 TextureCube                            skyboxTexture            : register(t6, space0);
 Texture2D                              sceneDepthTexture        : register(t7, space0);
 
-StructuredBuffer<wavefront::RayPath>   pathPoolBuffer                 : register(t0, space1);
-Buffer<uint>                           pathPoolCounterBuffer          : register(t1, space1);
-RWStructuredBuffer<wavefront::RayPath> rwNextPathPoolBuffer           : register(u0, space1);
-RWBuffer<uint>                         rwNextPathPoolCounterBuffer    : register(u1, space1);
-RWStructuredBuffer<wavefront::RayPath> rwEscapedPathPoolBuffer        : register(u2, space1);
-RWBuffer<uint>                         rwEscapedPathPoolCounterBuffer : register(u3, space1);
+StructuredBuffer<wavefront::RayPath>   pathPoolBuffer                                  : register(t0, space1);
+Buffer<uint>                           pathPoolCounterBuffer                           : register(t1, space1);
+RWStructuredBuffer<wavefront::RayPath> rwEscapedPathPoolBuffer                         : register(u0, space1);
+RWBuffer<uint>                         rwEscapedPathPoolCounterBuffer                  : register(u1, space1);
+RWStructuredBuffer<wavefront::RayPath> rwNextPathPoolBuffers[MATERIAL_ID_COUNT]        : register(u0, space2);
+RWBuffer<uint>                         rwNextPathPoolCounterBuffers[MATERIAL_ID_COUNT] : register(u0, space3);
 
 // Material binding
-Texture2D bindlessTextures[MAX_BINDLESS_TEXTURES] : register(t0, space2); // bindless in another space
+Texture2D bindlessTextures[MAX_BINDLESS_TEXTURES] : register(t0, space4); // bindless in another space
 
 SamplerState albedoSampler : register(s0, space0);
 SamplerState skyboxSampler : register(s1, space0);
@@ -173,11 +173,14 @@ void MainRaygen()
 		wavefront::RayPath nextPath = rayPath;
 		nextPath.positionWS = hitPayload.hitTime * rayDesc.Direction + rayDesc.Origin;
 		nextPath.directionWS = hitPayload.surfaceNormal;
+		nextPath.materialID = hitPayload.materialID;
 		nextPath.pathLength += 1;
 		
-		uint ix;
-		InterlockedAdd(rwNextPathPoolCounterBuffer[0], 1, ix);
-		rwNextPathPoolBuffer[ix] = nextPath;
+		uint queueIx = hitPayload.materialID - 1; // Valid materialID starts from 1.
+		
+		uint nextPathIx;
+		InterlockedAdd(rwNextPathPoolCounterBuffers[queueIx][0], 1, nextPathIx);
+		rwNextPathPoolBuffers[queueIx][nextPathIx] = nextPath;
 	}
 
 #if 0

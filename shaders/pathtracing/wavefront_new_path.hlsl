@@ -76,6 +76,8 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	path.imageCoordX       = texel.x;
 	path.indirectLighting  = float3(0, 0, 0);
 	path.imageCoordY       = texel.y;
+	path.materialID        = MATERIAL_ID_NONE;
+	path._pad0             = 0;
 	
 	uint ix;
 	InterlockedAdd(rwPathPoolCounterBuffer[0], 1, ix);

@@ -3,6 +3,7 @@
 #include "core/cymath.h"
 #include "core/smart_pointer.h"
 #include "rhi/pipeline_state.h"
+#include "render/material.h"
 #include "render/util/volatile_descriptor.h"
 
 class SceneProxy;
@@ -42,19 +43,24 @@ public:
 	PassOutput executeKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 
 private:
+	// Guarantees that each SRVs and UAVs are consecutive in the descriptor heap,
+	// so that they can be bound to SPT as an array of buffer.
 	struct PathPoolResources
 	{
-		UniquePtr<Buffer>                    buffer;
-		UniquePtr<ShaderResourceView>        bufferSRV;
-		UniquePtr<UnorderedAccessView>       bufferUAV;
-		UniquePtr<Buffer>                    counterBuffer;
-		UniquePtr<ShaderResourceView>        counterBufferSRV;
-		UniquePtr<UnorderedAccessView>       counterBufferUAV;
+		uint32                            arrayLength;
+		std::vector<Buffer*>              buffers;
+		std::vector<ShaderResourceView*>  bufferSRVs;
+		std::vector<UnorderedAccessView*> bufferUAVs;
+		std::vector<Buffer*>              counterBuffers;
+		std::vector<ShaderResourceView*>  counterBufferSRVs;
+		std::vector<UnorderedAccessView*> counterBufferUAVs;
+
+		~PathPoolResources();
 	};
 
 	void initializePipelines();
 	void initializeResources();
-	void initializePathPoolResources(PathPoolResources* resources, uint32 maxPathCount, const wchar_t* bufferDebugName, const wchar_t* counterBufferDebugName);
+	void initializePathPoolResources(PathPoolResources* resources, uint32 arrayLength, uint32 maxPathCount, const wchar_t* bufferDebugName, const wchar_t* counterBufferDebugName);
 	void executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeIntersectClosestKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeEvalMaterialKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
@@ -65,6 +71,10 @@ private:
 
 	RNGInt<uint32>                           sobolSeedRng;
 
+	PathPoolResources                        pathPool;
+	PathPoolResources                        escapedPathPool;
+	PathPoolResources                        nextPathPools;
+
 	// Logic kernel
 
 	UniquePtr<ComputePipelineState>          logicKernelPipeline;
@@ -74,10 +84,6 @@ private:
 
 	UniquePtr<ComputePipelineState>          newPathKernelPipeline;
 	VolatileDescriptorHelper                 newPathPassDescriptor;
-
-	PathPoolResources                        pathPool;
-	PathPoolResources                        nextPathPool;
-	PathPoolResources                        escapedPathPool;
 
 	// IntersectClosest kernel
 
