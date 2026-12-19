@@ -13,10 +13,17 @@ struct PassUniform
 	uint pad0;
 };
 
-ConstantBuffer<SceneUniform>               sceneUniform;
-ConstantBuffer<PassUniform>                passUniform;
-StructuredBuffer<wavefront::RayPath>       pathPoolBuffer;
-Buffer<uint>                               pathPoolCounterBuffer;
+ConstantBuffer<SceneUniform>                sceneUniform;
+ConstantBuffer<PassUniform>                 passUniform;
+StructuredBuffer<wavefront::SurfaceHitInfo> pathPoolBuffer;
+Buffer<uint>                                pathPoolCounterBuffer;
+StructuredBuffer<GPUSceneTransform>         transformBuffer;
+ByteAddressBuffer                           materialBuffer;
+
+// Material textures
+Texture2D bindlessTextures[MAX_BINDLESS_TEXTURES] : register(t0, space1);
+
+SamplerState albedoSampler : register(s0, space0);
 
 // ---------------------------------------------------------
 // Shader stages
@@ -31,5 +38,28 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 		return;
 	}
 
-	//
+	wavefront::SurfaceHitInfo surfaceInfo = pathPoolBuffer.Load(pathIx);
+	GPUSceneTransform transform = transformBuffer.Load(surfaceInfo.transformIndex);
+	
+	MaterialEvalInput materialInput;
+	materialInput.texcoord             = surfaceInfo.texcoord;
+	materialInput.materialBuffer       = materialBuffer;
+	materialInput.materialBufferOffset = surfaceInfo.materialBufferOffset;
+	materialInput.bindlessTextures     = bindlessTextures;
+	materialInput.albedoSampler        = albedoSampler;
+	
+	MaterialOutput_DefaultLit material;
+#if EVAL_MATERIAL_ID == MATERIAL_ID_DEFAULT_LIT
+	material = evaluateMaterial_1(materialInput);
+#elif EVAL_MATERIAL_ID == MATERIAL_ID_GLASS
+	material = evaluateMaterial_2(materialInput);
+#elif EVAL_MATERIAL_ID == MATERIAL_ID_TEMP_COMPLEX
+	material = evaluateMaterial_3(materialInput);
+#else
+	#error Invalid material ID
+#endif
+	
+	float3 normalWS = applyNormalMap(surfaceInfo.normalWS, surfaceInfo.tangentWS, material.normalMap, transform.localToWorld);
+	
+	// #wip: Sample incoming direction basd on material properties
 }

@@ -1,12 +1,17 @@
 #include "../common.hlsl"
+#include "../material_eval.hlsl"
 #include "wavefront_common.hlsl"
 
 #define PATH_POOL_TYPE_ESCAPED    1
 #define PATH_POOL_TYPE_NEXT       2
 
+#if PATH_POOL_TYPE == PATH_POOL_TYPE_ESCAPED
 StructuredBuffer<wavefront::RayPath>         pathPoolBuffer;
+#elif PATH_POOL_TYPE == PATH_POOL_TYPE_NEXT
+StructuredBuffer<wavefront::SurfaceHitInfo>  pathPoolBuffer;
+#endif
 Buffer<uint>                                 pathPoolCounterBuffer;
-
+ByteAddressBuffer                            materialBuffer;
 RWTexture2D<float4>                          rwColorTexture;
 
 // ---------------------------------------------------------
@@ -29,14 +34,20 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	{
 		return;
 	}
-
+	
+#if PATH_POOL_TYPE == PATH_POOL_TYPE_ESCAPED
 	wavefront::RayPath path = pathPoolBuffer.Load(pathIx);
 	uint2 coord = uint2(path.imageCoordX, path.imageCoordY);
 	
-#if PATH_POOL_TYPE == PATH_POOL_TYPE_ESCAPED
 	rwColorTexture[coord] = float4(path.indirectLighting, 1);
 #elif PATH_POOL_TYPE == PATH_POOL_TYPE_NEXT
-	//rwColorTexture[coord] = float4(0.5 + 0.5 * path.directionWS, 1);
-	rwColorTexture[coord] = float4(materialIdToRandomColor(path.materialID), 1);
+	wavefront::SurfaceHitInfo surfaceInfo = pathPoolBuffer.Load(pathIx);
+	uint2 coord = surfaceInfo.imageCoord;
+	
+	MaterialCommonHeader materialHeader = materialBuffer.Load<MaterialCommonHeader>(surfaceInfo.materialBufferOffset);
+	uint materialID = materialHeader.materialID;
+	
+	rwColorTexture[coord] = float4(0.5 + 0.5 * surfaceInfo.normalWS, 1);
+	//rwColorTexture[coord] = float4(materialIdToRandomColor(materialID), 1);
 #endif
 }

@@ -18,9 +18,20 @@ namespace wavefront
 		
 		float3   indirectLighting;
 		uint     imageCoordY;
-		
-		uint     materialID;
-		uint3    _pad0;
+	};
+	
+	// Info passed from IntersectClosest kernel to EvalMaterial kernel.
+	struct SurfaceHitInfo
+	{
+		float3 positionWS;
+		uint   materialBufferOffset;
+		float3 normalWS;
+		uint   transformIndex;
+		float4 tangentWS;
+		float2 texcoord;
+		uint2  imageCoord;
+		uint   currentPathLength;
+		uint3  _pad0;
 	};
 
 	// Return a random direction given u0, u1 in [0, 1)

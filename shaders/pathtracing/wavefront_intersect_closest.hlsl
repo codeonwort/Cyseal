@@ -32,21 +32,18 @@ struct HitGroupPushConstants
 // #todo-raytracing: For triangle primitives only. Need to support user-defined attrib for procedural primitives.
 typedef BuiltInTriangleIntersectionAttributes IntersectionAttributes;
 
-// Should match with path_tracing_wavefront_kernel.cpp
+// Should match with IntersectClosest::RayPayload in path_tracing_wavefront_kernel.cpp
 struct [raypayload] RayPayload
 {
-	float3 surfaceNormal     : read(caller) : write(closesthit, miss);
-	float  roughness         : read(caller) : write(closesthit, miss);
-	float3 albedo            : read(caller) : write(closesthit, miss);
-	float  hitTime           : read(caller) : write(closesthit, miss);
-	float3 emission          : read(caller) : write(closesthit, miss);
-	uint   objectID          : read(caller) : write(closesthit, miss);
-	float  metalMask         : read(caller) : write(closesthit, miss);
-	uint   materialID        : read(caller) : write(closesthit, miss);
-	float  indexOfRefraction : read(caller) : write(closesthit, miss);
-	uint   _pad0             : read()       : write();
-	float3 transmittance     : read(caller) : write(closesthit, miss);
-	uint   _pad1             : read()       : write();
+	float3 surfaceNormal        : read(caller) : write(closesthit, miss);
+	float  hitTime              : read(caller) : write(closesthit, miss);
+	float4 surfaceTangent       : read(caller) : write(closesthit, miss);
+	float2 texcoord             : read(caller) : write(closesthit, miss);
+	uint   objectID             : read(caller) : write(closesthit, miss);
+	uint   materialID           : read(caller) : write(closesthit, miss);
+	uint   materialBufferOffset : read(caller) : write(closesthit, miss);
+	uint   transformIndex       : read(caller) : write(closesthit, miss);
+	uint2  _pad0                : read()       : write();
 };
 
 // ---------------------------------------------------------
@@ -61,21 +58,15 @@ StructuredBuffer<GPUSceneItem>         gpuSceneBuffer           : register(t3, s
 StructuredBuffer<GPUSceneTransform>    transformBuffer          : register(t4, space0);
 ByteAddressBuffer                      materialBuffer           : register(t5, space0);
 TextureCube                            skyboxTexture            : register(t6, space0);
-Texture2D                              sceneDepthTexture        : register(t7, space0);
 
-StructuredBuffer<wavefront::RayPath>   pathPoolBuffer                                  : register(t0, space1);
-Buffer<uint>                           pathPoolCounterBuffer                           : register(t1, space1);
-RWStructuredBuffer<wavefront::RayPath> rwEscapedPathPoolBuffer                         : register(u0, space1);
-RWBuffer<uint>                         rwEscapedPathPoolCounterBuffer                  : register(u1, space1);
-RWStructuredBuffer<wavefront::RayPath> rwNextPathPoolBuffers[MATERIAL_ID_COUNT]        : register(u0, space2);
-RWBuffer<uint>                         rwNextPathPoolCounterBuffers[MATERIAL_ID_COUNT] : register(u0, space3);
+StructuredBuffer<wavefront::RayPath>           pathPoolBuffer                                  : register(t0, space1);
+Buffer<uint>                                   pathPoolCounterBuffer                           : register(t1, space1);
+RWStructuredBuffer<wavefront::RayPath>         rwEscapedPathPoolBuffer                         : register(u0, space1);
+RWBuffer<uint>                                 rwEscapedPathPoolCounterBuffer                  : register(u1, space1);
+RWStructuredBuffer<wavefront:: SurfaceHitInfo> rwNextPathPoolBuffers[MATERIAL_ID_COUNT]        : register(u0, space2);
+RWBuffer<uint>                                 rwNextPathPoolCounterBuffers[MATERIAL_ID_COUNT] : register(u0, space3);
 
-// Material binding
-Texture2D bindlessTextures[MAX_BINDLESS_TEXTURES] : register(t0, space4); // bindless in another space
-
-SamplerState albedoSampler : register(s0, space0);
-SamplerState skyboxSampler : register(s1, space0);
-SamplerState linearSampler : register(s2, space0);
+SamplerState skyboxSampler : register(s0, space0);
 
 // ---------------------------------------------------------
 // Local root signature (closest hit)
@@ -95,16 +86,15 @@ float2 getRandoms(uint2 texel, uint sobolSeed)
 RayPayload createRayPayload()
 {
 	RayPayload payload;
-	payload.surfaceNormal     = float3(0, 0, 0);
-	payload.roughness         = 1.0;
-	payload.albedo            = float3(0, 0, 0);
-	payload.hitTime           = -1.0;
-	payload.emission          = float3(0, 0, 0);
-	payload.objectID          = OBJECT_ID_NONE;
-	payload.metalMask         = 0.0f;
-	payload.materialID        = MATERIAL_ID_NONE;
-	payload.indexOfRefraction = IOR_AIR;
-	payload.transmittance     = float3(0, 0, 0);
+	payload.surfaceNormal        = float3(0, 0, 0);
+	payload.hitTime              = -1.0;
+	payload.surfaceTangent       = float4(0, 0, 0, 0);
+	payload.texcoord             = float2(0, 0);
+	payload.objectID             = OBJECT_ID_NONE;
+	payload.materialID           = MATERIAL_ID_NONE;
+	payload.materialBufferOffset = 0xffffffff;
+	payload.transformIndex       = 0xffffffff;
+	payload._pad0                = 0;
 	return payload;
 }
 
@@ -120,12 +110,6 @@ void MainRaygen()
 	// Draw a path that was generated by NewPath kernel.
 	
 	uint pathIndex = DispatchRaysIndex().x;
-	//uint totalPathCount = pathPoolCounterBuffer.Load(0);
-	//if (pathIndex >= totalPathCount)
-	//{
-	//	return;
-	//}
-	
 	wavefront::RayPath rayPath = pathPoolBuffer.Load(pathIndex);
 	
 	// ---------------------------------------------------------
@@ -156,8 +140,6 @@ void MainRaygen()
 	// ---------------------------------------------------------
 	// Process the raytracing result.
 	
-	// #wip: Write some output in intersectClosest kernel...
-
 	if (hitPayload.objectID == OBJECT_ID_NONE)
 	{
 		wavefront::RayPath escapedPath = rayPath;
@@ -170,82 +152,23 @@ void MainRaygen()
 	}
 	else
 	{
-		wavefront::RayPath nextPath = rayPath;
-		nextPath.positionWS = hitPayload.hitTime * rayDesc.Direction + rayDesc.Origin;
-		nextPath.directionWS = hitPayload.surfaceNormal;
-		nextPath.materialID = hitPayload.materialID;
-		nextPath.pathLength += 1;
+		wavefront::SurfaceHitInfo surfaceInfo;
+		surfaceInfo.positionWS           = hitPayload.hitTime * rayDesc.Direction + rayDesc.Origin;
+		surfaceInfo.materialBufferOffset = hitPayload.materialBufferOffset;
+		surfaceInfo.normalWS             = hitPayload.surfaceNormal;
+		surfaceInfo.transformIndex       = hitPayload.transformIndex;
+		surfaceInfo.tangentWS            = hitPayload.surfaceTangent;
+		surfaceInfo.currentPathLength    = rayPath.pathLength;
+		surfaceInfo.texcoord             = hitPayload.texcoord;
+		surfaceInfo.imageCoord           = uint2(rayPath.imageCoordX, rayPath.imageCoordY);
+		surfaceInfo._pad0                = 0;
 		
 		uint queueIx = hitPayload.materialID - 1; // Valid materialID starts from 1.
 		
 		uint nextPathIx;
 		InterlockedAdd(rwNextPathPoolCounterBuffers[queueIx][0], 1, nextPathIx);
-		rwNextPathPoolBuffers[queueIx][nextPathIx] = nextPath;
+		rwNextPathPoolBuffers[queueIx][nextPathIx] = surfaceInfo;
 	}
-
-#if 0
-	// #todo-pathtracing: Sometimes surfaceNormal is NaN
-	float3 surfaceNormal = hitPayload.surfaceNormal;
-
-	float3 surfacePosition = hitPayload.hitTime * rayDesc.Direction + rayDesc.Origin;
-
-	float3 nextRayOffset = 0;
-	MicrofacetBRDFOutput brdfOutput;
-
-	if (hitPayload.materialID == MATERIAL_ID_DEFAULT_LIT || hitPayload.materialID == MATERIAL_ID_TEMP_COMPLEX)
-	{
-		float2 randoms = getRandoms(targetTexel, pathLen);
-			
-		brdfOutput = hwrt::evaluateDefaultLit(
-			rayDesc.Direction, surfaceNormal,
-			hitPayload.albedo, hitPayload.roughness,
-			hitPayload.metalMask, randoms);
-
-		nextRayOffset = SURFACE_NORMAL_OFFSET * surfaceNormal;
-	}
-	else if (hitPayload.materialID == MATERIAL_ID_GLASS)
-	{
-		brdfOutput = hwrt::evaluateGlass(rayDesc.Direction, surfaceNormal,
-			rayPath.indexOfRefraction, hitPayload.indexOfRefraction, hitPayload.transmittance);
-
-		nextRayOffset = REFRACTION_START_OFFSET * brdfOutput.outRayDir;
-	}
-	
-	// #todo-pathtracing: Sometimes surfaceNormal is NaN so brdfOutput is also NaN.
-	if (microfacetBRDFOutputHasNaN(brdfOutput))
-	{
-		brdfOutput.pdf = 0.0;
-	}
-	
-	if (brdfOutput.pdf <= 0.0)
-	{
-		break;
-	}
-	
-	/*
-	L = Le0 + brdf0 * dot0 * Lr0
-		= Le0 + brdf0 * dot0 * (Le1 + brdf1 * dot1 * Lr1)
-		= Le0 + brdf0 * dot0 * (Le1 + brdf1 * dot1 * (Le2 + brdf2 * dot2 * Lr2))
-		= Le0
-		+ (brdf0 * dot0 * Le1)
-		+ (brdf0 * dot0 * brdf1 * dot1) * Le2
-		+ (brdf0 * dot0 * brdf1 * dot1 * brdf2 * dot2) * Lr2
-		= ...
-	*/
-	float3 inRadiance = traceLightSources(surfacePosition, surfaceNormal);
-	float3 nextMod = modulation * (brdfOutput.diffuseReflectance + brdfOutput.specularReflectance) / brdfOutput.pdf; // cosine-weighted sampling, so no cosine term
-	float3 Li = (modulation * hitPayload.emission) + (nextMod * inRadiance);
-	rayPath.modulation = nextMod;
-	updateTracingResult(tracingResult, Li, pathLen);
-
-	// Construct next ray.
-	
-	rayDesc.Origin = surfacePosition + nextRayOffset;
-	rayDesc.Direction = brdfOutput.outRayDir;
-	
-	rayPath.pathLength += 1;
-	rayPath.indexOfRefraction = hitPayload.indexOfRefraction;
-#endif
 }
 
 [shader("closesthit")]
@@ -255,31 +178,20 @@ void MainClosestHit(inout RayPayload payload, in IntersectionAttributes attr)
 	uint instanceID = InstanceID();
 	GPUSceneItem sceneItem = gpuSceneBuffer.Load(objectID);
 	GPUSceneTransform transform = transformBuffer.Load(sceneItem.transformIndex + instanceID);
+	MaterialCommonHeader materialHeader = materialBuffer.Load<MaterialCommonHeader>(sceneItem.materialBufferOffset);
 
 	hwrt::PrimitiveHitResult hitResult = hwrt::onPrimitiveHit(
 		PrimitiveIndex(), attr.barycentrics, sceneItem, transform, gVertexBuffer, gIndexBuffer);
-
-	MaterialEvalInput materialInput;
-	materialInput.texcoord             = hitResult.texcoord;
-	materialInput.materialBuffer       = materialBuffer;
-	materialInput.materialBufferOffset = sceneItem.materialBufferOffset;
-	materialInput.bindlessTextures     = bindlessTextures;
-	materialInput.albedoSampler        = albedoSampler;
-	MaterialOutput_DefaultLit material = evaluateMaterialUber(materialInput);
-	
-	float3 normalWS = applyNormalMap(hitResult.surfaceNormal, hitResult.surfaceTangent, material.normalMap, transform.localToWorld);
 	
 	// Output payload
-	payload.surfaceNormal     = normalWS;
-	payload.roughness         = material.roughness;
-	payload.albedo            = material.albedo;
-	payload.hitTime           = RayTCurrent();
-	payload.emission          = material.emission;
-	payload.objectID          = objectID;
-	payload.metalMask         = material.metalMask;
-	payload.materialID        = material.materialID;
-	payload.indexOfRefraction = material.indexOfRefraction;
-	payload.transmittance     = material.transmittance;
+	payload.surfaceNormal        = hitResult.surfaceNormal;
+	payload.hitTime              = RayTCurrent();
+	payload.surfaceTangent       = hitResult.surfaceTangent;
+	payload.texcoord             = hitResult.texcoord;
+	payload.objectID             = objectID;
+	payload.materialID           = materialHeader.materialID;
+	payload.materialBufferOffset = sceneItem.materialBufferOffset;
+	payload.transformIndex       = sceneItem.transformIndex + instanceID;
 }
 
 [shader("miss")]
