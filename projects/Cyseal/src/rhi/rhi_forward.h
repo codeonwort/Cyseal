@@ -28,4 +28,5 @@ class IndexBufferPool;
 class ConstantBufferView;
 class ShaderResourceView;
 class UnorderedAccessView;
+class RenderTargetView;
 class DepthStencilView;

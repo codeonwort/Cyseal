@@ -73,6 +73,13 @@ public:
 		return ix - 1;
 	}
 
+	uint32 allocateDescriptorIndexChunk(uint32 count)
+	{
+		uint32 ix = freeNumberList.allocateChunk(count);
+		CHECK(ix != 0);
+		return ix - 1;
+	}
+
 	bool allocateDescriptorIndexAt(uint32 ix)
 	{
 		return freeNumberList.allocateAt(ix + 1);

@@ -150,11 +150,19 @@ public:
 	/// <summary>Creates a view with given descriptor heap and index. Fails if the index is already occupied.</summary>
 	virtual ShaderResourceView* createSRVAtIndex(GPUResource* gpuResource, DescriptorHeap* descriptorHeap, uint32 descriptorIndex, const ShaderResourceViewDesc& createParams) = 0;
 
+	/// <summary>Creates an array of views with given descriptor heap. First descriptor index is randomly assigned, but it's guaranteed that returned views will have consecutive descriptor indices.</summary>
+	virtual void createSRVArray(uint32 numViews, ShaderResourceView** outViews, DescriptorHeap* descriptorHeap, GPUResource** inGpuResources, const ShaderResourceViewDesc* inCreateParams) = 0;
+	virtual void createUAVArray(uint32 numViews, UnorderedAccessView** outViews, DescriptorHeap* descriptorHeap, GPUResource** inGpuResources, const UnorderedAccessViewDesc* inCreateParams) = 0;
+
 	/// <summary>Creates a view with global descriptor heap. Descriptor index is randomly assigned.</summary>
 	virtual ShaderResourceView* createSRV(GPUResource* gpuResource, const ShaderResourceViewDesc& createParams) = 0;
 	virtual UnorderedAccessView* createUAV(GPUResource* gpuResource, const UnorderedAccessViewDesc& createParams) = 0;
 	virtual RenderTargetView* createRTV(GPUResource* gpuResource, const RenderTargetViewDesc& createParams) = 0;
 	virtual DepthStencilView* createDSV(GPUResource* gpuResource, const DepthStencilViewDesc& createParams) = 0;
+
+	/// <summary>Creates an array of views with global descriptor heap. First descriptor index is randomly assigned, but it's guaranteed that returned views will have consecutive descriptor indices.</summary>
+	virtual void createSRVArray(uint32 numViews, ShaderResourceView** outViews, GPUResource** inGpuResources, const ShaderResourceViewDesc* inCreateParams) = 0;
+	virtual void createUAVArray(uint32 numViews, UnorderedAccessView** outViews, GPUResource** inGpuResources, const UnorderedAccessViewDesc* inCreateParams) = 0;
 
 	// #todo-gpuscene: Definitely super bad API design :( Use at your own risk.
 	// - Used for reconstructing descriptors and SRVs, keeping their allocated indices, in another descriptor heap.

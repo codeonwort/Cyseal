@@ -5,6 +5,8 @@
 #define MATERIAL_ID_DEFAULT_LIT    1
 #define MATERIAL_ID_GLASS          2
 #define MATERIAL_ID_TEMP_COMPLEX   3
+// Should be the last material ID
+#define MATERIAL_ID_COUNT          3
 
 // error X3596: By default, unbounded size descriptor tables are disabled
 // to support frame captures in graphics tools. Use of unbounded (or large)

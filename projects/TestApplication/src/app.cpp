@@ -434,14 +434,11 @@ void TestApplication::onTick(float deltaSeconds)
 					ImGui::TableNextColumn(); ImGui::Text("Mode");
 					ImGui::TableNextColumn(); ImGui::Combo("##Path Tracing Mode", &appState.selectedPathTracingMode, getPathTracingModeNames(), (int32)EPathTracingMode::Count);
 					ImGui::TableNextRow();
+					ImGui::TableNextColumn(); ImGui::Text("Kernel");
+					ImGui::TableNextColumn(); ImGui::Combo("##Path Tracing Kernel", &appState.selectedPathTracingKernel, getPathTracingKernelNames(), (int32)EPathTracingKernel::Count);
+					ImGui::TableNextRow();
 					ImGui::TableNextColumn(); ImGui::Text("Max Frames");
 					ImGui::TableNextColumn(); ImGui::InputInt("##Path Tracing Max Frames", &appState.pathTracingMaxFrames);
-					// #todo-pathtracing: UI for Wavefront Path Tracing.
-#if 0
-					ImGui::TableNextRow();
-					ImGui::TableNextColumn(); ImGui::Text("Path Tracing Kernel");
-					ImGui::TableNextColumn(); ImGui::Combo("##Path Tracing Kernel", &appState.selectedPathTracingKernel, getPathTracingKernelNames(), (int32)EPathTracingKernel::Count);
-#endif
 					ImGui::EndTable();
 				}
 			}

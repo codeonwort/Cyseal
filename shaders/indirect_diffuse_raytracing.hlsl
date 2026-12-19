@@ -346,11 +346,12 @@ void MainAnyHit(inout RayPayload payload, in IntersectionAttributes attr)
 		PrimitiveIndex(), attr.barycentrics, sceneItem, transform, gVertexBuffer, gIndexBuffer);
 	
 	MaterialEvalInput materialInput;
-	materialInput.texcoord         = hitResult.texcoord;
-	materialInput.materialBuffer   = materialBuffer;
-	materialInput.bindlessTextures = bindlessTextures;
-	materialInput.albedoSampler    = albedoSampler;
-	MaterialOutput_DefaultLit material = evaluateMaterialUber(sceneItem, materialInput);
+	materialInput.texcoord             = hitResult.texcoord;
+	materialInput.materialBuffer       = materialBuffer;
+	materialInput.materialBufferOffset = sceneItem.materialBufferOffset;
+	materialInput.bindlessTextures     = bindlessTextures;
+	materialInput.albedoSampler        = albedoSampler;
+	MaterialOutput_DefaultLit material = evaluateMaterialUber(materialInput);
 	
 	if (material.alphaMask < 0.0)
 	{
@@ -370,11 +371,12 @@ void MainClosestHit(inout RayPayload payload, in IntersectionAttributes attr)
 		PrimitiveIndex(), attr.barycentrics, sceneItem, transform, gVertexBuffer, gIndexBuffer);
 
 	MaterialEvalInput materialInput;
-	materialInput.texcoord         = hitResult.texcoord;
-	materialInput.materialBuffer   = materialBuffer;
-	materialInput.bindlessTextures = bindlessTextures;
-	materialInput.albedoSampler    = albedoSampler;
-	MaterialOutput_DefaultLit material = evaluateMaterialUber(sceneItem, materialInput);
+	materialInput.texcoord             = hitResult.texcoord;
+	materialInput.materialBuffer       = materialBuffer;
+	materialInput.materialBufferOffset = sceneItem.materialBufferOffset;
+	materialInput.bindlessTextures     = bindlessTextures;
+	materialInput.albedoSampler        = albedoSampler;
+	MaterialOutput_DefaultLit material = evaluateMaterialUber(materialInput);
 	
 	float3 normalWS = applyNormalMap(hitResult.surfaceNormal, hitResult.surfaceTangent, material.normalMap, transform.localToWorld);
 

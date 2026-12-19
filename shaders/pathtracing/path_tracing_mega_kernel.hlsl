@@ -1,7 +1,7 @@
-#include "common.hlsl"
-#include "raytracing_common.hlsl"
-#include "bsdf.hlsl"
-#include "material_eval.hlsl"
+#include "../common.hlsl"
+#include "../raytracing_common.hlsl"
+#include "../bsdf.hlsl"
+#include "../material_eval.hlsl"
 
 //#ifndef SHADER_STAGE
 //    #error Definition of SHADER_STAGE must be provided
@@ -20,7 +20,7 @@
 //#define TRACE_MODE                TRACE_DIFFUSE_GI
 //#define TRACE_MODE                TRACE_AMBIENT_OCCLUSION
 
-// Set TMin to a non-zero small value to avoid aliasing issues due to floating - point errors.
+// Set TMin to a non-zero small value to avoid aliasing issues due to floating point errors.
 // TMin should be kept small to prevent missing geometry at close contact areas.
 // #todo: See 'Ray Tracing Gems' series.
 #define RAYGEN_T_MIN              0.001
@@ -487,11 +487,12 @@ void MainAnyHit(inout RayPayload payload, in IntersectionAttributes attr)
 		PrimitiveIndex(), attr.barycentrics, sceneItem, transform, gVertexBuffer, gIndexBuffer);
 	
 	MaterialEvalInput materialInput;
-	materialInput.texcoord         = hitResult.texcoord;
-	materialInput.materialBuffer   = materialBuffer;
-	materialInput.bindlessTextures = bindlessTextures;
-	materialInput.albedoSampler    = albedoSampler;
-	MaterialOutput_DefaultLit material = evaluateMaterialUber(sceneItem, materialInput);
+	materialInput.texcoord             = hitResult.texcoord;
+	materialInput.materialBuffer       = materialBuffer;
+	materialInput.materialBufferOffset = sceneItem.materialBufferOffset;
+	materialInput.bindlessTextures     = bindlessTextures;
+	materialInput.albedoSampler        = albedoSampler;
+	MaterialOutput_DefaultLit material = evaluateMaterialUber(materialInput);
 	
 	if (material.alphaMask < 0.0)
 	{
@@ -511,11 +512,12 @@ void MainClosestHit(inout RayPayload payload, in IntersectionAttributes attr)
 		PrimitiveIndex(), attr.barycentrics, sceneItem, transform, gVertexBuffer, gIndexBuffer);
 
 	MaterialEvalInput materialInput;
-	materialInput.texcoord         = hitResult.texcoord;
-	materialInput.materialBuffer   = materialBuffer;
-	materialInput.bindlessTextures = bindlessTextures;
-	materialInput.albedoSampler    = albedoSampler;
-	MaterialOutput_DefaultLit material = evaluateMaterialUber(sceneItem, materialInput);
+	materialInput.texcoord             = hitResult.texcoord;
+	materialInput.materialBuffer       = materialBuffer;
+	materialInput.materialBufferOffset = sceneItem.materialBufferOffset;
+	materialInput.bindlessTextures     = bindlessTextures;
+	materialInput.albedoSampler        = albedoSampler;
+	MaterialOutput_DefaultLit material = evaluateMaterialUber(materialInput);
 	
 	float3 normalWS = applyNormalMap(hitResult.surfaceNormal, hitResult.surfaceTangent, material.normalMap, transform.localToWorld);
 	

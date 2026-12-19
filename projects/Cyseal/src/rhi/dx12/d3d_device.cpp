@@ -664,6 +664,53 @@ ShaderResourceView* D3DDevice::createSRVAtIndex(GPUResource* gpuResource, Descri
 	return new(EMemoryTag::RHI) D3DShaderResourceView(gpuResource, descriptorHeap, descriptorIndex, cpuHandle);
 }
 
+void D3DDevice::createSRVArray(uint32 numViews, ShaderResourceView** outViews, DescriptorHeap* descriptorHeap, GPUResource** inGpuResources, const ShaderResourceViewDesc* inCreateParams)
+{
+	CHECK(descriptorHeap->getCreateParams().type == EDescriptorHeapType::SRV || descriptorHeap->getCreateParams().type == EDescriptorHeapType::CBV_SRV_UAV);
+
+	ID3D12DescriptorHeap* d3dHeap = static_cast<D3DDescriptorHeap*>(descriptorHeap)->getRaw();
+	const uint32 descriptorStartIndex = descriptorHeap->allocateDescriptorIndexChunk(numViews);
+
+	D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = d3dHeap->GetCPUDescriptorHandleForHeapStart();
+	cpuHandle.ptr += SIZE_T(descriptorStartIndex) * SIZE_T(descSizeCBV_SRV_UAV);
+
+	for (uint32 i = 0; i < numViews; ++i)
+	{
+		ID3D12Resource* d3dResource = into_d3d::id3d12Resource(inGpuResources[i]);
+		D3D12_SHADER_RESOURCE_VIEW_DESC d3dDesc = into_d3d::srvDesc(inCreateParams[i]);
+		
+		device->CreateShaderResourceView(d3dResource, &d3dDesc, cpuHandle);
+
+		outViews[i] = new(EMemoryTag::RHI) D3DShaderResourceView(inGpuResources[i], descriptorHeap, descriptorStartIndex + i, cpuHandle);
+
+		cpuHandle.ptr += SIZE_T(descSizeCBV_SRV_UAV);
+	}
+}
+
+void D3DDevice::createUAVArray(uint32 numViews, UnorderedAccessView** outViews, DescriptorHeap* descriptorHeap, GPUResource** inGpuResources, const UnorderedAccessViewDesc* inCreateParams)
+{
+	CHECK(descriptorHeap->getCreateParams().type == EDescriptorHeapType::UAV);
+
+	ID3D12DescriptorHeap* d3dHeap = static_cast<D3DDescriptorHeap*>(descriptorHeap)->getRaw();
+	const uint32 descriptorStartIndex = descriptorHeap->allocateDescriptorIndexChunk(numViews);
+
+	D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = d3dHeap->GetCPUDescriptorHandleForHeapStart();
+	cpuHandle.ptr += SIZE_T(descriptorStartIndex) * SIZE_T(descSizeCBV_SRV_UAV);
+
+	for (uint32 i = 0; i < numViews; ++i)
+	{
+		ID3D12Resource* d3dResource = into_d3d::id3d12Resource(inGpuResources[i]);
+		ID3D12Resource* counterResource = NULL; // #todo-renderdevice: UAV counter resource
+		D3D12_UNORDERED_ACCESS_VIEW_DESC d3dDesc = into_d3d::uavDesc(inCreateParams[i]);
+		
+		device->CreateUnorderedAccessView(d3dResource, counterResource, &d3dDesc, cpuHandle);
+
+		outViews[i] = new(EMemoryTag::RHI) D3DUnorderedAccessView(inGpuResources[i], descriptorHeap, descriptorStartIndex + i, cpuHandle);
+
+		cpuHandle.ptr += SIZE_T(descSizeCBV_SRV_UAV);
+	}
+}
+
 ShaderResourceView* D3DDevice::createSRV(GPUResource* gpuResource, const ShaderResourceViewDesc& createParams)
 {
 	return createSRV(gpuResource, gDescriptorHeaps->getSRVHeap(), createParams);
@@ -731,6 +778,16 @@ DepthStencilView* D3DDevice::createDSV(GPUResource* gpuResource, DescriptorHeap*
 DepthStencilView* D3DDevice::createDSV(GPUResource* gpuResource, const DepthStencilViewDesc& createParams)
 {
 	return createDSV(gpuResource, gDescriptorHeaps->getDSVHeap(), createParams);
+}
+
+void D3DDevice::createSRVArray(uint32 numViews, ShaderResourceView** outViews, GPUResource** inGpuResources, const ShaderResourceViewDesc* inCreateParams)
+{
+	createSRVArray(numViews, outViews, gDescriptorHeaps->getSRVHeap(), inGpuResources, inCreateParams);
+}
+
+void D3DDevice::createUAVArray(uint32 numViews, UnorderedAccessView** outViews, GPUResource** inGpuResources, const UnorderedAccessViewDesc* inCreateParams)
+{
+	createUAVArray(numViews, outViews, gDescriptorHeaps->getUAVHeap(), inGpuResources, inCreateParams);
 }
 
 ShaderResourceView* D3DDevice::internal_cloneSRVWithDifferentHeap(ShaderResourceView* src, DescriptorHeap* anotherHeap)
