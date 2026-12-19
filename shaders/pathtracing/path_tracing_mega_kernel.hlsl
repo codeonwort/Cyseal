@@ -20,7 +20,7 @@
 //#define TRACE_MODE                TRACE_DIFFUSE_GI
 //#define TRACE_MODE                TRACE_AMBIENT_OCCLUSION
 
-// Set TMin to a non-zero small value to avoid aliasing issues due to floating - point errors.
+// Set TMin to a non-zero small value to avoid aliasing issues due to floating point errors.
 // TMin should be kept small to prevent missing geometry at close contact areas.
 // #todo: See 'Ray Tracing Gems' series.
 #define RAYGEN_T_MIN              0.001

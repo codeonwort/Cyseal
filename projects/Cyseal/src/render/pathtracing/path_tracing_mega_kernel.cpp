@@ -8,7 +8,7 @@
 #include "util/logging.h"
 
 // I don't call TraceRays() recursively, so this constant actually doesn't matter.
-// Rather see MAX_BOUNCE in path_tracing.hlsl.
+// Rather see MAX_BOUNCE in path_tracing_mega_kernel.hlsl.
 #define PATH_TRACING_MAX_RECURSION            2
 #define PATH_TRACING_HIT_GROUP_NAME           L"PathTracing_HitGroup"
 #define PATH_TRACING_HIT_GROUP_CB             "g_hitGroupCB"
@@ -25,7 +25,7 @@ struct PassUniform
 	uint32   renderTargetHeight;
 };
 
-// Just to calculate size in bytes. Should match with RayPayload in path_tracing.hlsl.
+// Just to calculate size in bytes. Should match with RayPayload in path_tracing_mega_kernel.hlsl.
 struct RayPayload
 {
 	float    surfaceNormal[3];
@@ -42,7 +42,7 @@ struct RayPayload
 	uint32   _pad1;
 };
 
-// Just to calculate size in bytes. Should match with IntersectionAttributes in path_tracing.hlsl.
+// Just to calculate size in bytes. Should match with IntersectionAttributes in path_tracing_mega_kernel.hlsl.
 struct TriangleIntersectionAttributes
 {
 	float    texcoord[2];
@@ -85,7 +85,7 @@ void PathTracingMegaKernel::initialize(RenderDevice* inDevice)
 
 	// Raytracing pipeline
 	{
-		const wchar_t* kMegaKernelFilepath = L"pathtracing/path_tracing.hlsl";
+		const wchar_t* kMegaKernelFilepath = L"pathtracing/path_tracing_mega_kernel.hlsl";
 
 		// Shaders
 		ShaderStage* raygenShader = device->createShader(EShaderStage::RT_RAYGEN_SHADER, "PathTracing_MegaKernel_Raygen");

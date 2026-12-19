@@ -104,7 +104,7 @@
     <FxCompile Include="..\..\shaders\base_pass.hlsl" />
     <FxCompile Include="..\..\shaders\gpu_scene_transform.hlsl" />
     <FxCompile Include="..\..\shaders\material_eval.hlsl" />
-    <FxCompile Include="..\..\shaders\pathtracing\path_tracing.hlsl" />
+    <FxCompile Include="..\..\shaders\pathtracing\path_tracing_mega_kernel.hlsl" />
     <FxCompile Include="..\..\shaders\pathtracing\path_tracing_final_merge.hlsl" />
     <FxCompile Include="..\..\shaders\pathtracing\path_tracing_temporal.hlsl" />
     <FxCompile Include="..\..\shaders\pathtracing\wavefront_debug.hlsl" />

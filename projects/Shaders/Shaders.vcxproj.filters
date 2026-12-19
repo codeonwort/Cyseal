@@ -103,7 +103,7 @@
     <FxCompile Include="..\..\shaders\pathtracing\wavefront_new_path.hlsl">
       <Filter>pathtracing</Filter>
     </FxCompile>
-    <FxCompile Include="..\..\shaders\pathtracing\path_tracing.hlsl">
+    <FxCompile Include="..\..\shaders\pathtracing\path_tracing_mega_kernel.hlsl">
       <Filter>pathtracing</Filter>
     </FxCompile>
     <FxCompile Include="..\..\shaders\pathtracing\path_tracing_final_merge.hlsl">
