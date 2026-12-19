@@ -5,6 +5,7 @@ struct MaterialEvalInput
 {
 	float2            texcoord;
 	ByteAddressBuffer materialBuffer;
+	uint              materialBufferOffset;
 	Texture2D         bindlessTextures[MAX_BINDLESS_TEXTURES];
 	SamplerState      albedoSampler;
 };
@@ -23,9 +24,9 @@ float3 applyNormalMap(float3 n, float4 t, float3 normalMap, float4x4 model)
 	return mul(normalMap, TBN);
 }
 
-MaterialOutput_DefaultLit evaluateMaterial_1(GPUSceneItem sceneItem, MaterialEvalInput input)
+MaterialOutput_DefaultLit evaluateMaterial_1(MaterialEvalInput input)
 {
-	Material_1 material = input.materialBuffer.Load<Material_1>(sceneItem.materialBufferOffset);
+	Material_1 material = input.materialBuffer.Load<Material_1>(input.materialBufferOffset);
 	
 	Texture2D albedoTex = input.bindlessTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
 	float3 albedo = albedoTex.SampleLevel(input.albedoSampler, input.texcoord, 0.0).rgb;
@@ -46,9 +47,9 @@ MaterialOutput_DefaultLit evaluateMaterial_1(GPUSceneItem sceneItem, MaterialEva
 	return output;
 }
 
-MaterialOutput_DefaultLit evaluateMaterial_2(GPUSceneItem sceneItem, MaterialEvalInput input)
+MaterialOutput_DefaultLit evaluateMaterial_2(MaterialEvalInput input)
 {
-	Material_2 material = input.materialBuffer.Load<Material_2>(sceneItem.materialBufferOffset);
+	Material_2 material = input.materialBuffer.Load<Material_2>(input.materialBufferOffset);
 	
 	Texture2D albedoTex = input.bindlessTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
 	float3 albedo = albedoTex.SampleLevel(input.albedoSampler, input.texcoord, 0.0).rgb;
@@ -69,9 +70,9 @@ MaterialOutput_DefaultLit evaluateMaterial_2(GPUSceneItem sceneItem, MaterialEva
 	return output;
 }
 
-MaterialOutput_DefaultLit evaluateMaterial_3(GPUSceneItem sceneItem, MaterialEvalInput input)
+MaterialOutput_DefaultLit evaluateMaterial_3(MaterialEvalInput input)
 {
-	Material_3 material = input.materialBuffer.Load<Material_3>(sceneItem.materialBufferOffset);
+	Material_3 material = input.materialBuffer.Load<Material_3>(input.materialBufferOffset);
 	
 	Texture2D albedoTex    = input.bindlessTextures[NonUniformResourceIndex(material.albedoTextureIndex)];
 	Texture2D normalMapTex = input.bindlessTextures[NonUniformResourceIndex(material.normalMapTextureIndex)];
@@ -97,15 +98,15 @@ MaterialOutput_DefaultLit evaluateMaterial_3(GPUSceneItem sceneItem, MaterialEva
 }
 
 // #todo-material: Uber logic for visibility buffer decoding and raytracing shaders. How to optimize?
-MaterialOutput_DefaultLit evaluateMaterialUber(GPUSceneItem sceneItem, MaterialEvalInput input)
+MaterialOutput_DefaultLit evaluateMaterialUber(MaterialEvalInput input)
 {
 	// First field is always materialID.
-	MaterialCommonHeader header = input.materialBuffer.Load<MaterialCommonHeader>(sceneItem.materialBufferOffset);
+	MaterialCommonHeader header = input.materialBuffer.Load<MaterialCommonHeader>(input.materialBufferOffset);
 	uint materialID = header.materialID;
 	
 	MaterialOutput_DefaultLit output;
-	if (materialID == MATERIAL_ID_DEFAULT_LIT) output = evaluateMaterial_1(sceneItem, input);
-	else if (materialID == MATERIAL_ID_GLASS) output = evaluateMaterial_2(sceneItem, input);
-	else if (materialID == MATERIAL_ID_TEMP_COMPLEX) output = evaluateMaterial_3(sceneItem, input);
+	if (materialID == MATERIAL_ID_DEFAULT_LIT) output = evaluateMaterial_1(input);
+	else if (materialID == MATERIAL_ID_GLASS) output = evaluateMaterial_2(input);
+	else if (materialID == MATERIAL_ID_TEMP_COMPLEX) output = evaluateMaterial_3(input);
 	return output;
 }

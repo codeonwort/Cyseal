@@ -49,15 +49,15 @@ GPUSceneTransform getGPUSceneTransform(GPUSceneItem item, uint instanceID) { ret
 Texture2D bindlessTextures[MAX_BINDLESS_TEXTURES] : register(t0, space1); // bindless in another space
 SamplerState albedoSampler                        : register(s0);
 
-MaterialOutput_DefaultLit evaluateMaterial(GPUSceneItem sceneItem, MaterialEvalInput input)
+MaterialOutput_DefaultLit evaluateMaterial(MaterialEvalInput input)
 {
 	MaterialOutput_DefaultLit output;
 #if MATERIAL_ID == MATERIAL_ID_DEFAULT_LIT
-	output = evaluateMaterial_1(sceneItem, input);
+	output = evaluateMaterial_1(input);
 #elif MATERIAL_ID == MATERIAL_ID_GLASS
-	output = evaluateMaterial_2(sceneItem, input);
+	output = evaluateMaterial_2(input);
 #elif MATERIAL_ID == MATERIAL_ID_TEMP_COMPLEX
-	output = evaluateMaterial_3(sceneItem, input);
+	output = evaluateMaterial_3(input);
 #else
 	#error Invalid material ID
 #endif
@@ -122,11 +122,12 @@ void mainPS(Interpolants interpolants)
 	GPUSceneTransform transform = getGPUSceneTransform(sceneItem, interpolants.instanceID);
 	
 	MaterialEvalInput materialInput;
-	materialInput.texcoord         = interpolants.texcoord;
-	materialInput.materialBuffer   = materialBuffer;
-	materialInput.bindlessTextures = bindlessTextures;
-	materialInput.albedoSampler    = albedoSampler;
-	MaterialOutput_DefaultLit material = evaluateMaterial(sceneItem, materialInput);
+	materialInput.texcoord             = interpolants.texcoord;
+	materialInput.materialBuffer       = materialBuffer;
+	materialInput.materialBufferOffset = sceneItem.materialBufferOffset;
+	materialInput.bindlessTextures     = bindlessTextures;
+	materialInput.albedoSampler        = albedoSampler;
+	MaterialOutput_DefaultLit material = evaluateMaterial(materialInput);
 	
 	clip(material.alphaMask);
 #endif
@@ -147,11 +148,12 @@ PixelOutput mainPS(Interpolants interpolants, uint primID : SV_PrimitiveId)
 	GPUSceneTransform transform = getGPUSceneTransform(sceneItem, interpolants.instanceID);
 	
 	MaterialEvalInput materialInput;
-	materialInput.texcoord         = interpolants.texcoord;
-	materialInput.materialBuffer   = materialBuffer;
-	materialInput.bindlessTextures = bindlessTextures;
-	materialInput.albedoSampler    = albedoSampler;
-	MaterialOutput_DefaultLit material = evaluateMaterial(sceneItem, materialInput);
+	materialInput.texcoord             = interpolants.texcoord;
+	materialInput.materialBuffer       = materialBuffer;
+	materialInput.materialBufferOffset = sceneItem.materialBufferOffset;
+	materialInput.bindlessTextures     = bindlessTextures;
+	materialInput.albedoSampler        = albedoSampler;
+	MaterialOutput_DefaultLit material = evaluateMaterial(materialInput);
 	
 	clip(material.alphaMask);
 #endif
@@ -192,11 +194,12 @@ PixelOutput mainPS(Interpolants interpolants)
 	GPUSceneTransform transform = getGPUSceneTransform(sceneItem, interpolants.instanceID);
 	
 	MaterialEvalInput materialInput;
-	materialInput.texcoord         = interpolants.texcoord;
-	materialInput.materialBuffer   = materialBuffer;
-	materialInput.bindlessTextures = bindlessTextures;
-	materialInput.albedoSampler    = albedoSampler;
-	MaterialOutput_DefaultLit material = evaluateMaterial(sceneItem, materialInput);
+	materialInput.texcoord             = interpolants.texcoord;
+	materialInput.materialBuffer       = materialBuffer;
+	materialInput.materialBufferOffset = sceneItem.materialBufferOffset;
+	materialInput.bindlessTextures     = bindlessTextures;
+	materialInput.albedoSampler        = albedoSampler;
+	MaterialOutput_DefaultLit material = evaluateMaterial(materialInput);
 	
 #if USE_ALPHA_MASK
 	clip(material.alphaMask);

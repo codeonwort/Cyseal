@@ -232,11 +232,12 @@ void mainCS(uint3 tid: SV_DispatchThreadID)
 	GPUSceneItem gpuSceneItem = gpuSceneBuffer.Load(visUnpacked.objectID);
 	
 	MaterialEvalInput materialInput;
-	materialInput.texcoord         = hitResult.texcoord;
-	materialInput.materialBuffer   = materialBuffer;
-	materialInput.bindlessTextures = bindlessTextures;
-	materialInput.albedoSampler    = albedoSampler;
-	MaterialOutput_DefaultLit material = evaluateMaterialUber(gpuSceneItem, materialInput);
+	materialInput.texcoord             = hitResult.texcoord;
+	materialInput.materialBuffer       = materialBuffer;
+	materialInput.materialBufferOffset = gpuSceneItem.materialBufferOffset;
+	materialInput.bindlessTextures     = bindlessTextures;
+	materialInput.albedoSampler        = albedoSampler;
+	MaterialOutput_DefaultLit material = evaluateMaterialUber(materialInput);
 	
 	float3 normalWS = applyNormalMap(hitResult.normalLS, hitResult.tangentLS, material.normalMap, primData.localToWorld);
 	
