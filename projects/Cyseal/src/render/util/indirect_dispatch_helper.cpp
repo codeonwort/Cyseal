@@ -95,8 +95,8 @@ void IndirectDispatchHelper::prepareIndirectDispatchX(
 	commandList->dispatchCompute(1, 1, 1);
 
 	GlobalBarrier globalBarrier = {
-		EBarrierSync::COMPUTE_SHADING, EBarrierSync::COMPUTE_SHADING,
-		EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::UNORDERED_ACCESS,
+		EBarrierSync::COMPUTE_SHADING, EBarrierSync::EXECUTE_INDIRECT,
+		EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::INDIRECT_ARGUMENT,
 	};
 	commandList->barrierAuto(0, nullptr, 0, nullptr, 1, &globalBarrier);
 }
