@@ -14,36 +14,39 @@
 
 DEFINE_LOG_CATEGORY_STATIC(LogPathTracingWavefrontKernel);
 
-// Should match with the definition in wavefront_common.hlsl
-struct RayPath
+namespace Common
 {
-	vec3      positionWS;
-	uint32    sobolSeed;
-	vec3      directionWS;
-	float     indexOfRefraction;
-	vec3      modulation;
-	uint32    pathLength;
-	vec3      directLighting;
-	uint32    imageCoordX;
-	vec3      indirectLighting;
-	uint32    imageCoordY;
-};
+	// Should match with the definition in wavefront_common.hlsl
+	struct RayPath
+	{
+		vec3      positionWS;
+		uint32    sobolSeed;
+		vec3      directionWS;
+		float     indexOfRefraction;
+		vec3      modulation;
+		uint32    pathLength;
+		vec3      directLighting;
+		uint32    imageCoordX;
+		vec3      indirectLighting;
+		uint32    imageCoordY;
+	};
 
-struct SurfaceHitInfo
-{
-	vec3   positionWS;
-	uint32 materialBufferOffset;
-	vec3   normalWS;
-	uint32 transformIndex;
-	vec4   tangentWS;
-	vec2   texcoord;
-	uint32 imageCoord[2];
-	uint32 currentPathLength;
-	uint32 _pad0;
-	uint32 _pad1;
-	uint32 _pad2;
-};
-
+	// Should match with the definition in wavefront_common.hlsl
+	struct SurfaceHitInfo
+	{
+		vec3   positionWS;
+		uint32 materialBufferOffset;
+		vec3   normalWS;
+		uint32 transformIndex;
+		vec4   tangentWS;
+		vec2   texcoord;
+		uint32 imageCoord[2];
+		uint32 currentPathLength;
+		uint32 _pad0;
+		uint32 _pad1;
+		uint32 _pad2;
+	};
+}
 namespace NewPath
 {
 	struct PassUniform
@@ -190,14 +193,14 @@ PathTracingWavefrontKernel::PassOutput PathTracingWavefrontKernel::executeKernel
 	// On the intersection points, evaluate materials to generate new rays.
 	executeEvalMaterialKernel(commandList, frameInfo, passInput);
 
-	// #wip: extension ray kernel here
-	// #wip: shadow ray kernel here
+	// #todo-wavefront: extension ray kernel here
+	// #todo-wavefront: shadow ray kernel here
 
 	// Directly write debug data to sceneColorTexture. Subsequent reconstruction passes are skipped.
 	executeDebugVisualization(commandList, frameInfo, passInput);
 
 	return PathTracingWavefrontKernel::PassOutput{
-		.bDebugOutput = true, // #wip: Temp always debug output
+		.bDebugOutput = true, // #todo-wavefront: Temp always debug output
 	};
 }
 
@@ -205,7 +208,7 @@ void PathTracingWavefrontKernel::initializePipelines()
 {
 	// logicKernelPipeline
 	{
-		// #wip: logicKernelPipeline
+		// #todo-wavefront: logicKernelPipeline
 	}
 
 	// newPathKernelPipeline
@@ -351,6 +354,9 @@ void PathTracingWavefrontKernel::initializePipelines()
 		delete shader;
 	}
 
+	// #todo-wavefront: Create extensionRayKernelPipeline
+	// #todo-wavefront: Create shadowRayKernelPipeline
+
 	// debugPipelines
 	for (uint32 i = 0; i < 2; ++i)
 	{
@@ -379,9 +385,9 @@ void PathTracingWavefrontKernel::initializePipelines()
 
 void PathTracingWavefrontKernel::initializeResources()
 {
-	initializePathPoolResources(&pathPool, sizeof(RayPath), 1, PATH_POOL_MAX_COUNT, L"PathPool", L"PathPoolCounter");
-	initializePathPoolResources(&escapedPathPool, sizeof(RayPath), 1, PATH_POOL_MAX_COUNT, L"EscapedPathPool", L"EscapedPathPoolCounter");
-	initializePathPoolResources(&nextPathPools, sizeof(SurfaceHitInfo), (uint32)EMaterialId::kLast, PATH_POOL_MAX_COUNT, L"NextPathPool", L"NextPathPoolCounter");
+	initializePathPoolResources(&pathPool, sizeof(Common::RayPath), 1, PATH_POOL_MAX_COUNT, L"PathPool", L"PathPoolCounter");
+	initializePathPoolResources(&escapedPathPool, sizeof(Common::RayPath), 1, PATH_POOL_MAX_COUNT, L"EscapedPathPool", L"EscapedPathPoolCounter");
+	initializePathPoolResources(&nextPathPools, sizeof(Common::SurfaceHitInfo), (uint32)EMaterialId::kLast, PATH_POOL_MAX_COUNT, L"NextPathPool", L"NextPathPoolCounter");
 }
 
 void PathTracingWavefrontKernel::initializePathPoolResources(
@@ -390,7 +396,7 @@ void PathTracingWavefrontKernel::initializePathPoolResources(
 {
 	CHECK(arrayLength > 0);
 
-	// #wip: At least we don't need to create counter buffers per material type?
+	// #todo-wavefront: At least I don't need to create counter buffers per material type?
 	resources->arrayLength = arrayLength;
 	resources->buffers.resize(arrayLength, nullptr);
 	resources->bufferSRVs.resize(arrayLength, nullptr);

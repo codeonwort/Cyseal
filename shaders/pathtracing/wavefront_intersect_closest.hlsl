@@ -79,7 +79,7 @@ ConstantBuffer<HitGroupPushConstants> g_hitGroupCB : register(b0, space2);
 
 float2 getRandoms(uint2 texel, uint sobolSeed)
 {
-	// #wip: Implement Sobol Sequence
+	// #todo-wavefront: Implement Sobol Sequence
 	return float2(0, 0);
 }
 

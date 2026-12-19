@@ -29,7 +29,7 @@ public:
 		// Output resources; one for direct lighting, another for indirect lighting.
 		Texture*                   raytracingTextures[2];
 		UnorderedAccessView*       raytracingUAVs[2];
-		// #wip: For debugging
+		// #todo-wavefront: For debug output
 		Texture*                   sceneColorTexture;
 		UnorderedAccessView*       sceneColorUAV;
 	};

@@ -44,7 +44,7 @@ float2 getScreenUV(uint2 texel)
 
 float2 getRandoms(uint2 texel, uint sobolSeed)
 {
-	// #wip: Implement Sobol Sequence
+	// #todo-wavefront: Implement Sobol Sequence
 	return float2(0, 0);
 }
 
@@ -63,11 +63,12 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	float3 cameraRayOrigin, cameraRayDir;
 	generateCameraRay(texel, cameraRayOrigin, cameraRayDir);
 	
-	// #wip: Exclude sky pixels here?
+	// #note: Can exclude sky pixels using sceneDepth texture here,
+	// but let IntersectClosest kernel put such paths to the escaped path pool.
 	
 	wavefront::RayPath path;
 	path.positionWS        = cameraRayOrigin;
-	path.sobolSeed         = 0; // #wip: Set sobol seed
+	path.sobolSeed         = 0; // #todo-wavefront: Set sobol seed
 	path.directionWS       = cameraRayDir;
 	path.indexOfRefraction = IOR_AIR;
 	path.modulation        = float3(1, 1, 1); // Accumulation of (brdf * cosine_term), better name?
