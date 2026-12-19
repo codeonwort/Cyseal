@@ -79,10 +79,16 @@ public:
 
 	virtual ShaderResourceView* createSRVAtIndex(GPUResource* gpuResource, DescriptorHeap* descriptorHeap, uint32 descriptorIndex, const ShaderResourceViewDesc& createParams) override;
 
+	virtual void createSRVArray(uint32 numViews, ShaderResourceView** outViews, DescriptorHeap* descriptorHeap, GPUResource** inGpuResources, const ShaderResourceViewDesc* inCreateParams) override;
+	virtual void createUAVArray(uint32 numViews, UnorderedAccessView** outViews, DescriptorHeap* descriptorHeap, GPUResource** inGpuResources, const UnorderedAccessViewDesc* inCreateParams) override;
+
 	virtual ShaderResourceView* createSRV(GPUResource* gpuResource, const ShaderResourceViewDesc& createParams) override;
 	virtual UnorderedAccessView* createUAV(GPUResource* gpuResource, const UnorderedAccessViewDesc& createParams) override;
 	virtual RenderTargetView* createRTV(GPUResource* gpuResource, const RenderTargetViewDesc& createParams) override;
 	virtual DepthStencilView* createDSV(GPUResource* gpuResource, const DepthStencilViewDesc& createParams) override;
+
+	virtual void createSRVArray(uint32 numViews, ShaderResourceView** outViews, GPUResource** inGpuResources, const ShaderResourceViewDesc* inCreateParams) override;
+	virtual void createUAVArray(uint32 numViews, UnorderedAccessView** outViews, GPUResource** inGpuResources, const UnorderedAccessViewDesc* inCreateParams) override;
 
 	virtual ShaderResourceView* internal_cloneSRVWithDifferentHeap(ShaderResourceView* src, DescriptorHeap* anotherHeap) override;
 

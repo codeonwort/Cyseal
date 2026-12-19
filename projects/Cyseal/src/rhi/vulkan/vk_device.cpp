@@ -1114,6 +1114,18 @@ ShaderResourceView* VulkanDevice::createSRVAtIndex(GPUResource* gpuResource, Des
 	return createSRVUtil(gpuResource, descriptorHeap, descriptorIndex, createParams);
 }
 
+void VulkanDevice::createSRVArray(uint32 numViews, ShaderResourceView** outViews, DescriptorHeap* descriptorHeap, GPUResource** inGpuResources, const ShaderResourceViewDesc* inCreateParams)
+{
+	// #todo-vulkan: createSRVArray
+	CHECK_NO_ENTRY();
+}
+
+void VulkanDevice::createUAVArray(uint32 numViews, UnorderedAccessView** outViews, DescriptorHeap* descriptorHeap, GPUResource** inGpuResources, const UnorderedAccessViewDesc* inCreateParams)
+{
+	// #todo-vulkan: createUAVArray
+	CHECK_NO_ENTRY();
+}
+
 ShaderResourceView* VulkanDevice::createSRV(GPUResource* gpuResource, const ShaderResourceViewDesc& createParams)
 {
 	return createSRV(gpuResource, gDescriptorHeaps->getSRVHeap(), createParams);
@@ -1358,6 +1370,16 @@ DepthStencilView* VulkanDevice::createDSV(GPUResource* gpuResource, DescriptorHe
 DepthStencilView* VulkanDevice::createDSV(GPUResource* gpuResource, const DepthStencilViewDesc& createParams)
 {
 	return createDSV(gpuResource, gDescriptorHeaps->getDSVHeap(), createParams);
+}
+
+void VulkanDevice::createSRVArray(uint32 numViews, ShaderResourceView** outViews, GPUResource** inGpuResources, const ShaderResourceViewDesc* inCreateParams)
+{
+	createSRVArray(numViews, outViews, gDescriptorHeaps->getSRVHeap(), inGpuResources, inCreateParams);
+}
+
+void VulkanDevice::createUAVArray(uint32 numViews, UnorderedAccessView** outViews, GPUResource** inGpuResources, const UnorderedAccessViewDesc* inCreateParams)
+{
+	createUAVArray(numViews, outViews, gDescriptorHeaps->getUAVHeap(), inGpuResources, inCreateParams);
 }
 
 ShaderResourceView* VulkanDevice::internal_cloneSRVWithDifferentHeap(ShaderResourceView* src, DescriptorHeap* anotherHeap)
