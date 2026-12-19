@@ -849,9 +849,10 @@ void IndirecSpecularPass::classifierPhase(RenderCommandList* commandList, const 
 
 		commandList->dispatchCompute(1, 1, 1);
 
+		// rwTileCounterBuffer is unmodified and other two are used as indirect arguments -> only sync for executeIndirect.
 		GlobalBarrier globalBarrier = {
-			EBarrierSync::COMPUTE_SHADING, EBarrierSync::COMPUTE_SHADING,
-			EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::UNORDERED_ACCESS,
+			EBarrierSync::COMPUTE_SHADING, EBarrierSync::EXECUTE_INDIRECT,
+			EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::INDIRECT_ARGUMENT,
 		};
 		commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
 	}
@@ -936,18 +937,17 @@ void IndirecSpecularPass::raytracingPhase(RenderCommandList* commandList, const 
 #if INDIRECT_DISPATCH_RAYS
 	commandList->executeIndirect(rayCommandSignature.get(), 1, rayCommandBuffer.get(), 0);
 
-	{
-		GlobalBarrier globalBarrier = {
-			EBarrierSync::EXECUTE_INDIRECT, EBarrierSync::COMPUTE_SHADING,
-			EBarrierAccess::INDIRECT_ARGUMENT, EBarrierAccess::UNORDERED_ACCESS
-		};
-		commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
-	}
+	// No need to care about rayCommandBuffer in this frame anymore. Only sync between raytracing and compute works.
+	GlobalBarrier globalBarrier = {
+		EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierSync::COMPUTE_SHADING,
+		EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::UNORDERED_ACCESS
+	};
+	commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
 #else
 	DispatchRaysDesc dispatchDesc{
-		.raygenShaderTable = raygenShaderTable.get(),
-		.missShaderTable   = missShaderTable.get(),
-		.hitGroupTable     = hitGroupShaderTable.at(currFrame),
+		.raygenShaderTable = rayResources.raygenShaderTable.get(),
+		.missShaderTable   = rayResources.missShaderTable.get(),
+		.hitGroupTable     = rayResources.hitGroupShaderTable.at(currFrame),
 		.width             = sceneWidth,
 		.height            = sceneHeight,
 		.depth             = 1,
@@ -1333,9 +1333,10 @@ void IndirecSpecularPass::amdFinalizeOutputPhase(RenderCommandList* commandList,
 	// Dispatch compute and issue memory barriers.
 	commandList->executeIndirect(amdCommandSignature.get(), 1, amdCommandBuffer.get(), 0);
 
+	// No need to care about amdCommandBuffer in this frame anymore. Only sync for compute works.
 	GlobalBarrier globalBarrier = {
-		EBarrierSync::EXECUTE_INDIRECT, EBarrierSync::COMPUTE_SHADING,
-		EBarrierAccess::INDIRECT_ARGUMENT, EBarrierAccess::UNORDERED_ACCESS
+		EBarrierSync::COMPUTE_SHADING, EBarrierSync::COMPUTE_SHADING,
+		EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::UNORDERED_ACCESS
 	};
 	commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
 }
