@@ -74,7 +74,7 @@ private:
 
 	PathPoolResources                        pathPool;
 	PathPoolResources                        escapedPathPool;
-	PathPoolResources                        nextPathPools;
+	PathPoolResources                        evalMaterialPools;
 
 	// Logic kernel
 

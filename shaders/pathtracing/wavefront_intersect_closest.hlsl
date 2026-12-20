@@ -59,12 +59,12 @@ StructuredBuffer<GPUSceneTransform>    transformBuffer          : register(t4, s
 ByteAddressBuffer                      materialBuffer           : register(t5, space0);
 TextureCube                            skyboxTexture            : register(t6, space0);
 
-StructuredBuffer<wavefront::RayPath>           pathPoolBuffer                                  : register(t0, space1);
-Buffer<uint>                                   pathPoolCounterBuffer                           : register(t1, space1);
-RWStructuredBuffer<wavefront::RayPath>         rwEscapedPathPoolBuffer                         : register(u0, space1);
-RWBuffer<uint>                                 rwEscapedPathPoolCounterBuffer                  : register(u1, space1);
-RWStructuredBuffer<wavefront:: SurfaceHitInfo> rwNextPathPoolBuffers[MATERIAL_ID_COUNT]        : register(u0, space2);
-RWBuffer<uint>                                 rwNextPathPoolCounterBuffers[MATERIAL_ID_COUNT] : register(u0, space3);
+StructuredBuffer<wavefront::RayPath>           pathPoolBuffer                                      : register(t0, space1);
+Buffer<uint>                                   pathPoolCounterBuffer                               : register(t1, space1);
+RWStructuredBuffer<wavefront::RayPath>         rwEscapedPathPoolBuffer                             : register(u0, space1);
+RWBuffer<uint>                                 rwEscapedPathPoolCounterBuffer                      : register(u1, space1);
+RWStructuredBuffer<wavefront:: SurfaceHitInfo> rwEvalMaterialPoolBuffers[MATERIAL_ID_COUNT]        : register(u0, space2);
+RWBuffer<uint>                                 rwEvalMaterialPoolCounterBuffers[MATERIAL_ID_COUNT] : register(u0, space3);
 
 SamplerState skyboxSampler : register(s0, space0);
 
@@ -168,8 +168,8 @@ void MainRaygen()
 		uint queueIx = hitPayload.materialID - 1; // Valid materialID starts from 1.
 		
 		uint nextPathIx;
-		InterlockedAdd(rwNextPathPoolCounterBuffers[queueIx][0], 1, nextPathIx);
-		rwNextPathPoolBuffers[queueIx][nextPathIx] = surfaceInfo;
+		InterlockedAdd(rwEvalMaterialPoolCounterBuffers[queueIx][0], 1, nextPathIx);
+		rwEvalMaterialPoolBuffers[queueIx][nextPathIx] = surfaceInfo;
 	}
 }
 
