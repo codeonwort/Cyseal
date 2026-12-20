@@ -5,7 +5,7 @@ using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 #include "core/vec3.h"
 #include "world/camera.h"
 
-namespace UnitTest
+namespace Render
 {
 	TEST_CLASS(TestCamera)
 	{

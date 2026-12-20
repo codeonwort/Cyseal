@@ -302,7 +302,7 @@ private:
 	int32 configIxDebugVis = -1;
 };
 
-namespace UnitTest
+namespace Render
 {
 	template<ERenderDeviceRawAPI graphicsAPI>
 	class TestRayTracedShadowsBase

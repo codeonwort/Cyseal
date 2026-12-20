@@ -11,7 +11,7 @@ static std::wstring ToString(const vec3& v)
 	return std::wstring(buf);
 }
 
-namespace UnitTest
+namespace Core
 {
 	TEST_CLASS(TestVector)
 	{

@@ -96,7 +96,7 @@ private:
 };
 
 
-namespace UnitTest
+namespace General
 {
 	TEST_CLASS(TestProcessCrash)
 	{

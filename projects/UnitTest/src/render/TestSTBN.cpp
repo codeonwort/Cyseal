@@ -17,7 +17,7 @@ static std::wstring STBN_FILEPATH(size_t ix)
 	return buf;
 }
 
-namespace UnitTest
+namespace Render
 {
 	TEST_CLASS(TestSTBN)
 	{

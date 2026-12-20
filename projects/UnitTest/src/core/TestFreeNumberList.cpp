@@ -7,7 +7,7 @@ using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 // Current implementation returns a smallest possible number but it's not guaranteed by spec.
 #define CHECK_SMALLEST_POSSIBLE_NUMBER 1
 
-namespace UnitTest
+namespace Core
 {
 	TEST_CLASS(TestFreeNumberList)
 	{

@@ -4,7 +4,7 @@ using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
 #include "core/matrix.h"
 
-namespace UnitTest
+namespace Core
 {
 	TEST_CLASS(TestMatrix)
 	{

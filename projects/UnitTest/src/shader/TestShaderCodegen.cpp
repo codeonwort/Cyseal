@@ -6,7 +6,7 @@ using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
 #define TEST_SHADERS_DIR "../../projects/UnitTest/src/shader/"
 
-namespace UnitTest
+namespace Shader
 {
 	TEST_CLASS(TestShaderCodegen)
 	{

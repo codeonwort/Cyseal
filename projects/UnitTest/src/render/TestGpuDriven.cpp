@@ -296,7 +296,7 @@ private:
 	int32 configIxIndirectDraw = -1;
 };
 
-namespace UnitTest
+namespace Render
 {
 	template<ERenderDeviceRawAPI graphicsAPI>
 	class TestGpuDrivenBase

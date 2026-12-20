@@ -5,7 +5,7 @@ using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 #include "core/int_types.h"
 #include "core/clamped_numeric.h"
 
-namespace UnitTest
+namespace Core
 {
 	TEST_CLASS(TestClampedNumeric)
 	{

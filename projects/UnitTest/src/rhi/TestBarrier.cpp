@@ -10,7 +10,7 @@ using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
 #define TEST_SHADERS_DIR L"../../projects/UnitTest/src/rhi/"
 
-namespace UnitTest
+namespace RHI
 {
 	template<ERenderDeviceRawAPI graphicsAPI>
 	class TestBarrierBase

@@ -40,7 +40,7 @@ const std::vector<std::string> sourceLines_wrongDirectiveName = {
 // For recursive include test
 #define PBRT_FILEPATH_SANMIGUEL L"external/pbrt4_sanmiguel/sanmiguel-entry.pbrt"
 
-namespace UnitTest
+namespace Loader
 {
 	TEST_CLASS(TestPBRTParser)
 	{

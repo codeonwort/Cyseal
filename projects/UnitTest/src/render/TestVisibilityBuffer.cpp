@@ -307,7 +307,7 @@ private:
 	int32 configIxVisMode = -1;
 };
 
-namespace UnitTest
+namespace Render
 {
 	template<ERenderDeviceRawAPI graphicsAPI>
 	class TestVisibilityBufferBase

@@ -169,7 +169,7 @@ namespace BxDF
 	}
 }
 
-namespace UnitTest
+namespace Render
 {
 	TEST_CLASS(TestBxDF)
 	{

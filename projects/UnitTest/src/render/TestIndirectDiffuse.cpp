@@ -314,7 +314,7 @@ private:
 	ActualImage_IndirectDiffuse* actualImage = nullptr;
 };
 
-namespace UnitTest
+namespace Render
 {
 	template<ERenderDeviceRawAPI graphicsAPI>
 	class TestIndirectDiffuseBase

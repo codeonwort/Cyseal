@@ -180,7 +180,7 @@ private:
 	ActualImage_Skybox* actualImage = nullptr;
 };
 
-namespace UnitTest
+namespace Render
 {
 	template<ERenderDeviceRawAPI graphicsAPI>
 	class TestSkyboxBase

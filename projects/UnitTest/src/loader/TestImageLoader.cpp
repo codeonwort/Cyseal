@@ -5,7 +5,7 @@ using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 #include "loader/image_loader.h"
 #include "util/resource_finder.h"
 
-namespace UnitTest
+namespace Loader
 {
 	TEST_CLASS(TestImageLoader)
 	{

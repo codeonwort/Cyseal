@@ -339,7 +339,7 @@ private:
 	render_test::ConfigPermutation::ConfigHandle configHandle;
 };
 
-namespace UnitTest
+namespace Render
 {
 	template<ERenderDeviceRawAPI graphicsAPI>
 	class TestPathTracingBase

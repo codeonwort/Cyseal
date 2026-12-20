@@ -335,7 +335,7 @@ private:
 	ActualImage_IndirectSpecular* actualImage = nullptr;
 };
 
-namespace UnitTest
+namespace Render
 {
 	template<ERenderDeviceRawAPI graphicsAPI>
 	class TestIndirectSpecularBase

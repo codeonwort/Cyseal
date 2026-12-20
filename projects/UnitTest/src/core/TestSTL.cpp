@@ -5,7 +5,7 @@ using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 #include <sstream>
 #include <string>
 
-namespace UnitTest
+namespace Core
 {
 	TEST_CLASS(TestSTL)
 	{

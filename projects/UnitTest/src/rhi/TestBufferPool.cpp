@@ -10,7 +10,7 @@ using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 #include "rhi/dx12/d3d_device.h"
 #include "rhi/vulkan/vk_device.h"
 
-namespace UnitTest
+namespace RHI
 {
 	template<ERenderDeviceRawAPI graphicsAPI>
 	class TestBufferPoolBase
