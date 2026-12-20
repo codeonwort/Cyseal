@@ -14,7 +14,8 @@ Run `Setup.ps1`, build `CysealSolution.sln`, and launch the test project.
 
 # Screenshots
 
-This project is at a very early stage. Only basic rendering features work with DX12 backend.
+<details open>
+  <summary>Collapse</summary>
 
 **Visibility Buffer**
 
@@ -40,10 +41,19 @@ Integrate Optical Flow and Frame Generation modules in AMD FidelityFX SDK 1.1.4 
 
 Present interpolated frames between real frames.
 
+</details>
+
 # Features
 
+* Rendering Core
+  * RHI layer to be used for application layer, which hides Graphics API details (though only DX12 works currently)
+  * Half-automatic barrier tracking (only track before state; specify after state manually)
+  * Shader reflection system to hide register slot and space details when binding shader parameters
+  * Test automation using _Microsoft Unit Testing Framework for C++_
+  * Debug visualization modes
 * GPU-driven Rendering
   * Visibility buffer and bindless textures
+  * Global vertex and index pools
   * GPU scene management
   * Indirect draw (populate drawcalls on GPU -> cull drawcalls via compute shader -> issue indirect draw)
   * GPU instancing (= instanced static mesh) compatible with raster and raytracing pipelines
