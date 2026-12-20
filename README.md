@@ -67,3 +67,12 @@ Present interpolated frames between real frames.
 * Subsystems
   * Custom [PBRT4](https://pbrt.org/fileformat-v4) parser
   * [Dear ImGui](https://github.com/ocornut/imgui) integration
+
+# Third-party Libraries
+
+- [stb](https://github.com/nothings/stb) for image loading
+- [Dear ImGui](https://github.com/ocornut/imgui) for GUI
+- [IntelOpenImageDenoise](https://github.com/RenderKit/oidn) for offline denoising
+- [NVidiaSTBN](https://github.com/NVIDIA-RTX/STBN) for blue noise
+- [PBRT4 3D models by Benedikt Bitterli](https://benedikt-bitterli.me/resources)
+- [Humus skybox textures](http://www.humus.name) but the site was taken down :(
