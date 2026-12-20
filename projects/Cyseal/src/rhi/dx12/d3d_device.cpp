@@ -608,7 +608,6 @@ ConstantBufferView* D3DDevice::createCBV(
 	CHECK(descriptorHeap->getCreateParams().type == EDescriptorHeapType::CBV || descriptorHeap->getCreateParams().type == EDescriptorHeapType::CBV_SRV_UAV);
 	CHECK(offsetInBytes % D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT == 0); // 256
 
-	D3DDevice* d3dDevice = static_cast<D3DDevice*>(gRenderDevice);
 	D3DBuffer* d3dBuffer = static_cast<D3DBuffer*>(buffer);
 	ID3D12DescriptorHeap* id3d12Heap = static_cast<D3DDescriptorHeap*>(descriptorHeap)->getRaw();
 	uint32 sizeAligned = align(sizeInBytes, D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
@@ -622,9 +621,9 @@ ConstantBufferView* D3DDevice::createCBV(
 
 	D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = id3d12Heap->GetCPUDescriptorHandleForHeapStart();
 	uint32 descriptorIndex = descriptorHeap->allocateDescriptorIndex();
-	cpuHandle.ptr += descriptorIndex * d3dDevice->getDescriptorSizeCbvSrvUav();
+	cpuHandle.ptr += descriptorIndex * getDescriptorSizeCbvSrvUav();
 
-	d3dDevice->getRawDevice()->CreateConstantBufferView(&viewDesc, cpuHandle);
+	getRawDevice()->CreateConstantBufferView(&viewDesc, cpuHandle);
 
 	cbv->initialize(descriptorIndex);
 

@@ -2,6 +2,8 @@
 #include "CppUnitTest.h"
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
+#include "test_rhi_utils.h"
+
 #include "rhi/render_command.h"
 #include "rhi/dx12/d3d_device.h"
 #include "rhi/vulkan/vk_device.h"
@@ -450,27 +452,8 @@ namespace RHI
 	protected:
 		RenderDevice* createRenderDevice()
 		{
-			RenderDeviceCreateParams createParams{
-				.swapChainParams     = SwapChainCreateParams::noSwapChain(),
-				.rawAPI              = graphicsAPI,
-				.raytracingTier      = ERaytracingTier::MaxTier,
-				.vrsTier             = EVariableShadingRateTier::MaxTier,
-				.meshShaderTier      = EMeshShaderTier::MaxTier,
-				.samplerFeedbackTier = ESamplerFeedbackTier::MaxTier,
-				.enableDebugLayer    = true,
-			};
-
-			RenderDevice* device = nullptr;
-			switch (graphicsAPI)
-			{
-				case ERenderDeviceRawAPI::DirectX12: device = new D3DDevice; break;
-				case ERenderDeviceRawAPI::Vulkan: device = new VulkanDevice; break;
-				default: CHECK_NO_ENTRY();
-			}
-
-			device->initialize(createParams);
+			RenderDevice* device = rhi_test::createHeadlessDevice(graphicsAPI);
 			CHECK(device->supportsEnhancedBarrier());
-
 			return device;
 		}
 		UniquePtr<DescriptorHeap> createDescriptorHeap(RenderDevice* device, EDescriptorHeapType type, uint32 numDescriptors)
