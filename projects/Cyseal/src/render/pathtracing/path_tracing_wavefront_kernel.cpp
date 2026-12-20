@@ -41,10 +41,10 @@ namespace Common
 		vec4   tangentWS;
 		vec2   texcoord;
 		uint32 imageCoord[2];
+		vec3   inRayDir;
 		uint32 currentPathLength;
-		uint32 _pad0;
-		uint32 _pad1;
-		uint32 _pad2;
+		float  inIoR;
+		vec3   _pad0;
 	};
 }
 namespace NewPath

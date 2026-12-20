@@ -4,8 +4,10 @@
 #include "../raytracing_common.hlsl"
 #include "wavefront_common.hlsl"
 
-#define NUM_THREADS            64
-#define RANDOM_SEQUENCE_LENGTH (64 * 64)
+#define NUM_THREADS               64
+#define RANDOM_SEQUENCE_LENGTH    (64 * 64)
+#define SURFACE_NORMAL_OFFSET     0.001
+#define REFRACTION_START_OFFSET   0.01
 
 #if !defined(EVAL_MATERIAL_ID)
 	#error EVAL_MATERIAL_ID is undefined
@@ -70,25 +72,46 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	materialInput.albedoSampler        = albedoSampler;
 	
 	MaterialOutput_DefaultLit material;
+	MicrofacetBRDFOutput brdfOutput;
+	float3 nextRayOffset = 0;
 #if EVAL_MATERIAL_ID == MATERIAL_ID_DEFAULT_LIT
 	material = evaluateMaterial_1(materialInput);
-	
 	float2 randoms = getRandoms(surfaceInfo.imageCoord, surfaceInfo.currentPathLength);
 	
-	// #wip: SurfaceHitInfo lacks of outgoing direction.
-	//MicrofacetBRDFOutput brdfOutput = hwrt::evaluateDefaultLit(
-	//	surfaceInfo.outRayDir, surfaceInfo.normalWS,
-	//	material.albedo, material.roughness,
-	//	material.metalMask, randoms);
+	brdfOutput = hwrt::evaluateDefaultLit(
+		surfaceInfo.inRayDir, surfaceInfo.normalWS,
+		material.albedo, material.roughness,
+		material.metalMask, randoms);
+	
+	nextRayOffset = SURFACE_NORMAL_OFFSET * surfaceInfo.normalWS;
 #elif EVAL_MATERIAL_ID == MATERIAL_ID_GLASS
 	material = evaluateMaterial_2(materialInput);
+	
+	brdfOutput = hwrt::evaluateGlass(surfaceInfo.inRayDir, surfaceInfo.normalWS,
+		surfaceInfo.inIoR, material.indexOfRefraction, material.transmittance);
+
+	nextRayOffset = REFRACTION_START_OFFSET * brdfOutput.outRayDir;
 #elif EVAL_MATERIAL_ID == MATERIAL_ID_TEMP_COMPLEX
 	material = evaluateMaterial_3(materialInput);
+	float2 randoms = getRandoms(surfaceInfo.imageCoord, surfaceInfo.currentPathLength);
+	
+	brdfOutput = hwrt::evaluateDefaultLit(
+		surfaceInfo.inRayDir, surfaceInfo.normalWS,
+		material.albedo, material.roughness,
+		material.metalMask, randoms);
+	
+	nextRayOffset = SURFACE_NORMAL_OFFSET * surfaceInfo.normalWS;
 #else
 	#error Invalid material ID
 #endif
 	
+	// #todo-pathtracing: Sometimes surface normal is NaN so brdfOutput is also NaN.
+	if (microfacetBRDFOutputHasNaN(brdfOutput))
+	{
+		brdfOutput.pdf = 0.0;
+	}
+	
 	float3 normalWS = applyNormalMap(surfaceInfo.normalWS, surfaceInfo.tangentWS, material.normalMap, transform.localToWorld);
 	
-	// #todo-wavefront: Sample incoming direction basd on material properties
+	// #wip: Sample incoming direction basd on material properties
 }

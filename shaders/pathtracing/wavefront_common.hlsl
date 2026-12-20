@@ -2,6 +2,7 @@
 
 namespace wavefront
 {
+	// Should match with the definition in path_tracing_wavefront_kernel.cpp.
 	struct RayPath
 	{
 		float3   positionWS;
@@ -20,6 +21,7 @@ namespace wavefront
 		uint     imageCoordY;
 	};
 	
+	// Should match with the definition in path_tracing_wavefront_kernel.cpp.
 	// Info passed from IntersectClosest kernel to EvalMaterial kernel.
 	struct SurfaceHitInfo
 	{
@@ -30,8 +32,10 @@ namespace wavefront
 		float4 tangentWS;
 		float2 texcoord;
 		uint2  imageCoord;
+		float3 inRayDir; // Direction of the ray that was used for tracing the surface hit point.
 		uint   currentPathLength;
-		uint3  _pad0;
+		float  inIoR;
+		float3 _pad0;
 	};
 
 	// Return a random direction given u0, u1 in [0, 1)

@@ -158,9 +158,11 @@ void MainRaygen()
 		surfaceInfo.normalWS             = hitPayload.surfaceNormal;
 		surfaceInfo.transformIndex       = hitPayload.transformIndex;
 		surfaceInfo.tangentWS            = hitPayload.surfaceTangent;
-		surfaceInfo.currentPathLength    = rayPath.pathLength;
 		surfaceInfo.texcoord             = hitPayload.texcoord;
 		surfaceInfo.imageCoord           = uint2(rayPath.imageCoordX, rayPath.imageCoordY);
+		surfaceInfo.inRayDir             = rayPath.directionWS;
+		surfaceInfo.currentPathLength    = rayPath.pathLength;
+		surfaceInfo.inIoR                = rayPath.indexOfRefraction;
 		surfaceInfo._pad0                = 0;
 		
 		uint queueIx = hitPayload.materialID - 1; // Valid materialID starts from 1.
