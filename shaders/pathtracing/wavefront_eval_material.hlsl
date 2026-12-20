@@ -113,5 +113,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	
 	float3 normalWS = applyNormalMap(surfaceInfo.normalWS, surfaceInfo.tangentWS, material.normalMap, transform.localToWorld);
 	
-	// #wip: Sample incoming direction basd on material properties
+	// #wip: Get incoming radiance (in subsequent kernel)
+	// #wip: Accumulate lighting (in subsequent kernel)
+	
 }

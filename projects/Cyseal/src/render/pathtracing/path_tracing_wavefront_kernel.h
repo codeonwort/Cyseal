@@ -61,6 +61,7 @@ private:
 	void initializePipelines();
 	void initializeResources();
 	void initializePathPoolResources(PathPoolResources* resources, uint32 itemSize, uint32 arrayLength, uint32 maxPathCount, const wchar_t* bufferDebugName, const wchar_t* counterBufferDebugName);
+	void resizeLightingBuffers(RenderCommandList* commandList, uint32 width, uint32 height);
 	void executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeIntersectClosestKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeEvalMaterialKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
@@ -75,6 +76,9 @@ private:
 	PathPoolResources                        pathPool;
 	PathPoolResources                        escapedPathPool;
 	PathPoolResources                        evalMaterialPools;
+	UniquePtr<Buffer>                        lightingBuffers[2]; // 0 = direct lighting, 1 = indirect lighting
+	UniquePtr<ShaderResourceView>            lightingBufferSRVs[2];
+	UniquePtr<UnorderedAccessView>           lightingBufferUAVs[2];
 
 	// Logic kernel
 

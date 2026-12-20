@@ -187,6 +187,9 @@ void PathTracingWavefrontKernel::initialize(RenderDevice* inDevice)
 
 PathTracingWavefrontKernel::PassOutput PathTracingWavefrontKernel::executeKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput)
 {
+	resizeLightingBuffers(commandList, passInput.renderTargetWidth, passInput.renderTargetHeight);
+	// #wip: Clear lighting buffers with zero
+
 	// Generate new paths and put them to the path pool.
 	executeNewPathKernel(commandList, frameInfo, passInput);
 
@@ -505,6 +508,55 @@ void PathTracingWavefrontKernel::initializePathPoolResources(
 	device->createUAVArray(arrayLength, resources->bufferUAVs.data(), (GPUResource**)resources->buffers.data(), bufferUAVDescs.data());
 	device->createSRVArray(arrayLength, resources->counterBufferSRVs.data(), (GPUResource**)resources->counterBuffers.data(), counterBufferSRVDescs.data());
 	device->createUAVArray(arrayLength, resources->counterBufferUAVs.data(), (GPUResource**)resources->counterBuffers.data(), counterBufferUAVDescs.data());
+}
+
+void PathTracingWavefrontKernel::resizeLightingBuffers(RenderCommandList* commandList, uint32 width, uint32 height)
+{
+	const uint32 requiredSize = sizeof(float) * 4 * width * height;
+	for (uint32 i = 0; i < 2; ++i)
+	{
+		if (lightingBuffers[i] == nullptr || lightingBuffers[i]->getCreateParams().sizeInBytes != requiredSize)
+		{
+			commandList->enqueueDeferredDealloc(lightingBuffers[i].release(), true);
+			commandList->enqueueDeferredDealloc(lightingBufferSRVs[i].release(), true);
+			commandList->enqueueDeferredDealloc(lightingBufferUAVs[i].release(), true);
+
+			BufferCreateParams createParams{
+				.sizeInBytes = requiredSize,
+				.alignment   = 0,
+				.accessFlags = EBufferAccessFlags::SRV | EBufferAccessFlags::UAV,
+			};
+			lightingBuffers[i] = UniquePtr<Buffer>(device->createBuffer(createParams));
+
+			std::wstring debugName = L"Wavefront_LightingBuffer_" + std::to_wstring(i);
+			lightingBuffers[i]->setDebugName(debugName.c_str());
+
+			ShaderResourceViewDesc srvDesc{
+				.format        = EPixelFormat::UNKNOWN,
+				.viewDimension = ESRVDimension::Buffer,
+				.buffer        = BufferSRVDesc{
+					.firstElement        = 0,
+					.numElements         = width * height,
+					.structureByteStride = sizeof(float) * 4,
+					.flags               = EBufferSRVFlags::None,
+				}
+			};
+			lightingBufferSRVs[i] = UniquePtr<ShaderResourceView>(device->createSRV(lightingBuffers[i].get(), srvDesc));
+
+			UnorderedAccessViewDesc uavDesc{
+				.format        = EPixelFormat::UNKNOWN,
+				.viewDimension = EUAVDimension::Buffer,
+				.buffer        = BufferUAVDesc{
+					.firstElement         = 0,
+					.numElements          = width * height,
+					.structureByteStride  = sizeof(float) * 4,
+					.counterOffsetInBytes = 0,
+					.flags                = EBufferUAVFlags::None,
+				},
+			};
+			lightingBufferUAVs[i] = UniquePtr<UnorderedAccessView>(device->createUAV(lightingBuffers[i].get(), uavDesc));
+		}
+	}
 }
 
 void PathTracingWavefrontKernel::executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput)
