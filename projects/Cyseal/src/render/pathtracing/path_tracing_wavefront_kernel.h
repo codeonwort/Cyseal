@@ -70,6 +70,7 @@ private:
 	RenderDevice*                            device = nullptr;
 
 	RNGInt<uint32>                           sobolSeedRng;
+	RNG<float>                               rng;
 
 	PathPoolResources                        pathPool;
 	PathPoolResources                        escapedPathPool;

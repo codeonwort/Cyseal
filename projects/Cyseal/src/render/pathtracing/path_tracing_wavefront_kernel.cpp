@@ -101,7 +101,10 @@ namespace EvalMaterial
 {
 	struct PassUniform
 	{
-		uint32 pad0;
+		float    randFloats0[RANDOM_SEQUENCE_LENGTH];
+		float    randFloats1[RANDOM_SEQUENCE_LENGTH];
+		uint32   renderTargetWidth;
+		uint32   renderTargetHeight;
 	};
 }
 
@@ -340,7 +343,9 @@ void PathTracingWavefrontKernel::initializePipelines()
 		const uint32 materialID = (uint32)EMaterialId::kFirst + i;
 		const std::wstring EVAL_MATERIAL_ID = L"EVAL_MATERIAL_ID=" + std::to_wstring(materialID);
 
-		evalMaterialPassDescriptors[i].initialize(L"PathTracing_Wavefront_EvalMaterial", MAX_FRAMES_IN_FLIGHT, sizeof(EvalMaterial::PassUniform));
+		// Share the first CBV for all material IDs.
+		const uint32 cbvSize = (i == 0) ? sizeof(EvalMaterial::PassUniform) : 0;
+		evalMaterialPassDescriptors[i].initialize(L"PathTracing_Wavefront_EvalMaterial", MAX_FRAMES_IN_FLIGHT, cbvSize);
 
 		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "PathTracing_Wavefront_EvalMaterialCS");
 		shader->declarePushConstants();
@@ -703,10 +708,33 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 {
 	SCOPED_DRAW_EVENT(commandList, EvalMaterialKernel);
 
+	auto gpuSceneDesc = passInput.gpuScene->queryMaterialDescriptors();
 	const uint32 currFrame = frameInfo.frameID % 2;
 	const uint32 prevFrame = (frameInfo.frameID + 1) % 2;
 
-	auto gpuSceneDesc = passInput.gpuScene->queryMaterialDescriptors();
+	if (passInput.randomSeed > 0)
+	{
+		rng.resetSeed(passInput.randomSeed);
+	}
+
+	// Share the first CBV for all material IDs.
+	ConstantBufferView* uniformCBV = evalMaterialPassDescriptors[0].getUniformCBV(currFrame);
+	{
+		// Heap alloc due to randFloats0 and randFloats1 (too big for stack)
+		EvalMaterial::PassUniform* uboData = new EvalMaterial::PassUniform;
+
+		for (uint32 i = 0; i < RANDOM_SEQUENCE_LENGTH; ++i)
+		{
+			uboData->randFloats0[i] = rng.get();
+			uboData->randFloats1[i] = rng.get();
+		}
+		uboData->renderTargetWidth = passInput.renderTargetWidth;
+		uboData->renderTargetHeight = passInput.renderTargetHeight;
+
+		uniformCBV->writeToGPU(commandList, uboData, sizeof(EvalMaterial::PassUniform));
+
+		delete uboData;
+	}
 
 	std::vector<BufferBarrierAuto> bufferBarriers;
 	for (uint32 i = 0; i < (uint32)EMaterialId::kLast; ++i)
