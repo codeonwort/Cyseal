@@ -178,7 +178,7 @@ void ClearResourcePass::executeClears(RenderCommandList* commandList, const Fram
 		const auto& bufDesc = buffersToClear[i]->getCreateParams();
 		const auto& clearValue = bufferClearValues[i];
 
-		uint32 pipelineIx = (clearValue.numElements == 4 ? 0 : clearValue.numElements == 2 ? 1 : 1);
+		uint32 pipelineIx = (clearValue.numElements == 4 ? 0 : clearValue.numElements == 2 ? 1 : 2);
 
 		ClearBufferPushConstants pushConstants{};
 		if (clearValue.valueType == EClearValueType::Float)
