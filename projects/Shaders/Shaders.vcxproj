@@ -142,6 +142,7 @@
     <FxCompile Include="..\..\shaders\sky_pass.hlsl" />
     <FxCompile Include="..\..\shaders\store_history.hlsl" />
     <FxCompile Include="..\..\shaders\tone_mapping.hlsl" />
+    <FxCompile Include="..\..\shaders\util\clear_buffer.hlsl" />
     <FxCompile Include="..\..\shaders\util\clear_texture.hlsl" />
     <FxCompile Include="..\..\shaders\util\indirect_dispatch_helper.hlsl" />
     <FxCompile Include="..\..\shaders\vertex_shader_input.hlsl" />

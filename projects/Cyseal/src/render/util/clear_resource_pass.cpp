@@ -5,7 +5,13 @@
 // #todo-renderer: Support arbitrary number of requests.
 #define MAX_OPERATIONS_PER_FRAME 1024
 
-struct ClearResourcePushConstants
+struct ClearBufferPushConstants
+{
+	uint32 clearValue[4];
+	uint32 numElements;
+};
+
+struct ClearTexturePushConstants
 {
 	uint32 width;
 	uint32 height;
@@ -55,14 +61,39 @@ void ClearResourcePass::initialize(RenderDevice* inRenderDevice)
 
 	passDescriptor.initialize(L"ClearResource", device->maxFramesInFlight(), 0);
 
-	auto createPipeline = [device = this->device]
+	auto createBufPipeline = [device = this->device]
+		(const char* debugName, const wchar_t* filepath, const char* entryName, uint32 format, UniquePtr<ComputePipelineState>& pipeline)
+	{
+		std::wstring wFormat = L"BUFFER_FORMAT_ENUM=" + std::to_wstring(format);
+
+		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, debugName);
+		shader->declarePushConstants({ { "pushConstants", (int32)(sizeof(ClearBufferPushConstants) / 4) } });
+		shader->loadFromFile(filepath, entryName, { wFormat });
+
+		pipeline = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
+			ComputePipelineDesc{ .cs = shader, .nodeMask = 0 }
+		));
+
+		delete shader;
+	};
+
+	const wchar_t* wBufFilepath = L"util/clear_buffer.hlsl";
+	for (uint32 i = 0; i < (uint32)EClearTextureFormat::Count; ++i)
+	{
+		char debugName[256];
+		sprintf_s(debugName, "ClearBuffer_%u", i);
+
+		createBufPipeline(debugName, wBufFilepath, "mainCS", i, bufPipelines[i]);
+	}
+
+	auto createTexPipeline = [device = this->device]
 		(const char* debugName, const wchar_t* filepath, const char* entryName, uint32 dimension, uint32 format, UniquePtr<ComputePipelineState>& pipeline)
 	{
 		std::wstring wDimension = L"TEXTURE_DIMENSION_ENUM=" + std::to_wstring(dimension);
 		std::wstring wFormat = L"TEXTURE_FORMAT_ENUM=" + std::to_wstring(format);
 
 		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, debugName);
-		shader->declarePushConstants({ { "pushConstants", (int32)(sizeof(ClearResourcePushConstants) / 4) } });
+		shader->declarePushConstants({ { "pushConstants", (int32)(sizeof(ClearTexturePushConstants) / 4) } });
 		shader->loadFromFile(filepath, entryName, { wDimension, wFormat });
 
 		pipeline = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
@@ -72,8 +103,8 @@ void ClearResourcePass::initialize(RenderDevice* inRenderDevice)
 		delete shader;
 	};
 
-	const wchar_t* wFilepath = L"util/clear_texture.hlsl";
-	const char* entryNames[] = { "clear1D", "clear2D", "clear3D" };
+	const wchar_t* wTexFilepath = L"util/clear_texture.hlsl";
+	const char* texEntryNames[] = { "clear1D", "clear2D", "clear3D" };
 	for (uint32 i = 0; i < (uint32)EClearTextureDimension::Count; ++i)
 	{
 		for (uint32 j = 0; j < (uint32)EClearTextureFormat::Count; ++j)
@@ -81,7 +112,7 @@ void ClearResourcePass::initialize(RenderDevice* inRenderDevice)
 			char debugName[256];
 			sprintf_s(debugName, "ClearTexture_%u_%u", i, j);
 
-			createPipeline(debugName, wFilepath, entryNames[i], i, j, pipelines[i][j]);
+			createTexPipeline(debugName, wTexFilepath, texEntryNames[i], i, j, texPipelines[i][j]);
 		}
 	}
 }
@@ -93,8 +124,18 @@ void ClearResourcePass::resetPerFrameResources(const FrameInfo& frameInfo)
 
 	uint32 requiredVolatiles = 0;
 	requiredVolatiles += 1; // pushConstants
-	requiredVolatiles += 1; // rwTexture
+	requiredVolatiles += 1; // rwBuffer or rwTexture
 	passDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles * MAX_OPERATIONS_PER_FRAME);
+}
+
+void ClearResourcePass::enqueueClear(Buffer* buffer, UnorderedAccessView* uav, ClearValue clearValue)
+{
+	CHECK(currentNumOperations < MAX_OPERATIONS_PER_FRAME);
+	currentNumOperations += 1;
+
+	buffersToClear.push_back(buffer);
+	bufferUAVsToClear.push_back(uav);
+	bufferClearValues.push_back(clearValue);
 }
 
 void ClearResourcePass::enqueueClear(Texture* texture, UnorderedAccessView* uav, ClearValue clearValue)
@@ -103,14 +144,23 @@ void ClearResourcePass::enqueueClear(Texture* texture, UnorderedAccessView* uav,
 	currentNumOperations += 1;
 
 	texturesToClear.push_back(texture);
-	UAVsToClear.push_back(uav);
-	clearValues.push_back(clearValue);
+	textureUAVsToClear.push_back(uav);
+	textureClearValues.push_back(clearValue);
 }
 
 void ClearResourcePass::executeClears(RenderCommandList* commandList, const FrameInfo& frameInfo)
 {
+	std::vector<BufferBarrierAuto> bufferBarriers;
 	std::vector<TextureBarrierAuto> textureBarriers;
+	bufferBarriers.reserve(buffersToClear.size());
 	textureBarriers.reserve(texturesToClear.size());
+	for (size_t i = 0; i < buffersToClear.size(); ++i)
+	{
+		BufferBarrierAuto bufBarrier{
+			EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, buffersToClear[i]
+		};
+		bufferBarriers.emplace_back(bufBarrier);
+	}
 	for (size_t i = 0; i < texturesToClear.size(); ++i)
 	{
 		TextureBarrierAuto texBarrier{
@@ -119,18 +169,56 @@ void ClearResourcePass::executeClears(RenderCommandList* commandList, const Fram
 		};
 		textureBarriers.emplace_back(texBarrier);
 	}
-	commandList->barrierAuto(0, nullptr, (uint32)textureBarriers.size(), textureBarriers.data(), 0, nullptr);
+	commandList->barrierAuto((uint32)bufferBarriers.size(), bufferBarriers.data(), (uint32)textureBarriers.size(), textureBarriers.data(), 0, nullptr);
 
 	DescriptorHeap* descriptorHeap = passDescriptor.getDescriptorHeap(frameInfo);
+
+	for (size_t i = 0; i < buffersToClear.size(); ++i)
+	{
+		const auto& bufDesc = buffersToClear[i]->getCreateParams();
+		const auto& clearValue = bufferClearValues[i];
+
+		uint32 pipelineIx = (clearValue.numElements == 4 ? 0 : clearValue.numElements == 2 ? 1 : 1);
+
+		ClearBufferPushConstants pushConstants{};
+		if (clearValue.valueType == EClearValueType::Float)
+		{
+			std::memcpy(pushConstants.clearValue, clearValue.asFloat, sizeof(clearValue.asFloat));
+		}
+		else if (clearValue.valueType == EClearValueType::UInt)
+		{
+			std::memcpy(pushConstants.clearValue, clearValue.asUInt, sizeof(clearValue.asUInt));
+			pipelineIx += 3;
+		}
+		else if (clearValue.valueType == EClearValueType::Int)
+		{
+			std::memcpy(pushConstants.clearValue, clearValue.asInt, sizeof(clearValue.asInt));
+			pipelineIx += 6;
+		}
+		pushConstants.numElements = (uint32)(bufDesc.sizeInBytes / (4 * clearValue.numElements));
+
+		// When modified, check resetPerFrameResources() if SPT size is correct.
+		ShaderParameterTable SPT{};
+		SPT.pushConstants("pushConstants", &pushConstants, sizeof(pushConstants));
+		SPT.rwStructuredBuffer("rwBuffer", bufferUAVsToClear[i]);
+
+		CHECK(0 <= pipelineIx && pipelineIx < (uint32)EClearBufferFormat::Count);
+		auto pipeline = bufPipelines[pipelineIx].get();
+		commandList->setComputePipelineState(pipeline);
+		commandList->bindComputeShaderParameters(pipeline, &SPT, descriptorHeap, &descriptorIndexTracker);
+
+		uint32 dispatchX = (pushConstants.numElements + 63) / 64;
+		commandList->dispatchCompute(dispatchX, 1, 1);
+	}
 
 	for (size_t i = 0; i < texturesToClear.size(); ++i)
 	{
 		const auto& desc = texturesToClear[i]->getCreateParams();
 		const EClearTextureDimension dim = getClearTextureDim(desc);
 		const EClearTextureFormat format = getClearTextureFormat(desc);
-		const auto& clearValue = clearValues[i];
+		const auto& clearValue = textureClearValues[i];
 
-		ClearResourcePushConstants pushConstants{};
+		ClearTexturePushConstants pushConstants{};
 		pushConstants.width = desc.width;
 		pushConstants.height = desc.height;
 		pushConstants.depth = desc.depth;
@@ -150,10 +238,10 @@ void ClearResourcePass::executeClears(RenderCommandList* commandList, const Fram
 		// When modified, check resetPerFrameResources() if SPT size is correct.
 		ShaderParameterTable SPT{};
 		SPT.pushConstants("pushConstants", &pushConstants, sizeof(pushConstants));
-		SPT.rwTexture("rwTexture", UAVsToClear[i]);
+		SPT.rwTexture("rwTexture", textureUAVsToClear[i]);
 
 		// #todo-renderer: Sort requests by dimension and format to minimize pipeline changes?
-		auto pipeline = pipelines[(uint32)dim][(uint32)format].get();
+		auto pipeline = texPipelines[(uint32)dim][(uint32)format].get();
 		commandList->setComputePipelineState(pipeline);
 		commandList->bindComputeShaderParameters(pipeline, &SPT, descriptorHeap, &descriptorIndexTracker);
 
@@ -177,7 +265,10 @@ void ClearResourcePass::executeClears(RenderCommandList* commandList, const Fram
 		}
 	}
 
+	buffersToClear.clear();
+	bufferUAVsToClear.clear();
+	bufferClearValues.clear();
 	texturesToClear.clear();
-	UAVsToClear.clear();
-	clearValues.clear();
+	textureUAVsToClear.clear();
+	textureClearValues.clear();
 }
