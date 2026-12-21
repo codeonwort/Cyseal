@@ -238,7 +238,7 @@ void IndirecSpecularPass::renderIndirectSpecular(RenderCommandList* commandList,
 	{
 		SCOPED_DRAW_EVENT(commandList, ClearIndirectSpecularRaytracing);
 
-		auto fClearZero = ClearResourcePass::floatClearValue(0, 0, 0, 0);
+		auto fClearZero = ClearResourcePass::float4ClearValue(0, 0, 0, 0);
 		passInput.clearResourcePass->enqueueClear(raytracingTexture.get(), raytracingUAV.get(), fClearZero);
 #if USE_AMD_DENOISER
 		passInput.clearResourcePass->enqueueClear(amdFinalColorTexture.get(), amdFinalColorUAV.get(), fClearZero);

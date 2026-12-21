@@ -130,6 +130,9 @@
     <FxCompile Include="..\..\shaders\pathtracing\wavefront_eval_material.hlsl">
       <Filter>pathtracing</Filter>
     </FxCompile>
+    <FxCompile Include="..\..\shaders\util\clear_buffer.hlsl">
+      <Filter>util</Filter>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="amd">
