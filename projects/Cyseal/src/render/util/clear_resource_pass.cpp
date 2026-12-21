@@ -59,7 +59,7 @@ void ClearResourcePass::initialize(RenderDevice* inRenderDevice)
 {
 	device = inRenderDevice;
 
-	passDescriptor.initialize(L"ClearResource", device->maxFramesInFlight(), 0);
+	passDescriptor.initialize(inRenderDevice, L"ClearResource", device->maxFramesInFlight(), 0);
 
 	auto createBufPipeline = [device = this->device]
 		(const char* debugName, const wchar_t* filepath, const char* entryName, uint32 format, UniquePtr<ComputePipelineState>& pipeline)
