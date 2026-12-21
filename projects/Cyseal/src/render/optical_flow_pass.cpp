@@ -80,7 +80,7 @@ OpticalFlowPassOutput OpticalFlowPass::runOpticalFlow(RenderCommandList* command
 
 
 		ClearResourcePass* clearPass = passInput.clearResourcePass;
-		auto uintClear = ClearResourcePass::uintClearValue(0, 0, 0, 0);
+		auto uintClear = ClearResourcePass::uint4ClearValue(0, 0, 0, 0);
 
 		clearPass->enqueueClear(scdTempTexture.get(), scdTempUAV.get(), uintClear);
 		clearPass->enqueueClear(scdOutputTexture.get(), scdOutputUAV.get(), uintClear);

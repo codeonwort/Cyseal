@@ -60,7 +60,7 @@ public:
 			int asInt[4];
 		};
 	};
-	static ClearValue floatClearValue(float x, float y, float z, float w)
+	static ClearValue float4ClearValue(float x, float y, float z, float w)
 	{
 		return ClearValue{
 			.valueType = EClearValueType::Float,
@@ -84,7 +84,7 @@ public:
 			.asFloat = { x, 0, 0, 0 },
 		};
 	}
-	static ClearValue uintClearValue(uint32 x, uint32 y, uint32 z, uint32 w)
+	static ClearValue uint4ClearValue(uint32 x, uint32 y, uint32 z, uint32 w)
 	{
 		return ClearValue{
 			.valueType = EClearValueType::UInt,
@@ -108,7 +108,7 @@ public:
 			.asUInt = { x, 0, 0, 0 },
 		};
 	}
-	static ClearValue intClearValue(int32 x, int32 y, int32 z, int32 w)
+	static ClearValue int4ClearValue(int32 x, int32 y, int32 z, int32 w)
 	{
 		return ClearValue{
 			.valueType = EClearValueType::Int,

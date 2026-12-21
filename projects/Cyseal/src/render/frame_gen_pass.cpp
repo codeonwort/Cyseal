@@ -568,7 +568,7 @@ void FrameGenPass::preparePhase(RenderCommandList* commandList, const FrameInfo&
 	auto uniformCBV = getCurrentFrameInterpUniformCBV();
 
 	// Clear estimated depth resources.
-	auto fClearZero = ClearResourcePass::floatClearValue(getDeviceFarDepth(), 0, 0, 0);
+	auto fClearZero = ClearResourcePass::float4ClearValue(getDeviceFarDepth(), 0, 0, 0);
 	passInput.clearResourcePass->enqueueClear(reconstructedPrevDepthTexture.get(), reconstructedPrevDepthUAV.get(), fClearZero);
 	passInput.clearResourcePass->executeClears(commandList, frameInfo);
 
@@ -710,7 +710,7 @@ void FrameGenPass::dispatchPhase(RenderCommandList* commandList, const FrameInfo
 		passInput.clearResourcePass->enqueueClear(
 			reconstructedDepthInterpolatedFrameTexture.get(),
 			reconstructedDepthInterpolatedFrameUAV.get(),
-			ClearResourcePass::floatClearValue(zFar, zFar, zFar, zFar));
+			ClearResourcePass::float4ClearValue(zFar, zFar, zFar, zFar));
 		passInput.clearResourcePass->executeClears(commandList, frameInfo);
 
 		{

@@ -108,7 +108,7 @@ namespace RHI
 				beginRendering();
 				FrameInfo frameInfo{ 0, 0 };
 				clearPass->resetPerFrameResources(frameInfo);
-				clearPass->enqueueClear(buffer1, uav1, ClearResourcePass::floatClearValue(1.0f, 2.0f, 3.0f, 4.0f));
+				clearPass->enqueueClear(buffer1, uav1, ClearResourcePass::float4ClearValue(1.0f, 2.0f, 3.0f, 4.0f));
 				clearPass->executeClears(commandList, frameInfo);
 				finishRendering();
 
