@@ -1,5 +1,6 @@
 #include "path_tracing_wavefront_kernel.h"
 #include "render/gpu_scene.h"
+#include "render/util/clear_resource_pass.h"
 #include "render/util/indirect_dispatch_helper.h"
 #include "world/scene_proxy.h"
 #include "rhi/render_device.h"
@@ -188,7 +189,9 @@ void PathTracingWavefrontKernel::initialize(RenderDevice* inDevice)
 PathTracingWavefrontKernel::PassOutput PathTracingWavefrontKernel::executeKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput)
 {
 	resizeLightingBuffers(commandList, passInput.renderTargetWidth, passInput.renderTargetHeight);
-	// #wip: Clear lighting buffers with zero
+	passInput.clearResourcePass->enqueueClear(lightingBuffers[0].get(), lightingBufferUAVs[0].get(), ClearResourcePass::float4ClearValue(0, 0, 0, 0));
+	passInput.clearResourcePass->enqueueClear(lightingBuffers[1].get(), lightingBufferUAVs[1].get(), ClearResourcePass::float4ClearValue(0, 0, 0, 0));
+	passInput.clearResourcePass->executeClears(commandList, frameInfo);
 
 	// Generate new paths and put them to the path pool.
 	executeNewPathKernel(commandList, frameInfo, passInput);

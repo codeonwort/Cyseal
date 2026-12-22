@@ -583,6 +583,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 				.sceneHeight            = sceneHeight,
 				.gpuScene               = gpuScene,
 				.svgfPass               = svgfPass,
+				.clearResourcePass      = clearResourcePass,
 				.indirectDispatchHelper = indirectDispatchHelper,
 				.raytracingScene        = accelStructure.get(),
 				.sceneUniformBuffer     = sceneUniformCBV,

@@ -8,6 +8,7 @@
 
 class SceneProxy;
 class GPUScene;
+class ClearResourcePass;
 class IndirectDispatchHelper;
 
 class PathTracingWavefrontKernel
@@ -17,6 +18,7 @@ public:
 	{
 		const SceneProxy*          scene;
 		GPUScene*                  gpuScene;
+		ClearResourcePass*         clearResourcePass;
 		IndirectDispatchHelper*    indirectDispatchHelper;
 		AccelerationStructure*     raytracingScene;
 		uint32                     renderTargetWidth;
