@@ -21,12 +21,14 @@ struct PassUniform
 	uint   renderTargetHeight;
 };
 
-ConstantBuffer<SceneUniform>                sceneUniform;
-ConstantBuffer<PassUniform>                 passUniform;
-StructuredBuffer<wavefront::SurfaceHitInfo> pathPoolBuffer;
-Buffer<uint>                                pathPoolCounterBuffer;
-StructuredBuffer<GPUSceneTransform>         transformBuffer;
-ByteAddressBuffer                           materialBuffer;
+ConstantBuffer<SceneUniform>                    sceneUniform;
+ConstantBuffer<PassUniform>                     passUniform;
+StructuredBuffer<wavefront::SurfaceHitInfo>     evalMaterialPoolBuffer;
+Buffer<uint>                                    evalMaterialPoolCounterBuffer;
+StructuredBuffer<GPUSceneTransform>             transformBuffer;
+ByteAddressBuffer                               materialBuffer;
+RWStructuredBuffer<wavefront::ExtensionRayPath> rwExtensionPathBuffer;
+RWStructuredBuffer<uint>                        rwExtensionPathCounterBuffer;
 
 // Material textures
 Texture2D bindlessTextures[MAX_BINDLESS_TEXTURES] : register(t0, space1);
@@ -55,13 +57,13 @@ float2 getRandoms(uint2 texel, uint bounce)
 void mainCS(uint3 tid : SV_DispatchThreadID)
 {
 	uint pathIx = tid.x;
-	uint totalPathCount = pathPoolCounterBuffer.Load(0);
+	uint totalPathCount = evalMaterialPoolCounterBuffer.Load(0);
 	if (pathIx >= totalPathCount)
 	{
 		return;
 	}
 
-	wavefront::SurfaceHitInfo surfaceInfo = pathPoolBuffer.Load(pathIx);
+	wavefront::SurfaceHitInfo surfaceInfo = evalMaterialPoolBuffer.Load(pathIx);
 	GPUSceneTransform transform = transformBuffer.Load(surfaceInfo.transformIndex);
 	
 	MaterialEvalInput materialInput;
@@ -113,7 +115,24 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	
 	float3 normalWS = applyNormalMap(surfaceInfo.normalWS, surfaceInfo.tangentWS, material.normalMap, transform.localToWorld);
 	
-	// #wip: Get incoming radiance (in subsequent kernel)
-	// #wip: Accumulate lighting (in subsequent kernel)
+	// #wip: Generate new ray toward brdfOutput.outRayDir
+	// ...
 	
+	// #wip: Accumulate (surfaceInfo.modulation * surface_emission) to lighting buffers
+	// ...
+	
+	// Cosine-weighted sampling, so no cosine term.
+	float3 newModulation = surfaceInfo.modulation * (brdfOutput.diffuseReflectance + brdfOutput.specularReflectance) / brdfOutput.pdf;
+	
+	wavefront::ExtensionRayPath extensionRay;
+	extensionRay.positionWS      = surfaceInfo.positionWS;
+	extensionRay._pad0           = 0;
+	extensionRay.surfaceNormalWS = surfaceInfo.normalWS;
+	extensionRay._pad1           = 0;
+	extensionRay.modulation      = newModulation;
+	extensionRay._pad2           = 0;
+	
+	uint extensionPathIx;
+	InterlockedAdd(rwExtensionPathCounterBuffer[0], 1, extensionPathIx);
+	rwExtensionPathBuffer[extensionPathIx] = extensionRay;
 }

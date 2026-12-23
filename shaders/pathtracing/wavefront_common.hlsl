@@ -35,7 +35,17 @@ namespace wavefront
 		float3 inRayDir; // Direction of the ray that was used for tracing the surface hit point.
 		uint   currentPathLength;
 		float  inIoR;
-		float3 _pad0;
+		float3 modulation;
+	};
+	
+	struct ExtensionRayPath
+	{
+		float3 positionWS;
+		float  _pad0;
+		float3 surfaceNormalWS;
+		float  _pad1;
+		float3 modulation;
+		float  _pad2;
 	};
 
 	// Return a random direction given u0, u1 in [0, 1)

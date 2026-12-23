@@ -146,6 +146,7 @@ void MainRaygen()
 		escapedPath.indirectLighting = rayPath.modulation * sampleSky(rayDesc.Direction);
 		escapedPath.pathLength += 1;
 		
+		// #wip: Do I need this pool? Why not just directly accumulate to indirectLightingBuffer?
 		uint ix;
 		InterlockedAdd(rwEscapedPathPoolCounterBuffer[0], 1, ix);
 		rwEscapedPathPoolBuffer[ix] = escapedPath;
@@ -163,7 +164,7 @@ void MainRaygen()
 		surfaceInfo.inRayDir             = rayPath.directionWS;
 		surfaceInfo.currentPathLength    = rayPath.pathLength;
 		surfaceInfo.inIoR                = rayPath.indexOfRefraction;
-		surfaceInfo._pad0                = 0;
+		surfaceInfo.modulation           = rayPath.modulation;
 		
 		uint queueIx = hitPayload.materialID - 1; // Valid materialID starts from 1.
 		

@@ -46,7 +46,7 @@ public:
 
 private:
 	// Guarantees that each SRVs and UAVs are consecutive in the descriptor heap,
-	// so that they can be bound to SPT as an array of buffer.
+	// so that they can be bound to SPT as an array of buffers.
 	struct PathPoolResources
 	{
 		uint32                            arrayLength;
@@ -67,6 +67,7 @@ private:
 	void executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeIntersectClosestKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeEvalMaterialKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
+	void executeExtensionRayKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeDebugVisualization(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 
 private:
@@ -78,6 +79,7 @@ private:
 	PathPoolResources                        pathPool;
 	PathPoolResources                        escapedPathPool;
 	PathPoolResources                        evalMaterialPools;
+	PathPoolResources                        extensionPathPool;
 	UniquePtr<Buffer>                        lightingBuffers[2]; // 0 = direct lighting, 1 = indirect lighting
 	UniquePtr<ShaderResourceView>            lightingBufferSRVs[2];
 	UniquePtr<UnorderedAccessView>           lightingBufferUAVs[2];
@@ -112,6 +114,15 @@ private:
 
 	UniquePtr<ComputePipelineState>          evalMaterialKernelPipelines[(uint32)EMaterialId::kLast];
 	VolatileDescriptorHelper                 evalMaterialPassDescriptors[(uint32)EMaterialId::kLast];
+
+	// ExtensionRay kernel
+
+	UniquePtr<RaytracingPipelineStateObject> extensionRayPipeline;
+	VolatileDescriptorHelper                 extensionRayPassDescriptor;
+	UniquePtr<RaytracingShaderTable>         extensionRayRaygenShaderTable;
+	UniquePtr<RaytracingShaderTable>         extensionRayMissShaderTable;
+	BufferedUniquePtr<RaytracingShaderTable> extensionRayHitGroupShaderTable;
+	std::vector<uint32>                      extensionRayTotalHitGroupShaderRecord;
 
 	// Debug visualization
 

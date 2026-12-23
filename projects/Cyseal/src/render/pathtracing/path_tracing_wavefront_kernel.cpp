@@ -45,9 +45,20 @@ namespace Common
 		vec3   inRayDir;
 		uint32 currentPathLength;
 		float  inIoR;
-		vec3   _pad0;
+		vec3   modulation;
+	};
+
+	struct ExtensionRayPath
+	{
+		vec3  positionWS;
+		float _pad0;
+		vec3  surfaceNormalWS;
+		float _pad1;
+		vec3  modulation;
+		float _pad2;
 	};
 }
+
 namespace NewPath
 {
 	struct PassUniform
@@ -61,7 +72,7 @@ namespace NewPath
 
 namespace IntersectClosest
 {
-	const uint32 kMaxRecursion = 2;
+	const uint32 kMaxRecursion = 1;
 	const wchar_t* kHitGroupName = L"PathTracing_Wavefront_IntersectClosest_HitGroup";
 	const char* kHitGroupCB = "g_hitGroupCB";
 
@@ -107,6 +118,38 @@ namespace EvalMaterial
 		uint32   renderTargetWidth;
 		uint32   renderTargetHeight;
 	};
+}
+
+namespace ExtensionRay
+{
+	const uint32 kMaxRecursion = 1;
+	const wchar_t* kHitGroupName = L"PathTracing_Wavefront_ExtensionRay_HitGroup";
+	const char* kHitGroupCB = "g_hitGroupCB";
+
+	struct PassUniform
+	{
+		uint32   renderTargetWidth;
+		uint32   renderTargetHeight;
+	};
+
+	// Just to calculate size in bytes. Should match with RayPayload in the shader.
+	struct RayPayload
+	{
+		float    hitTime;
+		uint32   objectID;
+	};
+
+	// Just to calculate size in bytes. Should match with IntersectionAttributes in the shader.
+	struct TriangleIntersectionAttributes
+	{
+		vec2     texcoord;
+	};
+
+	struct HitGroupPushConstants
+	{
+		uint32 objectID; // item index in gpu scene buffer
+	};
+	static_assert(sizeof(HitGroupPushConstants) % 4 == 0);
 }
 
 static StaticSamplerDesc getAlbedoSamplerDesc()
@@ -202,7 +245,9 @@ PathTracingWavefrontKernel::PassOutput PathTracingWavefrontKernel::executeKernel
 	// On the intersection points, evaluate materials to generate new rays.
 	executeEvalMaterialKernel(commandList, frameInfo, passInput);
 
-	// #todo-wavefront: extension ray kernel here
+	// Perform raytracing to find visible lights and accumulate lighting.
+	executeExtensionRayKernel(commandList, frameInfo, passInput);
+
 	// #todo-wavefront: shadow ray kernel here
 
 	// Directly write debug data to sceneColorTexture. Subsequent reconstruction passes are skipped.
@@ -365,7 +410,69 @@ void PathTracingWavefrontKernel::initializePipelines()
 		delete shader;
 	}
 
-	// #todo-wavefront: Create extensionRayKernelPipeline
+	// extensionRayKernelPipeline
+	{
+		extensionRayPassDescriptor.initialize(L"PathTracing_Wavefront_ExtensionRay", MAX_FRAMES_IN_FLIGHT, sizeof(ExtensionRay::PassUniform));
+
+		const wchar_t* kKernelFilepath = L"pathtracing/wavefront_extension_ray.hlsl";
+
+		// Shaders
+		ShaderStage* raygenShader = device->createShader(EShaderStage::RT_RAYGEN_SHADER, "PathTracing_Wavefront_ExtensionRay_Raygen");
+		ShaderStage* closestHitShader = device->createShader(EShaderStage::RT_CLOSESTHIT_SHADER, "PathTracing_Wavefront_ExtensionRay_ClosestHit");
+		ShaderStage* missShader = device->createShader(EShaderStage::RT_MISS_SHADER, "PathTracing_Wavefront_ExtensionRay_Miss");
+		raygenShader->declarePushConstants();
+		closestHitShader->declarePushConstants({ {ExtensionRay::kHitGroupCB, 1} });
+		missShader->declarePushConstants();
+		raygenShader->loadFromFile(kKernelFilepath, "MainRaygen");
+		closestHitShader->loadFromFile(kKernelFilepath, "MainClosestHit");
+		missShader->loadFromFile(kKernelFilepath, "MainMiss");
+
+		// Pipeline
+		RaytracingPipelineStateObjectDesc pipelineDesc{
+			.hitGroupName                 = ExtensionRay::kHitGroupName,
+			.hitGroupType                 = ERaytracingHitGroupType::Triangles,
+			.raygenShader                 = raygenShader,
+			.anyHitShader                 = nullptr,
+			.closestHitShader             = closestHitShader,
+			.missShader                   = missShader,
+			.raygenLocalParameters        = {},
+			.anyHitLocalParameters        = {},
+			.closestHitLocalParameters    = { ExtensionRay::kHitGroupCB },
+			.missLocalParameters          = {},
+			.maxPayloadSizeInBytes        = sizeof(ExtensionRay::RayPayload),
+			.maxAttributeSizeInBytes      = sizeof(ExtensionRay::TriangleIntersectionAttributes),
+			.maxTraceRecursionDepth       = ExtensionRay::kMaxRecursion,
+			.staticSamplers               = {},
+		};
+		extensionRayPipeline = UniquePtr<RaytracingPipelineStateObject>(device->createRaytracingPipelineStateObject(pipelineDesc));
+
+		// Raygen shader table
+		{
+			const uint32 numShaderRecords = 1;
+			auto table = device->createRaytracingShaderTable(
+				extensionRayPipeline.get(), numShaderRecords, 0, L"Wavefront_ExtensionRay_RayGenShaderTable");
+			table->uploadRecord(0, raygenShader, nullptr, 0);
+
+			extensionRayRaygenShaderTable = UniquePtr<RaytracingShaderTable>(table);
+		}
+		// Miss shader table
+		{
+			const uint32 numShaderRecords = 1;
+			auto table = device->createRaytracingShaderTable(
+				extensionRayPipeline.get(), numShaderRecords, 0, L"Wavefront_ExtensionRay_MissShaderTable");
+			table->uploadRecord(0, missShader, nullptr, 0);
+
+			extensionRayMissShaderTable = UniquePtr<RaytracingShaderTable>(table);
+		}
+		// Hit group shader table is created in executeExtensionRayKernel().
+		// ...
+
+		// Cleanup shaders
+		delete raygenShader;
+		delete closestHitShader;
+		delete missShader;
+	}
+
 	// #todo-wavefront: Create shadowRayKernelPipeline
 
 	// debugPipelines
@@ -399,6 +506,7 @@ void PathTracingWavefrontKernel::initializeResources()
 	initializePathPoolResources(&pathPool, sizeof(Common::RayPath), 1, PATH_POOL_MAX_COUNT, L"PathPool", L"PathPoolCounter");
 	initializePathPoolResources(&escapedPathPool, sizeof(Common::RayPath), 1, PATH_POOL_MAX_COUNT, L"EscapedPathPool", L"EscapedPathPoolCounter");
 	initializePathPoolResources(&evalMaterialPools, sizeof(Common::SurfaceHitInfo), (uint32)EMaterialId::kLast, PATH_POOL_MAX_COUNT, L"EvalMaterialPool", L"EvalMaterialPoolCounter");
+	initializePathPoolResources(&extensionPathPool, sizeof(Common::ExtensionRayPath), 1, PATH_POOL_MAX_COUNT, L"ExtensionPathPool", L"ExtensionPathPoolCounter");
 }
 
 void PathTracingWavefrontKernel::initializePathPoolResources(
@@ -791,7 +899,13 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 		delete uboData;
 	}
 
-	std::vector<BufferBarrierAuto> bufferBarriers;
+	uint32 zeroValues[] = { 0u, 0u, 0u, 0u };
+	extensionPathPool.counterBuffers.at(0)->singleWriteToGPU(commandList, zeroValues, sizeof(zeroValues), 0);
+
+	std::vector<BufferBarrierAuto> bufferBarriers = {
+		{ EBarrierSync::RAYTRACING, EBarrierAccess::UNORDERED_ACCESS, extensionPathPool.buffers.at(0) },
+		{ EBarrierSync::RAYTRACING, EBarrierAccess::UNORDERED_ACCESS, extensionPathPool.counterBuffers.at(0) },
+	};
 	for (uint32 i = 0; i < (uint32)EMaterialId::kLast; ++i)
 	{
 		bufferBarriers.push_back({ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, evalMaterialPools.buffers.at(i) });
@@ -806,11 +920,12 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 			commandList, frameInfo, evalMaterialPools.counterBuffers.at(i), evalMaterialPools.counterBufferSRVs.at(i), kNumThreads);
 
 		ShaderParameterTable SPT{};
-		SPT.structuredBuffer("pathPoolBuffer", evalMaterialPools.bufferSRVs.at(i));
-		SPT.structuredBuffer("pathPoolCounterBuffer", evalMaterialPools.counterBufferSRVs.at(i));
-		// Bindless
+		SPT.structuredBuffer("evalMaterialPoolBuffer", evalMaterialPools.bufferSRVs.at(i));
+		SPT.structuredBuffer("evalMaterialPoolCounterBuffer", evalMaterialPools.counterBufferSRVs.at(i));
 		SPT.structuredBuffer("transformBuffer", passInput.gpuScene->getTransformBufferSRV());
 		SPT.structuredBuffer("materialBuffer", gpuSceneDesc.materialBufferSRV);
+		SPT.rwStructuredBuffer("rwExtensionPathBuffer", extensionPathPool.bufferUAVs.at(0));
+		SPT.rwStructuredBuffer("rwExtensionPathCounterBuffer", extensionPathPool.counterBufferUAVs.at(0));
 		SPT.texture("bindlessTextures", gpuSceneDesc.srvHeap, 0, gpuSceneDesc.srvCount);
 
 		DescriptorHeap* volatileHeap = evalMaterialPassDescriptors[i].resizeDescriptorHeap(currFrame, SPT.totalDescriptors());
@@ -827,6 +942,11 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 		};
 		commandList->barrierAuto(0, nullptr, 0, nullptr, 1, &globalBarrier);
 	}
+}
+
+void PathTracingWavefrontKernel::executeExtensionRayKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput)
+{
+	// #wip: executeExtensionRayKernel
 }
 
 void PathTracingWavefrontKernel::executeDebugVisualization(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput)
