@@ -496,7 +496,7 @@ void PathTracingWavefrontKernel::initializePipelines()
 		std::wstring POOL_TYPE = L"PATH_POOL_TYPE=" + std::to_wstring(poolType);
 
 		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, debugName);
-		shader->declarePushConstants();
+		shader->declarePushConstants({ {"pushConstants", 2} });
 		shader->loadFromFile(L"pathtracing/wavefront_debug.hlsl", "mainCS", { POOL_TYPE });
 
 		debugPipelines[i] = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
@@ -1107,12 +1107,9 @@ void PathTracingWavefrontKernel::executeDebugVisualization(RenderCommandList* co
 		std::vector<BufferBarrierAuto> bufferBarriers = {
 			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, escapedPathPool.buffers.at(0) },
 			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, escapedPathPool.counterBuffers.at(0) },
+			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, lightingBuffers[0].get() },
+			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, lightingBuffers[1].get() },
 		};
-		for (uint32 i = 0; i < evalMaterialPools.arrayLength; ++i)
-		{
-			bufferBarriers.push_back({ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, evalMaterialPools.buffers.at(i) });
-			bufferBarriers.push_back({ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, evalMaterialPools.counterBuffers.at(i) });
-		}
 		TextureBarrierAuto textureBarriers[] = {
 			TextureBarrierAuto::toUnorderedAccess(outTexture, EBarrierSync::COMPUTE_SHADING),
 		};
@@ -1129,6 +1126,7 @@ void PathTracingWavefrontKernel::executeDebugVisualization(RenderCommandList* co
 			commandList, frameInfo, escapedPathPool.counterBuffers.at(0), escapedPathPool.counterBufferSRVs.at(0), kNumThreads);
 
 		ShaderParameterTable SPT{};
+		SPT.pushConstants("pushConstants", { passInput.renderTargetWidth, passInput.renderTargetHeight });
 		SPT.structuredBuffer("pathPoolBuffer", escapedPathPool.bufferSRVs.at(0));
 		SPT.structuredBuffer("pathPoolCounterBuffer", escapedPathPool.counterBufferSRVs.at(0));
 		SPT.rwTexture("rwColorTexture", outTextureUAV);
@@ -1147,43 +1145,28 @@ void PathTracingWavefrontKernel::executeDebugVisualization(RenderCommandList* co
 		commandList->barrierAuto(0, nullptr, 0, nullptr, 1, &globalBarrier);
 	}
 
-	// Visualize eval material pools
+	// #wip: Well now it completely overwrites sky color...
+	// Visualize lighting buffers
 	{
 		auto& passDescriptor = debugPassDescriptors[1];
 		auto pipelineState = debugPipelines[1].get();
-		DescriptorIndexTracker descriptorIndexTracker{};
 
-		for (uint32 i = 0; i < evalMaterialPools.arrayLength; ++i)
-		{
-			const uint32 kNumThreads = 64;
-			passInput.indirectDispatchHelper->prepareIndirectDispatchX(
-				commandList, frameInfo, evalMaterialPools.counterBuffers.at(i), evalMaterialPools.counterBufferSRVs.at(i), kNumThreads);
+		ShaderParameterTable SPT{};
+		SPT.pushConstants("pushConstants", { passInput.renderTargetWidth, passInput.renderTargetHeight });
+		SPT.structuredBuffer("lightingBuffer0", lightingBufferSRVs[0].get());
+		SPT.structuredBuffer("lightingBuffer1", lightingBufferSRVs[1].get());
+		SPT.rwTexture("rwColorTexture", outTextureUAV);
 
-			ShaderParameterTable SPT{};
-			SPT.structuredBuffer("pathPoolBuffer", evalMaterialPools.bufferSRVs.at(i));
-			SPT.structuredBuffer("pathPoolCounterBuffer", evalMaterialPools.counterBufferSRVs.at(i));
-			SPT.byteAddressBuffer("materialBuffer", gpuSceneDesc.materialBufferSRV);
-			SPT.rwTexture("rwColorTexture", outTextureUAV);
+		DescriptorHeap* volatileHeap = passDescriptor.resizeDescriptorHeap(currFrame, SPT.totalDescriptors());
 
-			if (i == 0)
-			{
-				uint32 requiredDescriptors = evalMaterialPools.arrayLength * SPT.totalDescriptors();
-				passDescriptor.resizeDescriptorHeap(currFrame, requiredDescriptors);
-			}
+		commandList->setComputePipelineState(pipelineState);
+		commandList->bindComputeShaderParameters(pipelineState, &SPT, volatileHeap);
+		commandList->dispatchCompute((passInput.renderTargetWidth * passInput.renderTargetHeight + 63) / 64, 1, 1);
 
-			DescriptorHeap* volatileHeap = passDescriptor.getDescriptorHeap(currFrame);
-
-			// Need to rebind PSO every time because prepareIndirectDispatchX() binds its own PSO.
-			commandList->setComputePipelineState(pipelineState);
-			commandList->bindComputeShaderParameters(pipelineState, &SPT, volatileHeap, &descriptorIndexTracker);
-
-			passInput.indirectDispatchHelper->executeIndirectDispatch(commandList);
-
-			GlobalBarrier globalBarrier = {
-				EBarrierSync::COMPUTE_SHADING, EBarrierSync::COMPUTE_SHADING,
-				EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::UNORDERED_ACCESS,
-			};
-			commandList->barrierAuto(0, nullptr, 0, nullptr, 1, &globalBarrier);
-		}
+		GlobalBarrier globalBarrier = {
+			EBarrierSync::COMPUTE_SHADING, EBarrierSync::COMPUTE_SHADING,
+			EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::UNORDERED_ACCESS,
+		};
+		commandList->barrierAuto(0, nullptr, 0, nullptr, 1, &globalBarrier);
 	}
 }

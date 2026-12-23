@@ -120,7 +120,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	// #wip: Generate new ray toward brdfOutput.outRayDir
 	// ...
 	
-	// #todo-pathtracing: Extract into a separate kernel?
+	// #todo-wavefront: Extract into a separate kernel?
 	if (any(material.emission > 0))
 	{
 		float3 emission = surfaceInfo.modulation * material.emission;
