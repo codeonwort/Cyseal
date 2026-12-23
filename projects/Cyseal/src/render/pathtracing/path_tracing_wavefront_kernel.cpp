@@ -280,53 +280,12 @@ void PathTracingWavefrontKernel::initializePipelines()
 		delete shader;
 	}
 
-	// prepareIntersectClosestPipeline
-	{
-		CommandSignatureDesc commandSignatureDesc{
-			.argumentDescs = { IndirectArgumentDesc{ .type = EIndirectArgumentType::DISPATCH_RAYS, }, },
-			.nodeMask = 0,
-		};
-		// Pass null instead of RTPSO because root signature won't be changed by indirect commands.
-		prepareIntersectClosestCommandSignature = UniquePtr<CommandSignature>(device->createCommandSignature(commandSignatureDesc, (RaytracingPipelineStateObject*)nullptr));
-		prepareIntersectClosestCommandGenerator = UniquePtr<IndirectCommandGenerator>(device->createIndirectCommandGenerator(commandSignatureDesc, 1));
-		prepareIntersectClosestCommandBuffer = UniquePtr<Buffer>(device->createBuffer(
-			BufferCreateParams{
-				.sizeInBytes = prepareIntersectClosestCommandGenerator->getCommandByteStride(),
-				.alignment   = 0,
-				.accessFlags = EBufferAccessFlags::CPU_WRITE | EBufferAccessFlags::UAV,
-			}
-		));
-		prepareIntersectClosestCommandBufferUAV = UniquePtr<UnorderedAccessView>(device->createUAV(prepareIntersectClosestCommandBuffer.get(),
-			UnorderedAccessViewDesc{
-				.format        = EPixelFormat::UNKNOWN,
-				.viewDimension = EUAVDimension::Buffer,
-				.buffer        = BufferUAVDesc{
-					.firstElement         = 0,
-					.numElements          = 1,
-					.structureByteStride  = prepareIntersectClosestCommandGenerator->getCommandByteStride(),
-					.counterOffsetInBytes = 0,
-					.flags                = EBufferUAVFlags::None,
-				},
-			}
-		));
-
-		prepareIntersectClosestPassDescriptor.initialize(L"PathTracing_Wavefront_PrepareIntersectClosest", MAX_FRAMES_IN_FLIGHT, 0);
-		intersectClosestTotalHitGroupShaderRecord.resize(MAX_FRAMES_IN_FLIGHT, 0);
-		intersectClosestHitGroupShaderTable.initialize(MAX_FRAMES_IN_FLIGHT);
-
-		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "PathTracing_Wavefront_PrepareIntersectClosestCS");
-		shader->declarePushConstants();
-		shader->loadFromFile(L"pathtracing/wavefront_prepare_intersect_closest.hlsl", "mainCS");
-		prepareIntersectClosestPipeline = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
-			ComputePipelineDesc{ .cs = shader, .nodeMask = 0, }
-		));
-
-		delete shader;
-	}
-
 	// intersectClosestKernelPipeline
 	{
 		intersectClosestPassDescriptor.initialize(L"PathTracing_Wavefront_IntersectClosest", MAX_FRAMES_IN_FLIGHT, sizeof(IntersectClosest::PassUniform));
+		
+		intersectClosestTotalHitGroupShaderRecord.resize(MAX_FRAMES_IN_FLIGHT, 0);
+		intersectClosestHitGroupShaderTable.initialize(MAX_FRAMES_IN_FLIGHT);
 
 		const wchar_t* kKernelFilepath = L"pathtracing/wavefront_intersect_closest.hlsl";
 
@@ -474,6 +433,48 @@ void PathTracingWavefrontKernel::initializePipelines()
 	}
 
 	// #todo-wavefront: Create shadowRayKernelPipeline
+
+	// prepareIndirectRaysPipeline
+	{
+		CommandSignatureDesc commandSignatureDesc{
+			.argumentDescs = { IndirectArgumentDesc{ .type = EIndirectArgumentType::DISPATCH_RAYS, }, },
+			.nodeMask = 0,
+		};
+		// Pass null instead of RTPSO because root signature won't be changed by indirect commands.
+		prepareIndirectRaysCommandSignature = UniquePtr<CommandSignature>(device->createCommandSignature(commandSignatureDesc, (RaytracingPipelineStateObject*)nullptr));
+		prepareIndirectRaysCommandGenerator = UniquePtr<IndirectCommandGenerator>(device->createIndirectCommandGenerator(commandSignatureDesc, 1));
+		prepareIndirectRaysCommandBuffer = UniquePtr<Buffer>(device->createBuffer(
+			BufferCreateParams{
+				.sizeInBytes = prepareIndirectRaysCommandGenerator->getCommandByteStride(),
+				.alignment   = 0,
+				.accessFlags = EBufferAccessFlags::CPU_WRITE | EBufferAccessFlags::UAV,
+			}
+		));
+		prepareIndirectRaysCommandBufferUAV = UniquePtr<UnorderedAccessView>(device->createUAV(prepareIndirectRaysCommandBuffer.get(),
+			UnorderedAccessViewDesc{
+				.format        = EPixelFormat::UNKNOWN,
+				.viewDimension = EUAVDimension::Buffer,
+				.buffer        = BufferUAVDesc{
+					.firstElement         = 0,
+					.numElements          = 1,
+					.structureByteStride  = prepareIndirectRaysCommandGenerator->getCommandByteStride(),
+					.counterOffsetInBytes = 0,
+					.flags                = EBufferUAVFlags::None,
+				},
+			}
+		));
+
+		prepareIndirectRaysPassDescriptor.initialize(L"PathTracing_Wavefront_PrepareIndirectRays", MAX_FRAMES_IN_FLIGHT, 0);
+
+		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "PathTracing_Wavefront_PrepareIndirectRaysCS");
+		shader->declarePushConstants();
+		shader->loadFromFile(L"pathtracing/wavefront_prepare_indirect_rays.hlsl", "mainCS");
+		prepareIndirectRaysPipeline = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
+			ComputePipelineDesc{ .cs = shader, .nodeMask = 0, }
+		));
+
+		delete shader;
+	}
 
 	// debugPipelines
 	for (uint32 i = 0; i < 2; ++i)
@@ -765,30 +766,30 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 			.raygenShaderTable = intersectClosestRaygenShaderTable.get(),
 			.missShaderTable   = intersectClosestMissShaderTable.get(),
 			.hitGroupTable     = intersectClosestHitGroupShaderTable.at(currFrame),
-			.width             = 1, // Will be modified by prepareIntersectClosestPipeline.
+			.width             = 1, // Will be modified by prepareIndirectRaysPipeline.
 			.height            = 1,
 			.depth             = 1,
 		};
-		prepareIntersectClosestCommandGenerator->beginCommand(0);
-		prepareIntersectClosestCommandGenerator->writeDispatchRaysArguments(dispatchDesc);
-		prepareIntersectClosestCommandGenerator->endCommand();
-		prepareIntersectClosestCommandGenerator->copyToBuffer(commandList, 1, prepareIntersectClosestCommandBuffer.get(), 0);
+		prepareIndirectRaysCommandGenerator->beginCommand(0);
+		prepareIndirectRaysCommandGenerator->writeDispatchRaysArguments(dispatchDesc);
+		prepareIndirectRaysCommandGenerator->endCommand();
+		prepareIndirectRaysCommandGenerator->copyToBuffer(commandList, 1, prepareIndirectRaysCommandBuffer.get(), 0);
 
 		BufferBarrierAuto bufferBarriers[] = {
 			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, pathPool.counterBuffers.at(0) },
-			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, prepareIntersectClosestCommandBuffer.get() },
+			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, prepareIndirectRaysCommandBuffer.get() },
 		};
 		commandList->barrierAuto(_countof(bufferBarriers), bufferBarriers, 0, nullptr, 0, nullptr);
 
 		ShaderParameterTable SPT{};
 		SPT.rwBuffer("rwPathPoolCounterBuffer", pathPool.counterBufferUAVs.at(0));
-		SPT.rwBuffer("rwDispatchCommandBuffer", prepareIntersectClosestCommandBufferUAV.get());
+		SPT.rwBuffer("rwDispatchCommandBuffer", prepareIndirectRaysCommandBufferUAV.get());
 
 		uint32 requiredVolatiles = SPT.totalDescriptors();
-		DescriptorHeap* volatileHeap = prepareIntersectClosestPassDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);
+		DescriptorHeap* volatileHeap = prepareIndirectRaysPassDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);
 
-		commandList->setComputePipelineState(prepareIntersectClosestPipeline.get());
-		commandList->bindComputeShaderParameters(prepareIntersectClosestPipeline.get(), &SPT, volatileHeap);
+		commandList->setComputePipelineState(prepareIndirectRaysPipeline.get());
+		commandList->bindComputeShaderParameters(prepareIndirectRaysPipeline.get(), &SPT, volatileHeap);
 
 		commandList->dispatchCompute(1, 1, 1);
 
@@ -857,7 +858,7 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 		commandList->setRaytracingPipelineState(intersectClosestPipeline.get());
 		commandList->bindRaytracingShaderParameters(intersectClosestPipeline.get(), &SPT, volatileHeap);
 
-		commandList->executeIndirect(prepareIntersectClosestCommandSignature.get(), 1, prepareIntersectClosestCommandBuffer.get(), 0);
+		commandList->executeIndirect(prepareIndirectRaysCommandSignature.get(), 1, prepareIndirectRaysCommandBuffer.get(), 0);
 
 		GlobalBarrier globalBarrier = {
 			EBarrierSync::EXECUTE_INDIRECT, EBarrierSync::COMPUTE_SHADING,

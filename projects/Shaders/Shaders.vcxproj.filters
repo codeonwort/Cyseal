@@ -118,7 +118,7 @@
     <FxCompile Include="..\..\shaders\pathtracing\wavefront_intersect_closest.hlsl">
       <Filter>pathtracing</Filter>
     </FxCompile>
-    <FxCompile Include="..\..\shaders\pathtracing\wavefront_prepare_intersect_closest.hlsl">
+    <FxCompile Include="..\..\shaders\pathtracing\wavefront_prepare_indirect_rays.hlsl">
       <Filter>pathtracing</Filter>
     </FxCompile>
     <FxCompile Include="..\..\shaders\pathtracing\wavefront_debug.hlsl">

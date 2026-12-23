@@ -96,13 +96,6 @@ private:
 
 	// IntersectClosest kernel
 
-	UniquePtr<ComputePipelineState>          prepareIntersectClosestPipeline;
-	VolatileDescriptorHelper                 prepareIntersectClosestPassDescriptor;
-	UniquePtr<CommandSignature>              prepareIntersectClosestCommandSignature;
-	UniquePtr<IndirectCommandGenerator>      prepareIntersectClosestCommandGenerator;
-	UniquePtr<Buffer>                        prepareIntersectClosestCommandBuffer;
-	UniquePtr<UnorderedAccessView>           prepareIntersectClosestCommandBufferUAV;
-
 	UniquePtr<RaytracingPipelineStateObject> intersectClosestPipeline;
 	VolatileDescriptorHelper                 intersectClosestPassDescriptor;
 	UniquePtr<RaytracingShaderTable>         intersectClosestRaygenShaderTable;
@@ -123,6 +116,15 @@ private:
 	UniquePtr<RaytracingShaderTable>         extensionRayMissShaderTable;
 	BufferedUniquePtr<RaytracingShaderTable> extensionRayHitGroupShaderTable;
 	std::vector<uint32>                      extensionRayTotalHitGroupShaderRecord;
+
+	// Util: Indirect dispatch rays
+
+	UniquePtr<ComputePipelineState>          prepareIndirectRaysPipeline;
+	VolatileDescriptorHelper                 prepareIndirectRaysPassDescriptor;
+	UniquePtr<CommandSignature>              prepareIndirectRaysCommandSignature;
+	UniquePtr<IndirectCommandGenerator>      prepareIndirectRaysCommandGenerator;
+	UniquePtr<Buffer>                        prepareIndirectRaysCommandBuffer;
+	UniquePtr<UnorderedAccessView>           prepareIndirectRaysCommandBufferUAV;
 
 	// Debug visualization
 
