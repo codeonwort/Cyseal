@@ -29,6 +29,8 @@ StructuredBuffer<GPUSceneTransform>             transformBuffer;
 ByteAddressBuffer                               materialBuffer;
 RWStructuredBuffer<wavefront::ExtensionRayPath> rwExtensionPathBuffer;
 RWStructuredBuffer<uint>                        rwExtensionPathCounterBuffer;
+RWStructuredBuffer<float>                       rwLightingBuffer0;
+RWStructuredBuffer<float>                       rwLightingBuffer1;
 
 // Material textures
 Texture2D bindlessTextures[MAX_BINDLESS_TEXTURES] : register(t0, space1);
@@ -118,8 +120,27 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	// #wip: Generate new ray toward brdfOutput.outRayDir
 	// ...
 	
-	// #wip: Accumulate (surfaceInfo.modulation * surface_emission) to lighting buffers
-	// ...
+	// #todo-pathtracing: Extract into a separate kernel?
+	if (any(material.emission > 0))
+	{
+		float3 emission = surfaceInfo.modulation * material.emission;
+		
+		uint writeIx = surfaceInfo.imageCoord.y * passUniform.renderTargetWidth + surfaceInfo.imageCoord.x;
+		writeIx *= 4;
+		
+		if (surfaceInfo.currentPathLength <= 1)
+		{
+			wavefront::atomicAddFloat(rwLightingBuffer0, writeIx + 0, emission.x);
+			wavefront::atomicAddFloat(rwLightingBuffer0, writeIx + 1, emission.y);
+			wavefront::atomicAddFloat(rwLightingBuffer0, writeIx + 2, emission.z);
+		}
+		else
+		{
+			wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 0, emission.x);
+			wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 1, emission.y);
+			wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 2, emission.z);
+		}
+	}
 	
 	// Cosine-weighted sampling, so no cosine term.
 	float3 newModulation = surfaceInfo.modulation * (brdfOutput.diffuseReflectance + brdfOutput.specularReflectance) / brdfOutput.pdf;

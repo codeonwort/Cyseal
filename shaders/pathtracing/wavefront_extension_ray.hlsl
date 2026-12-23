@@ -63,28 +63,6 @@ RayPayload createRayPayload()
 	return payload;
 }
 
-void atomicAddFloat(RWStructuredBuffer<float> target, uint ix, float val)
-{
-	float expected = target[ix];
-	float original;
-	
-	// MSDN: Allows a compute shader loop termination condition to be based off of a UAV read.
-	//       The loop must not contain synchronization intrinsics.
-	[allow_uav_condition]
-	while (true)
-	{
-		float newVal = expected + val;
-		InterlockedCompareExchangeFloatBitwise(target[ix], expected, newVal, original);
-		
-		if (asuint(expected) == asuint(original))
-		{
-			break;
-		}
-		
-		expected = original;
-	}
-}
-
 [shader("raygeneration")]
 void MainRaygen()
 {
@@ -135,15 +113,15 @@ void MainRaygen()
 	
 	if (extensionRayPath.pathLength <= 1)
 	{
-		atomicAddFloat(rwLightingBuffer0, writeIx + 0, inRadiance.x);
-		atomicAddFloat(rwLightingBuffer0, writeIx + 1, inRadiance.y);
-		atomicAddFloat(rwLightingBuffer0, writeIx + 2, inRadiance.z);
+		wavefront::atomicAddFloat(rwLightingBuffer0, writeIx + 0, inRadiance.x);
+		wavefront::atomicAddFloat(rwLightingBuffer0, writeIx + 1, inRadiance.y);
+		wavefront::atomicAddFloat(rwLightingBuffer0, writeIx + 2, inRadiance.z);
 	}
 	else
 	{
-		atomicAddFloat(rwLightingBuffer1, writeIx + 0, inRadiance.x);
-		atomicAddFloat(rwLightingBuffer1, writeIx + 1, inRadiance.y);
-		atomicAddFloat(rwLightingBuffer1, writeIx + 2, inRadiance.z);
+		wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 0, inRadiance.x);
+		wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 1, inRadiance.y);
+		wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 2, inRadiance.z);
 	}
 }
 

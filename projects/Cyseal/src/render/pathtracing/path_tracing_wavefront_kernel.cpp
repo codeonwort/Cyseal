@@ -928,6 +928,8 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 	std::vector<BufferBarrierAuto> bufferBarriers = {
 		{ EBarrierSync::RAYTRACING, EBarrierAccess::UNORDERED_ACCESS, extensionPathPool.buffers.at(0) },
 		{ EBarrierSync::RAYTRACING, EBarrierAccess::UNORDERED_ACCESS, extensionPathPool.counterBuffers.at(0) },
+		{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, lightingBuffers[0].get() },
+		{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, lightingBuffers[1].get() },
 	};
 	for (uint32 i = 0; i < (uint32)EMaterialId::kLast; ++i)
 	{
@@ -949,6 +951,8 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 		SPT.structuredBuffer("materialBuffer", gpuSceneDesc.materialBufferSRV);
 		SPT.rwStructuredBuffer("rwExtensionPathBuffer", extensionPathPool.bufferUAVs.at(0));
 		SPT.rwStructuredBuffer("rwExtensionPathCounterBuffer", extensionPathPool.counterBufferUAVs.at(0));
+		SPT.rwStructuredBuffer("rwLightingBuffer0", lightingBufferUAVs[0].get());
+		SPT.rwStructuredBuffer("rwLightingBuffer1", lightingBufferUAVs[1].get());
 		SPT.texture("bindlessTextures", gpuSceneDesc.srvHeap, 0, gpuSceneDesc.srvCount);
 
 		DescriptorHeap* volatileHeap = evalMaterialPassDescriptors[i].resizeDescriptorHeap(currFrame, SPT.totalDescriptors());
