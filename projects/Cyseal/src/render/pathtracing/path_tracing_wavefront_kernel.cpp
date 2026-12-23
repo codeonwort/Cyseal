@@ -842,6 +842,8 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 			{ EBarrierSync::RAYTRACING, EBarrierAccess::SHADER_RESOURCE, pathPool.counterBuffers.at(0) },
 			{ EBarrierSync::RAYTRACING, EBarrierAccess::UNORDERED_ACCESS, escapedPathPool.buffers.at(0) },
 			{ EBarrierSync::RAYTRACING, EBarrierAccess::UNORDERED_ACCESS, escapedPathPool.counterBuffers.at(0) },
+			{ EBarrierSync::RAYTRACING, EBarrierAccess::UNORDERED_ACCESS, lightingBuffers[0].get() },
+			{ EBarrierSync::RAYTRACING, EBarrierAccess::UNORDERED_ACCESS, lightingBuffers[1].get() },
 		};
 		for (uint32 i = 0; i < evalMaterialPools.arrayLength; ++i)
 		{
@@ -868,6 +870,8 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 		SPT.structuredBuffer("pathPoolCounterBuffer", pathPool.counterBufferSRVs.at(0));
 		SPT.rwStructuredBuffer("rwEscapedPathPoolBuffer", escapedPathPool.bufferUAVs.at(0));
 		SPT.rwStructuredBuffer("rwEscapedPathPoolCounterBuffer", escapedPathPool.counterBufferUAVs.at(0));
+		SPT.rwStructuredBuffer("rwLightingBuffer0", lightingBufferUAVs[0].get());
+		SPT.rwStructuredBuffer("rwLightingBuffer1", lightingBufferUAVs[1].get());
 		SPT.rwStructuredBuffer("rwEvalMaterialPoolBuffers", evalMaterialPools.bufferUAVs.at(0)->getSourceHeap(), evalMaterialPools.bufferUAVs.at(0)->getDescriptorIndexInHeap(), evalMaterialPools.arrayLength);
 		SPT.rwStructuredBuffer("rwEvalMaterialPoolCounterBuffers", evalMaterialPools.counterBufferUAVs.at(0)->getSourceHeap(), evalMaterialPools.counterBufferUAVs.at(0)->getDescriptorIndexInHeap(), evalMaterialPools.arrayLength);
 

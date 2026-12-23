@@ -63,6 +63,8 @@ StructuredBuffer<wavefront::RayPath>           pathPoolBuffer                   
 Buffer<uint>                                   pathPoolCounterBuffer                               : register(t1, space1);
 RWStructuredBuffer<wavefront::RayPath>         rwEscapedPathPoolBuffer                             : register(u0, space1);
 RWBuffer<uint>                                 rwEscapedPathPoolCounterBuffer                      : register(u1, space1);
+RWStructuredBuffer<float>                      rwLightingBuffer0                                   : register(u2, space1);
+RWStructuredBuffer<float>                      rwLightingBuffer1                                   : register(u3, space1);
 RWStructuredBuffer<wavefront:: SurfaceHitInfo> rwEvalMaterialPoolBuffers[MATERIAL_ID_COUNT]        : register(u0, space2);
 RWBuffer<uint>                                 rwEvalMaterialPoolCounterBuffers[MATERIAL_ID_COUNT] : register(u0, space3);
 
@@ -146,10 +148,18 @@ void MainRaygen()
 		escapedPath.indirectLighting = rayPath.modulation * sampleSky(rayDesc.Direction);
 		escapedPath.pathLength += 1;
 		
-		// #wip: Do I need this pool? Why not just directly accumulate to indirectLightingBuffer?
+		// #wip: Do I need this pool? Why not just directly accumulate to indirect lighting buffer?
 		uint ix;
 		InterlockedAdd(rwEscapedPathPoolCounterBuffer[0], 1, ix);
 		rwEscapedPathPoolBuffer[ix] = escapedPath;
+		
+		// Doing so
+		uint writeIx = rayPath.imageCoordY * passUniform.renderTargetWidth + rayPath.imageCoordX;
+		writeIx *= 4;
+		
+		wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 0, escapedPath.indirectLighting.x);
+		wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 1, escapedPath.indirectLighting.y);
+		wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 2, escapedPath.indirectLighting.z);
 	}
 	else
 	{
