@@ -126,11 +126,11 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	
 	wavefront::ExtensionRayPath extensionRay;
 	extensionRay.positionWS      = surfaceInfo.positionWS;
-	extensionRay._pad0           = 0;
+	extensionRay.imageCoordX     = surfaceInfo.imageCoord.x;
 	extensionRay.surfaceNormalWS = surfaceInfo.normalWS;
-	extensionRay._pad1           = 0;
+	extensionRay.imageCoordY     = surfaceInfo.imageCoord.y;
 	extensionRay.modulation      = newModulation;
-	extensionRay._pad2           = 0;
+	extensionRay.pathLength      = surfaceInfo.currentPathLength;
 	
 	uint extensionPathIx;
 	InterlockedAdd(rwExtensionPathCounterBuffer[0], 1, extensionPathIx);

@@ -51,12 +51,12 @@ namespace Common
 
 	struct ExtensionRayPath
 	{
-		vec3  positionWS;
-		float _pad0;
-		vec3  surfaceNormalWS;
-		float _pad1;
-		vec3  modulation;
-		float _pad2;
+		vec3   positionWS;
+		uint32 imageCoordX;
+		vec3   surfaceNormalWS;
+		uint32 imageCoordY;
+		vec3   modulation;
+		uint32 pathLength;
 	};
 }
 
@@ -1050,8 +1050,10 @@ void PathTracingWavefrontKernel::executeExtensionRayKernel(RenderCommandList* co
 		uniformCBV->writeToGPU(commandList, &passUniform, sizeof(passUniform));
 
 		std::vector<BufferBarrierAuto> bufferBarriers = {
-			{ EBarrierSync::RAYTRACING, EBarrierAccess::SHADER_RESOURCE, extensionPathPool.buffers.at(0) },
-			{ EBarrierSync::RAYTRACING, EBarrierAccess::SHADER_RESOURCE, extensionPathPool.counterBuffers.at(0) },
+			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, extensionPathPool.buffers.at(0) },
+			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, extensionPathPool.counterBuffers.at(0) },
+			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, lightingBuffers[0].get() },
+			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, lightingBuffers[1].get() },
 		};
 		commandList->barrierAuto((uint32)bufferBarriers.size(), bufferBarriers.data(), 0, nullptr, 0, nullptr);
 
@@ -1063,6 +1065,8 @@ void PathTracingWavefrontKernel::executeExtensionRayKernel(RenderCommandList* co
 		SPT.constantBuffer("passUniform", uniformCBV);
 		SPT.accelerationStructure("rtScene", passInput.raytracingScene->getSRV());
 		SPT.structuredBuffer("extensionPathBuffer", extensionPathPool.bufferSRVs.at(0));
+		SPT.rwStructuredBuffer("rwLightingBuffer0", lightingBufferUAVs[0].get());
+		SPT.rwStructuredBuffer("rwLightingBuffer1", lightingBufferUAVs[1].get());
 
 		// Resize volatile heaps if needed.
 		uint32 requiredVolatiles = SPT.totalDescriptors();
@@ -1076,8 +1080,8 @@ void PathTracingWavefrontKernel::executeExtensionRayKernel(RenderCommandList* co
 		numIndirectRaysInvocations += 1;
 
 		GlobalBarrier globalBarrier = {
-			EBarrierSync::EXECUTE_INDIRECT, EBarrierSync::COMPUTE_SHADING,
-			EBarrierAccess::INDIRECT_ARGUMENT, EBarrierAccess::UNORDERED_ACCESS
+			EBarrierSync::EXECUTE_INDIRECT | EBarrierSync::COMPUTE_SHADING, EBarrierSync::COMPUTE_SHADING,
+			EBarrierAccess::INDIRECT_ARGUMENT | EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::UNORDERED_ACCESS
 		};
 		commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
 	}

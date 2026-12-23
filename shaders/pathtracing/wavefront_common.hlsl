@@ -41,11 +41,11 @@ namespace wavefront
 	struct ExtensionRayPath
 	{
 		float3 positionWS;
-		float  _pad0;
+		uint   imageCoordX;
 		float3 surfaceNormalWS;
-		float  _pad1;
+		float  imageCoordY;
 		float3 modulation;
-		float  _pad2;
+		uint   pathLength;
 	};
 
 	// Return a random direction given u0, u1 in [0, 1)

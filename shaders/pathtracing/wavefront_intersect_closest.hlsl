@@ -162,7 +162,7 @@ void MainRaygen()
 		surfaceInfo.texcoord             = hitPayload.texcoord;
 		surfaceInfo.imageCoord           = uint2(rayPath.imageCoordX, rayPath.imageCoordY);
 		surfaceInfo.inRayDir             = rayPath.directionWS;
-		surfaceInfo.currentPathLength    = rayPath.pathLength;
+		surfaceInfo.currentPathLength    = rayPath.pathLength + 1;
 		surfaceInfo.inIoR                = rayPath.indexOfRefraction;
 		surfaceInfo.modulation           = rayPath.modulation;
 		
