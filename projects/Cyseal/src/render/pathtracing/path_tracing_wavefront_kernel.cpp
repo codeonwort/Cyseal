@@ -9,9 +9,10 @@
 #include "rhi/hardware_raytracing.h"
 #include "util/logging.h"
 
-#define RANDOM_SEQUENCE_LENGTH    (64 * 64)
-#define MAX_FRAMES_IN_FLIGHT      2
-#define PATH_POOL_MAX_COUNT      (3840 * 2160)
+#define RANDOM_SEQUENCE_LENGTH           (64 * 64)
+#define MAX_FRAMES_IN_FLIGHT             2
+#define PATH_POOL_MAX_COUNT              (3840 * 2160)
+#define INDIRECT_DISPATCH_RAYS_PER_FRAME 4
 
 DEFINE_LOG_CATEGORY_STATIC(LogPathTracingWavefrontKernel);
 
@@ -232,6 +233,7 @@ void PathTracingWavefrontKernel::initialize(RenderDevice* inDevice)
 PathTracingWavefrontKernel::PassOutput PathTracingWavefrontKernel::executeKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput)
 {
 	resizeLightingBuffers(commandList, passInput.renderTargetWidth, passInput.renderTargetHeight);
+	resizePrepareIndirectRays(commandList, frameInfo);
 	passInput.clearResourcePass->enqueueClear(lightingBuffers[0].get(), lightingBufferUAVs[0].get(), ClearResourcePass::float4ClearValue(0, 0, 0, 0));
 	passInput.clearResourcePass->enqueueClear(lightingBuffers[1].get(), lightingBufferUAVs[1].get(), ClearResourcePass::float4ClearValue(0, 0, 0, 0));
 	passInput.clearResourcePass->executeClears(commandList, frameInfo);
@@ -671,6 +673,18 @@ void PathTracingWavefrontKernel::resizeLightingBuffers(RenderCommandList* comman
 	}
 }
 
+void PathTracingWavefrontKernel::resizePrepareIndirectRays(RenderCommandList* commandList, const FrameInfo& frameInfo)
+{
+	uint32 requiredVolatiles = 0;
+	requiredVolatiles += 1; // rwPathPoolCounterBuffer
+	requiredVolatiles += 1; // rwDispatchCommandBuffer
+
+	requiredVolatiles *= INDIRECT_DISPATCH_RAYS_PER_FRAME;
+	prepareIndirectRaysPassDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles);
+
+	prepareIndirectRaysTracker.reset();
+}
+
 void PathTracingWavefrontKernel::executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput)
 {
 	SCOPED_DRAW_EVENT(commandList, NewPathKernel);
@@ -785,11 +799,10 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 		SPT.rwBuffer("rwPathPoolCounterBuffer", pathPool.counterBufferUAVs.at(0));
 		SPT.rwBuffer("rwDispatchCommandBuffer", prepareIndirectRaysCommandBufferUAV.get());
 
-		uint32 requiredVolatiles = SPT.totalDescriptors();
-		DescriptorHeap* volatileHeap = prepareIndirectRaysPassDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);
+		DescriptorHeap* volatileHeap = prepareIndirectRaysPassDescriptor.getDescriptorHeap(currFrame);
 
 		commandList->setComputePipelineState(prepareIndirectRaysPipeline.get());
-		commandList->bindComputeShaderParameters(prepareIndirectRaysPipeline.get(), &SPT, volatileHeap);
+		commandList->bindComputeShaderParameters(prepareIndirectRaysPipeline.get(), &SPT, volatileHeap, &prepareIndirectRaysTracker);
 
 		commandList->dispatchCompute(1, 1, 1);
 

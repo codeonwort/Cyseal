@@ -3,6 +3,7 @@
 #include "core/cymath.h"
 #include "core/smart_pointer.h"
 #include "rhi/pipeline_state.h"
+#include "rhi/descriptor_heap.h"
 #include "render/material.h"
 #include "render/util/volatile_descriptor.h"
 
@@ -64,6 +65,7 @@ private:
 	void initializeResources();
 	void initializePathPoolResources(PathPoolResources* resources, uint32 itemSize, uint32 arrayLength, uint32 maxPathCount, const wchar_t* bufferDebugName, const wchar_t* counterBufferDebugName);
 	void resizeLightingBuffers(RenderCommandList* commandList, uint32 width, uint32 height);
+	void resizePrepareIndirectRays(RenderCommandList* commandList, const FrameInfo& frameInfo);
 	void executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeIntersectClosestKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeEvalMaterialKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
@@ -121,6 +123,7 @@ private:
 
 	UniquePtr<ComputePipelineState>          prepareIndirectRaysPipeline;
 	VolatileDescriptorHelper                 prepareIndirectRaysPassDescriptor;
+	DescriptorIndexTracker                   prepareIndirectRaysTracker;
 	UniquePtr<CommandSignature>              prepareIndirectRaysCommandSignature;
 	UniquePtr<IndirectCommandGenerator>      prepareIndirectRaysCommandGenerator;
 	UniquePtr<Buffer>                        prepareIndirectRaysCommandBuffer;
