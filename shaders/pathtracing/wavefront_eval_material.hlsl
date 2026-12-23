@@ -80,31 +80,34 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	float3 nextRayOffset = 0;
 #if EVAL_MATERIAL_ID == MATERIAL_ID_DEFAULT_LIT
 	material = evaluateMaterial_1(materialInput);
+	float3 normalWS = applyNormalMap(surfaceInfo.normalWS, surfaceInfo.tangentWS, material.normalMap, transform.localToWorld);
 	float2 randoms = getRandoms(surfaceInfo.imageCoord, surfaceInfo.currentPathLength);
 	
 	brdfOutput = hwrt::evaluateDefaultLit(
-		surfaceInfo.inRayDir, surfaceInfo.normalWS,
+		surfaceInfo.inRayDir, normalWS,
 		material.albedo, material.roughness,
 		material.metalMask, randoms);
 	
-	nextRayOffset = SURFACE_NORMAL_OFFSET * surfaceInfo.normalWS;
+	nextRayOffset = SURFACE_NORMAL_OFFSET * normalWS;
 #elif EVAL_MATERIAL_ID == MATERIAL_ID_GLASS
 	material = evaluateMaterial_2(materialInput);
+	float3 normalWS = applyNormalMap(surfaceInfo.normalWS, surfaceInfo.tangentWS, material.normalMap, transform.localToWorld);
 	
-	brdfOutput = hwrt::evaluateGlass(surfaceInfo.inRayDir, surfaceInfo.normalWS,
+	brdfOutput = hwrt::evaluateGlass(surfaceInfo.inRayDir, normalWS,
 		surfaceInfo.inIoR, material.indexOfRefraction, material.transmittance);
 
 	nextRayOffset = REFRACTION_START_OFFSET * brdfOutput.outRayDir;
 #elif EVAL_MATERIAL_ID == MATERIAL_ID_TEMP_COMPLEX
 	material = evaluateMaterial_3(materialInput);
+	float3 normalWS = applyNormalMap(surfaceInfo.normalWS, surfaceInfo.tangentWS, material.normalMap, transform.localToWorld);
 	float2 randoms = getRandoms(surfaceInfo.imageCoord, surfaceInfo.currentPathLength);
 	
 	brdfOutput = hwrt::evaluateDefaultLit(
-		surfaceInfo.inRayDir, surfaceInfo.normalWS,
+		surfaceInfo.inRayDir, normalWS,
 		material.albedo, material.roughness,
 		material.metalMask, randoms);
 	
-	nextRayOffset = SURFACE_NORMAL_OFFSET * surfaceInfo.normalWS;
+	nextRayOffset = SURFACE_NORMAL_OFFSET * normalWS;
 #else
 	#error Invalid material ID
 #endif
@@ -114,8 +117,6 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	{
 		brdfOutput.pdf = 0.0;
 	}
-	
-	float3 normalWS = applyNormalMap(surfaceInfo.normalWS, surfaceInfo.tangentWS, material.normalMap, transform.localToWorld);
 	
 	// #wip: Generate new ray toward brdfOutput.outRayDir
 	// ...
@@ -148,7 +149,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	wavefront::ExtensionRayPath extensionRay;
 	extensionRay.positionWS      = surfaceInfo.positionWS;
 	extensionRay.imageCoordX     = surfaceInfo.imageCoord.x;
-	extensionRay.surfaceNormalWS = surfaceInfo.normalWS;
+	extensionRay.surfaceNormalWS = normalWS;
 	extensionRay.imageCoordY     = surfaceInfo.imageCoord.y;
 	extensionRay.modulation      = newModulation;
 	extensionRay.pathLength      = surfaceInfo.currentPathLength;
