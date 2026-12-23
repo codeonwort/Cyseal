@@ -233,7 +233,7 @@ void PathTracingWavefrontKernel::initialize(RenderDevice* inDevice)
 PathTracingWavefrontKernel::PassOutput PathTracingWavefrontKernel::executeKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput)
 {
 	resizeLightingBuffers(commandList, passInput.renderTargetWidth, passInput.renderTargetHeight);
-	resizePrepareIndirectRays(commandList, frameInfo);
+	resetPrepareIndirectRays(commandList, frameInfo);
 	passInput.clearResourcePass->enqueueClear(lightingBuffers[0].get(), lightingBufferUAVs[0].get(), ClearResourcePass::float4ClearValue(0, 0, 0, 0));
 	passInput.clearResourcePass->enqueueClear(lightingBuffers[1].get(), lightingBufferUAVs[1].get(), ClearResourcePass::float4ClearValue(0, 0, 0, 0));
 	passInput.clearResourcePass->executeClears(commandList, frameInfo);
@@ -375,6 +375,9 @@ void PathTracingWavefrontKernel::initializePipelines()
 	{
 		extensionRayPassDescriptor.initialize(L"PathTracing_Wavefront_ExtensionRay", MAX_FRAMES_IN_FLIGHT, sizeof(ExtensionRay::PassUniform));
 
+		extensionRayTotalHitGroupShaderRecord.resize(MAX_FRAMES_IN_FLIGHT, 0);
+		extensionRayHitGroupShaderTable.initialize(MAX_FRAMES_IN_FLIGHT);
+
 		const wchar_t* kKernelFilepath = L"pathtracing/wavefront_extension_ray.hlsl";
 
 		// Shaders
@@ -444,10 +447,10 @@ void PathTracingWavefrontKernel::initializePipelines()
 		};
 		// Pass null instead of RTPSO because root signature won't be changed by indirect commands.
 		prepareIndirectRaysCommandSignature = UniquePtr<CommandSignature>(device->createCommandSignature(commandSignatureDesc, (RaytracingPipelineStateObject*)nullptr));
-		prepareIndirectRaysCommandGenerator = UniquePtr<IndirectCommandGenerator>(device->createIndirectCommandGenerator(commandSignatureDesc, 1));
+		prepareIndirectRaysCommandGenerator = UniquePtr<IndirectCommandGenerator>(device->createIndirectCommandGenerator(commandSignatureDesc, INDIRECT_DISPATCH_RAYS_PER_FRAME));
 		prepareIndirectRaysCommandBuffer = UniquePtr<Buffer>(device->createBuffer(
 			BufferCreateParams{
-				.sizeInBytes = prepareIndirectRaysCommandGenerator->getCommandByteStride(),
+				.sizeInBytes = prepareIndirectRaysCommandGenerator->getCommandByteStride() * INDIRECT_DISPATCH_RAYS_PER_FRAME,
 				.alignment   = 0,
 				.accessFlags = EBufferAccessFlags::CPU_WRITE | EBufferAccessFlags::UAV,
 			}
@@ -458,7 +461,7 @@ void PathTracingWavefrontKernel::initializePipelines()
 				.viewDimension = EUAVDimension::Buffer,
 				.buffer        = BufferUAVDesc{
 					.firstElement         = 0,
-					.numElements          = 1,
+					.numElements          = INDIRECT_DISPATCH_RAYS_PER_FRAME,
 					.structureByteStride  = prepareIndirectRaysCommandGenerator->getCommandByteStride(),
 					.counterOffsetInBytes = 0,
 					.flags                = EBufferUAVFlags::None,
@@ -469,7 +472,7 @@ void PathTracingWavefrontKernel::initializePipelines()
 		prepareIndirectRaysPassDescriptor.initialize(L"PathTracing_Wavefront_PrepareIndirectRays", MAX_FRAMES_IN_FLIGHT, 0);
 
 		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "PathTracing_Wavefront_PrepareIndirectRaysCS");
-		shader->declarePushConstants();
+		shader->declarePushConstants({{ "pushConstants", 1 }});
 		shader->loadFromFile(L"pathtracing/wavefront_prepare_indirect_rays.hlsl", "mainCS");
 		prepareIndirectRaysPipeline = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
 			ComputePipelineDesc{ .cs = shader, .nodeMask = 0, }
@@ -673,16 +676,18 @@ void PathTracingWavefrontKernel::resizeLightingBuffers(RenderCommandList* comman
 	}
 }
 
-void PathTracingWavefrontKernel::resizePrepareIndirectRays(RenderCommandList* commandList, const FrameInfo& frameInfo)
+void PathTracingWavefrontKernel::resetPrepareIndirectRays(RenderCommandList* commandList, const FrameInfo& frameInfo)
 {
 	uint32 requiredVolatiles = 0;
+	requiredVolatiles += 1; // pushConstants
 	requiredVolatiles += 1; // rwPathPoolCounterBuffer
 	requiredVolatiles += 1; // rwDispatchCommandBuffer
 
 	requiredVolatiles *= INDIRECT_DISPATCH_RAYS_PER_FRAME;
 	prepareIndirectRaysPassDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles);
-
 	prepareIndirectRaysTracker.reset();
+
+	numIndirectRaysInvocations = 0;
 }
 
 void PathTracingWavefrontKernel::executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput)
@@ -784,10 +789,11 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 			.height            = 1,
 			.depth             = 1,
 		};
-		prepareIndirectRaysCommandGenerator->beginCommand(0);
+		prepareIndirectRaysCommandGenerator->beginCommand(numIndirectRaysInvocations);
 		prepareIndirectRaysCommandGenerator->writeDispatchRaysArguments(dispatchDesc);
 		prepareIndirectRaysCommandGenerator->endCommand();
-		prepareIndirectRaysCommandGenerator->copyToBuffer(commandList, 1, prepareIndirectRaysCommandBuffer.get(), 0);
+		const uint64 destOffset = prepareIndirectRaysCommandGenerator->getCommandByteStride() * numIndirectRaysInvocations;
+		prepareIndirectRaysCommandGenerator->copyRangeToBuffer(commandList, numIndirectRaysInvocations, 1, prepareIndirectRaysCommandBuffer.get(), destOffset);
 
 		BufferBarrierAuto bufferBarriers[] = {
 			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, pathPool.counterBuffers.at(0) },
@@ -796,6 +802,7 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 		commandList->barrierAuto(_countof(bufferBarriers), bufferBarriers, 0, nullptr, 0, nullptr);
 
 		ShaderParameterTable SPT{};
+		SPT.pushConstant("pushConstants", numIndirectRaysInvocations);
 		SPT.rwBuffer("rwPathPoolCounterBuffer", pathPool.counterBufferUAVs.at(0));
 		SPT.rwBuffer("rwDispatchCommandBuffer", prepareIndirectRaysCommandBufferUAV.get());
 
@@ -811,6 +818,8 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 			EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::UNORDERED_ACCESS,
 		};
 		commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
+
+		numIndirectRaysInvocations += 1;
 	}
 
 	{
@@ -960,6 +969,78 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 
 void PathTracingWavefrontKernel::executeExtensionRayKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput)
 {
+	const uint32 currFrame = frameInfo.frameID % 2;
+
+	if (passInput.scene->bRebuildGPUScene || extensionRayHitGroupShaderTable[currFrame] == nullptr)
+	{
+		const uint32 totalRecords = passInput.scene->totalMeshSectionsLOD0;
+		extensionRayTotalHitGroupShaderRecord[currFrame] = totalRecords;
+
+		struct RootArguments
+		{
+			ExtensionRay::HitGroupPushConstants pushConstants;
+		};
+
+		extensionRayHitGroupShaderTable[currFrame] = UniquePtr<RaytracingShaderTable>(
+			device->createRaytracingShaderTable(
+				extensionRayPipeline.get(), totalRecords, sizeof(RootArguments), L"PathTracing_Wavefront_ExtensionRay_HitGroupShaderTable"));
+
+		for (uint32 i = 0; i < totalRecords; ++i)
+		{
+			RootArguments rootArguments{
+				.pushConstants = ExtensionRay::HitGroupPushConstants{ .objectID = i }
+			};
+
+			extensionRayHitGroupShaderTable[currFrame]->uploadRecord(i, ExtensionRay::kHitGroupName, &rootArguments, sizeof(rootArguments));
+		}
+
+		CYLOG(LogPathTracingWavefrontKernel, Log, L"Resize extensionRayHitGroupShaderTable [%u]: %u records", currFrame, totalRecords);
+	}
+
+	{
+		SCOPED_DRAW_EVENT(commandList, PrepareIndirectDispatch);
+
+		DispatchRaysDesc dispatchDesc{
+			.raygenShaderTable = extensionRayRaygenShaderTable.get(),
+			.missShaderTable   = extensionRayMissShaderTable.get(),
+			.hitGroupTable     = extensionRayHitGroupShaderTable.at(currFrame),
+			.width             = 1, // Will be modified by prepareIndirectRaysPipeline.
+			.height            = 1,
+			.depth             = 1,
+		};
+		prepareIndirectRaysCommandGenerator->beginCommand(numIndirectRaysInvocations);
+		prepareIndirectRaysCommandGenerator->writeDispatchRaysArguments(dispatchDesc);
+		prepareIndirectRaysCommandGenerator->endCommand();
+		const uint64 destOffset = prepareIndirectRaysCommandGenerator->getCommandByteStride() * numIndirectRaysInvocations;
+		prepareIndirectRaysCommandGenerator->copyRangeToBuffer(commandList, numIndirectRaysInvocations, 1, prepareIndirectRaysCommandBuffer.get(), destOffset);
+
+		BufferBarrierAuto bufferBarriers[] = {
+			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, extensionPathPool.counterBuffers.at(0) },
+			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, prepareIndirectRaysCommandBuffer.get() },
+		};
+		commandList->barrierAuto(_countof(bufferBarriers), bufferBarriers, 0, nullptr, 0, nullptr);
+
+		ShaderParameterTable SPT{};
+		SPT.pushConstant("pushConstants", numIndirectRaysInvocations);
+		SPT.rwBuffer("rwPathPoolCounterBuffer", extensionPathPool.counterBufferUAVs.at(0));
+		SPT.rwBuffer("rwDispatchCommandBuffer", prepareIndirectRaysCommandBufferUAV.get());
+
+		DescriptorHeap* volatileHeap = prepareIndirectRaysPassDescriptor.getDescriptorHeap(currFrame);
+
+		commandList->setComputePipelineState(prepareIndirectRaysPipeline.get());
+		commandList->bindComputeShaderParameters(prepareIndirectRaysPipeline.get(), &SPT, volatileHeap, &prepareIndirectRaysTracker);
+
+		commandList->dispatchCompute(1, 1, 1);
+
+		GlobalBarrier globalBarrier = {
+			EBarrierSync::COMPUTE_SHADING, EBarrierSync::COMPUTE_SHADING,
+			EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::UNORDERED_ACCESS,
+		};
+		commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
+
+		numIndirectRaysInvocations += 1;
+	}
+
 	// #wip: executeExtensionRayKernel
 }
 

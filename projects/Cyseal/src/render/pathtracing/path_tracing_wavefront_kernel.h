@@ -65,7 +65,7 @@ private:
 	void initializeResources();
 	void initializePathPoolResources(PathPoolResources* resources, uint32 itemSize, uint32 arrayLength, uint32 maxPathCount, const wchar_t* bufferDebugName, const wchar_t* counterBufferDebugName);
 	void resizeLightingBuffers(RenderCommandList* commandList, uint32 width, uint32 height);
-	void resizePrepareIndirectRays(RenderCommandList* commandList, const FrameInfo& frameInfo);
+	void resetPrepareIndirectRays(RenderCommandList* commandList, const FrameInfo& frameInfo);
 	void executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeIntersectClosestKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeEvalMaterialKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
@@ -128,6 +128,7 @@ private:
 	UniquePtr<IndirectCommandGenerator>      prepareIndirectRaysCommandGenerator;
 	UniquePtr<Buffer>                        prepareIndirectRaysCommandBuffer;
 	UniquePtr<UnorderedAccessView>           prepareIndirectRaysCommandBufferUAV;
+	uint32                                   numIndirectRaysInvocations;
 
 	// Debug visualization
 
