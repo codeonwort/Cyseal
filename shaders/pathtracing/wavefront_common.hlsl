@@ -27,9 +27,9 @@ namespace wavefront
 	{
 		float3 positionWS;
 		uint   materialBufferOffset;
-		float3 normalWS;
+		float3 normalLS;
 		uint   transformIndex;
-		float4 tangentWS;
+		float4 tangentLS;
 		float2 texcoord;
 		uint2  imageCoord;
 		float3 inRayDir; // Direction of the ray that was used for tracing the surface hit point.

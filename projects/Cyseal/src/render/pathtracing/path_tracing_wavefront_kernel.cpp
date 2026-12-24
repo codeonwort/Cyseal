@@ -44,9 +44,9 @@ namespace Common
 	{
 		vec3   positionWS;
 		uint32 materialBufferOffset;
-		vec3   normalWS;
+		vec3   normalLS;
 		uint32 transformIndex;
-		vec4   tangentWS;
+		vec4   tangentLS;
 		vec2   texcoord;
 		uint32 imageCoord[2];
 		vec3   inRayDir;

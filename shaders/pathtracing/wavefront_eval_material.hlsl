@@ -82,7 +82,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	float3 nextRayOffset = 0;
 #if EVAL_MATERIAL_ID == MATERIAL_ID_DEFAULT_LIT
 	material = evaluateMaterial_1(materialInput);
-	float3 normalWS = applyNormalMap(surfaceInfo.normalWS, surfaceInfo.tangentWS, material.normalMap, transform.localToWorld);
+	float3 normalWS = applyNormalMap(surfaceInfo.normalLS, surfaceInfo.tangentLS, material.normalMap, transform.localToWorld);
 	float2 randoms = getRandoms(surfaceInfo.imageCoord, surfaceInfo.currentPathLength);
 	
 	brdfOutput = hwrt::evaluateDefaultLit(
@@ -93,7 +93,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	nextRayOffset = SURFACE_NORMAL_OFFSET * normalWS;
 #elif EVAL_MATERIAL_ID == MATERIAL_ID_GLASS
 	material = evaluateMaterial_2(materialInput);
-	float3 normalWS = applyNormalMap(surfaceInfo.normalWS, surfaceInfo.tangentWS, material.normalMap, transform.localToWorld);
+	float3 normalWS = applyNormalMap(surfaceInfo.normalLS, surfaceInfo.tangentLS, material.normalMap, transform.localToWorld);
 	
 	brdfOutput = hwrt::evaluateGlass(surfaceInfo.inRayDir, normalWS,
 		surfaceInfo.inIoR, material.indexOfRefraction, material.transmittance);
@@ -101,7 +101,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	nextRayOffset = REFRACTION_START_OFFSET * brdfOutput.outRayDir;
 #elif EVAL_MATERIAL_ID == MATERIAL_ID_TEMP_COMPLEX
 	material = evaluateMaterial_3(materialInput);
-	float3 normalWS = applyNormalMap(surfaceInfo.normalWS, surfaceInfo.tangentWS, material.normalMap, transform.localToWorld);
+	float3 normalWS = applyNormalMap(surfaceInfo.normalLS, surfaceInfo.tangentLS, material.normalMap, transform.localToWorld);
 	float2 randoms = getRandoms(surfaceInfo.imageCoord, surfaceInfo.currentPathLength);
 	
 	brdfOutput = hwrt::evaluateDefaultLit(

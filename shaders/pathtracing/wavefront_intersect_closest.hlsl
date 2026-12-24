@@ -166,9 +166,9 @@ void MainRaygen()
 		wavefront::SurfaceHitInfo surfaceInfo;
 		surfaceInfo.positionWS           = hitPayload.hitTime * rayDesc.Direction + rayDesc.Origin;
 		surfaceInfo.materialBufferOffset = hitPayload.materialBufferOffset;
-		surfaceInfo.normalWS             = hitPayload.surfaceNormal;
+		surfaceInfo.normalLS             = hitPayload.surfaceNormal;
 		surfaceInfo.transformIndex       = hitPayload.transformIndex;
-		surfaceInfo.tangentWS            = hitPayload.surfaceTangent;
+		surfaceInfo.tangentLS            = hitPayload.surfaceTangent;
 		surfaceInfo.texcoord             = hitPayload.texcoord;
 		surfaceInfo.imageCoord           = uint2(rayPath.imageCoordX, rayPath.imageCoordY);
 		surfaceInfo.inRayDir             = rayPath.directionWS;
