@@ -118,7 +118,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 		brdfOutput.pdf = 0.0;
 	}
 	
-	// #wip: Generate new ray toward brdfOutput.outRayDir
+	// #todo-wavefront: Generate new ray toward brdfOutput.outRayDir
 	// ...
 	
 	// #todo-wavefront: Extract into a separate kernel?
