@@ -540,7 +540,6 @@ void PathTracingWavefrontKernel::initializePipelines()
 void PathTracingWavefrontKernel::resizePathPools(RenderCommandList* commandList, uint32 maxPathCount)
 {
 	resizePathPoolResources(commandList, &pathPools, sizeof(Common::RayPath), 2, maxPathCount, L"PathPool", L"PathPoolCounter");
-	resizePathPoolResources(commandList, &escapedPathPool, sizeof(Common::RayPath), 1, maxPathCount, L"EscapedPathPool", L"EscapedPathPoolCounter");
 	resizePathPoolResources(commandList, &evalMaterialPools, sizeof(Common::SurfaceHitInfo), (uint32)EMaterialId::kLast, maxPathCount, L"EvalMaterialPool", L"EvalMaterialPoolCounter");
 	resizePathPoolResources(commandList, &extensionPathPool, sizeof(Common::ExtensionRayPath), 1, maxPathCount, L"ExtensionPathPool", L"ExtensionPathPoolCounter");
 }
@@ -754,7 +753,6 @@ void PathTracingWavefrontKernel::resetWavefrontResources(RenderCommandList* comm
 		const auto counterClearValue = ClearResourcePass::uint4ClearValue(0, 0, 0, 0);
 		passInput.clearResourcePass->enqueueClear(pathPools.counterBuffers.at(currentPathPoolIndex), pathPools.counterBufferUAVs.at(currentPathPoolIndex), counterClearValue);
 		passInput.clearResourcePass->enqueueClear(pathPools.counterBuffers.at(nextPathPoolIndex), pathPools.counterBufferUAVs.at(nextPathPoolIndex), counterClearValue);
-		passInput.clearResourcePass->enqueueClear(escapedPathPool.counterBuffers.at(0), escapedPathPool.counterBufferUAVs.at(0), counterClearValue);
 		passInput.clearResourcePass->enqueueClear(extensionPathPool.counterBuffers.at(0), extensionPathPool.counterBufferUAVs.at(0), counterClearValue);
 		for (uint32 i = 0; i < evalMaterialPools.arrayLength; ++i)
 		{
@@ -896,7 +894,6 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 		SCOPED_DRAW_EVENT(commandList, ClearCounters);
 
 		const auto counterClearValue = ClearResourcePass::uint4ClearValue(0, 0, 0, 0);
-		passInput.clearResourcePass->enqueueClear(escapedPathPool.counterBuffers.at(0), escapedPathPool.counterBufferUAVs.at(0), counterClearValue);
 		for (uint32 i = 0; i < evalMaterialPools.arrayLength; ++i)
 		{
 			passInput.clearResourcePass->enqueueClear(evalMaterialPools.counterBuffers.at(i), evalMaterialPools.counterBufferUAVs.at(i), counterClearValue);
@@ -920,8 +917,6 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 		std::vector<BufferBarrierAuto> bufferBarriers = {
 			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, pathPools.buffers.at(currentPathPoolIndex) },
 			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, pathPools.counterBuffers.at(currentPathPoolIndex) },
-			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, escapedPathPool.buffers.at(0) },
-			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, escapedPathPool.counterBuffers.at(0) },
 			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, lightingBuffers[0].get() },
 			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, lightingBuffers[1].get() },
 		};
@@ -948,8 +943,6 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 		// Path pool resources
 		SPT.structuredBuffer("pathPoolBuffer", pathPools.bufferSRVs.at(currentPathPoolIndex));
 		SPT.structuredBuffer("pathPoolCounterBuffer", pathPools.counterBufferSRVs.at(currentPathPoolIndex));
-		SPT.rwStructuredBuffer("rwEscapedPathPoolBuffer", escapedPathPool.bufferUAVs.at(0));
-		SPT.rwStructuredBuffer("rwEscapedPathPoolCounterBuffer", escapedPathPool.counterBufferUAVs.at(0));
 		SPT.rwStructuredBuffer("rwLightingBuffer0", lightingBufferUAVs[0].get());
 		SPT.rwStructuredBuffer("rwLightingBuffer1", lightingBufferUAVs[1].get());
 		SPT.rwStructuredBuffer("rwEvalMaterialPoolBuffers", evalMaterialPools.bufferUAVs.at(0)->getSourceHeap(), evalMaterialPools.bufferUAVs.at(0)->getDescriptorIndexInHeap(), evalMaterialPools.arrayLength);
