@@ -85,16 +85,11 @@ private:
 	uint32                                   currentPathPoolIndex;
 	uint32                                   nextPathPoolIndex; // #todo-wavefront: I think I can reuse single pathPool but let's go naive for now.
 	PathPoolResources                        evalMaterialPools;
-	PathPoolResources                        extensionPathPool;
+	PathPoolResources                        extensionPathPools; // 0 = sparse, 1 = stream compaction
 
 	UniquePtr<Buffer>                        lightingBuffers[2]; // 0 = direct lighting, 1 = indirect lighting
 	UniquePtr<ShaderResourceView>            lightingBufferSRVs[2];
 	UniquePtr<UnorderedAccessView>           lightingBufferUAVs[2];
-
-	// Logic kernel
-
-	UniquePtr<ComputePipelineState>          logicKernelPipeline;
-	VolatileDescriptorHelper                 logicPassDescriptor;
 
 	// NewPath kernel
 
