@@ -63,8 +63,8 @@ StructuredBuffer<wavefront::RayPath>           pathPoolBuffer                   
 Buffer<uint>                                   pathPoolCounterBuffer                               : register(t1, space1);
 RWStructuredBuffer<wavefront::RayPath>         rwEscapedPathPoolBuffer                             : register(u0, space1);
 RWBuffer<uint>                                 rwEscapedPathPoolCounterBuffer                      : register(u1, space1);
-RWStructuredBuffer<float>                      rwLightingBuffer0                                   : register(u2, space1);
-RWStructuredBuffer<float>                      rwLightingBuffer1                                   : register(u3, space1);
+RWStructuredBuffer<float4>                     rwLightingBuffer0                                   : register(u2, space1);
+RWStructuredBuffer<float4>                     rwLightingBuffer1                                   : register(u3, space1);
 RWStructuredBuffer<wavefront:: SurfaceHitInfo> rwEvalMaterialPoolBuffers[MATERIAL_ID_COUNT]        : register(u0, space2);
 RWBuffer<uint>                                 rwEvalMaterialPoolCounterBuffers[MATERIAL_ID_COUNT] : register(u0, space3);
 
@@ -150,11 +150,9 @@ void MainRaygen()
 		rwEscapedPathPoolBuffer[ix] = escapedPath;
 		
 		// Doing so
-		uint writeIx = 4 * rayPath.imageCoordLinearIndex;
-		
-		wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 0, skyLighting.x);
-		wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 1, skyLighting.y);
-		wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 2, skyLighting.z);
+		float4 lighting = rwLightingBuffer1[rayPath.imageCoordLinearIndex];
+		lighting.xyz += skyLighting;
+		rwLightingBuffer1[rayPath.imageCoordLinearIndex] = lighting;
 	}
 	else
 	{

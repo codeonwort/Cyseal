@@ -30,8 +30,8 @@ RWStructuredBuffer<wavefront::RayPath>          rwNextPathBuffer;
 RWStructuredBuffer<uint>                        rwNextPathCounterBuffer;
 RWStructuredBuffer<wavefront::ExtensionRayPath> rwExtensionPathBuffer;
 RWStructuredBuffer<uint>                        rwExtensionPathCounterBuffer;
-RWStructuredBuffer<float>                       rwLightingBuffer0;
-RWStructuredBuffer<float>                       rwLightingBuffer1;
+RWStructuredBuffer<float4>                      rwLightingBuffer0;
+RWStructuredBuffer<float4>                      rwLightingBuffer1;
 
 // Material textures
 Texture2D bindlessTextures[MAX_BINDLESS_TEXTURES] : register(t0, space1);
@@ -128,19 +128,17 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	{
 		float3 emission = surfaceInfo.modulation * material.emission;
 		
-		uint writeIx = 4 * surfaceInfo.imageCoordLinearIndex;
-		
 		if (surfaceInfo.currentPathLength <= 1)
 		{
-			wavefront::atomicAddFloat(rwLightingBuffer0, writeIx + 0, emission.x);
-			wavefront::atomicAddFloat(rwLightingBuffer0, writeIx + 1, emission.y);
-			wavefront::atomicAddFloat(rwLightingBuffer0, writeIx + 2, emission.z);
+			float4 lighting = rwLightingBuffer0[surfaceInfo.imageCoordLinearIndex];
+			lighting.xyz += emission;
+			rwLightingBuffer0[surfaceInfo.imageCoordLinearIndex] = lighting;
 		}
 		else
 		{
-			wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 0, emission.x);
-			wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 1, emission.y);
-			wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 2, emission.z);
+			float4 lighting = rwLightingBuffer1[surfaceInfo.imageCoordLinearIndex];
+			lighting.xyz += emission;
+			rwLightingBuffer1[surfaceInfo.imageCoordLinearIndex] = lighting;
 		}
 	}
 	

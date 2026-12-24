@@ -48,26 +48,4 @@ namespace wavefront
 		float phi = u1 * PI * 2.0;
 		return float3(cos(phi) * cos(theta), sin(phi) * cos(theta), sin(theta));
 	}
-	
-	void atomicAddFloat(RWStructuredBuffer<float> target, uint ix, float val)
-	{
-		float expected = target[ix];
-		float original;
-	
-		// MSDN: Allows a compute shader loop termination condition to be based off of a UAV read.
-		//       The loop must not contain synchronization intrinsics.
-		[allow_uav_condition]
-		while (true)
-		{
-			float newVal = expected + val;
-			InterlockedCompareExchangeFloatBitwise(target[ix], expected, newVal, original);
-		
-			if (asuint(expected) == asuint(original))
-			{
-				break;
-			}
-		
-			expected = original;
-		}
-	}
 }

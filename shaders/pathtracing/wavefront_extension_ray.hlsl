@@ -44,8 +44,8 @@ ConstantBuffer<SceneUniform>                  sceneUniform        : register(b0,
 ConstantBuffer<PassUniform>                   passUniform         : register(b1, space0);
 RaytracingAccelerationStructure               rtScene             : register(t0, space0);
 StructuredBuffer<wavefront::ExtensionRayPath> extensionPathBuffer : register(t1, space0);
-RWStructuredBuffer<float>                     rwLightingBuffer0   : register(u0, space0);
-RWStructuredBuffer<float>                     rwLightingBuffer1   : register(u1, space0);
+RWStructuredBuffer<float4>                    rwLightingBuffer0   : register(u0, space0);
+RWStructuredBuffer<float4>                    rwLightingBuffer1   : register(u1, space0);
 
 // ---------------------------------------------------------
 // Local root signature (closest hit)
@@ -109,19 +109,17 @@ void MainRaygen()
 	
 	inRadiance *= extensionRayPath.modulation;
 	
-	uint writeIx = 4 * extensionRayPath.imageCoordLinearIndex;
-	
 	if (extensionRayPath.pathLength <= 1)
 	{
-		wavefront::atomicAddFloat(rwLightingBuffer0, writeIx + 0, inRadiance.x);
-		wavefront::atomicAddFloat(rwLightingBuffer0, writeIx + 1, inRadiance.y);
-		wavefront::atomicAddFloat(rwLightingBuffer0, writeIx + 2, inRadiance.z);
+		float4 lighting = rwLightingBuffer0[extensionRayPath.imageCoordLinearIndex];
+		lighting.xyz += inRadiance;
+		rwLightingBuffer0[extensionRayPath.imageCoordLinearIndex] = lighting;
 	}
 	else
 	{
-		wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 0, inRadiance.x);
-		wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 1, inRadiance.y);
-		wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 2, inRadiance.z);
+		float4 lighting = rwLightingBuffer1[extensionRayPath.imageCoordLinearIndex];
+		lighting.xyz += inRadiance;
+		rwLightingBuffer1[extensionRayPath.imageCoordLinearIndex] = lighting;
 	}
 }
 
