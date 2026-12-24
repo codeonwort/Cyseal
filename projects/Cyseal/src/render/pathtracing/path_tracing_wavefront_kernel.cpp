@@ -28,15 +28,11 @@ namespace Common
 	struct RayPath
 	{
 		vec3      positionWS;
-		uint32    sobolSeed;
+		uint32    pathLength;
 		vec3      directionWS;
 		float     indexOfRefraction;
 		vec3      modulation;
-		uint32    pathLength;
-		vec3      directLighting;
-		uint32    imageCoordX;
-		vec3      indirectLighting;
-		uint32    imageCoordY;
+		uint32    imageCoordLinearIndex;
 	};
 
 	// Should match with the definition in wavefront_common.hlsl
@@ -48,21 +44,22 @@ namespace Common
 		uint32 transformIndex;
 		vec4   tangentLS;
 		vec2   texcoord;
-		uint32 imageCoord[2];
-		vec3   inRayDir;
+		uint32 imageCoordLinearIndex;
 		uint32 currentPathLength;
+		vec3   inRayDir;
 		float  inIoR;
 		vec3   modulation;
+		float  _pad0;
 	};
 
 	struct ExtensionRayPath
 	{
 		vec3   positionWS;
-		uint32 imageCoordX;
+		uint32 imageCoordLinearIndex;
 		vec3   surfaceNormalWS;
-		uint32 imageCoordY;
-		vec3   modulation;
 		uint32 pathLength;
+		vec3   modulation;
+		float  _pad0;
 	};
 }
 
@@ -70,8 +67,6 @@ namespace NewPath
 {
 	struct PassUniform
 	{
-		uint32   sobolSeeds0[RANDOM_SEQUENCE_LENGTH];
-		uint32   sobolSeeds1[RANDOM_SEQUENCE_LENGTH];
 		uint32   renderTargetWidth;
 		uint32   renderTargetHeight;
 	};
@@ -268,7 +263,7 @@ PathTracingWavefrontKernel::PassOutput PathTracingWavefrontKernel::executeKernel
 	}
 
 	// Directly write debug data to sceneColorTexture. Subsequent reconstruction passes are skipped.
-	uint32 debugMode = 2; // 1 or 2. If 1, also set WAVEFRONT_MAX_PATH_LENGTH to 1.
+	const uint32 debugMode = 2; // 1 or 2. If 1, also set WAVEFRONT_MAX_PATH_LENGTH to 1.
 	executeDebugVisualization(commandList, frameInfo, passInput, debugMode);
 
 	return PathTracingWavefrontKernel::PassOutput{
@@ -753,18 +748,11 @@ void PathTracingWavefrontKernel::executeNewPathKernel(RenderCommandList* command
 
 	ConstantBufferView* uniformCBV = newPathPassDescriptor.getUniformCBV(currFrame);
 	{
-		auto uboData = new NewPath::PassUniform; // too big for stack, do heap alloc
-
-		for (uint32 i = 0; i < RANDOM_SEQUENCE_LENGTH; ++i)
-		{
-			uboData->sobolSeeds0[i] = sobolSeedRng.get();
-			uboData->sobolSeeds1[i] = sobolSeedRng.get();
-		}
-		uboData->renderTargetWidth = passInput.renderTargetWidth;
-		uboData->renderTargetHeight = passInput.renderTargetHeight;
-
-		uniformCBV->writeToGPU(commandList, uboData, sizeof(NewPath::PassUniform));
-		delete uboData;
+		NewPath::PassUniform uboData{
+			.renderTargetWidth  = passInput.renderTargetWidth,
+			.renderTargetHeight = passInput.renderTargetHeight,
+		};
+		uniformCBV->writeToGPU(commandList, &uboData, sizeof(NewPath::PassUniform));
 	}
 
 	BufferBarrierAuto bufferBarriers[] = {

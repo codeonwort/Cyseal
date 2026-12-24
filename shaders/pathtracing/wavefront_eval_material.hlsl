@@ -69,6 +69,10 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	wavefront::SurfaceHitInfo surfaceInfo = evalMaterialPoolBuffer.Load(pathIx);
 	GPUSceneTransform transform = transformBuffer.Load(surfaceInfo.transformIndex);
 	
+	uint imageCoordX = (surfaceInfo.imageCoordLinearIndex % passUniform.renderTargetWidth);
+	uint imageCoordY = (surfaceInfo.imageCoordLinearIndex / passUniform.renderTargetWidth);
+	uint2 imageCoord = uint2(imageCoordX, imageCoordY);
+	
 	MaterialEvalInput materialInput;
 	materialInput.texcoord             = surfaceInfo.texcoord;
 	materialInput.materialBuffer       = materialBuffer;
@@ -82,7 +86,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 #if EVAL_MATERIAL_ID == MATERIAL_ID_DEFAULT_LIT
 	material = evaluateMaterial_1(materialInput);
 	float3 normalWS = applyNormalMap(surfaceInfo.normalLS, surfaceInfo.tangentLS, material.normalMap, transform.localToWorld);
-	float2 randoms = getRandoms(surfaceInfo.imageCoord, surfaceInfo.currentPathLength);
+	float2 randoms = getRandoms(imageCoord, surfaceInfo.currentPathLength);
 	
 	brdfOutput = hwrt::evaluateDefaultLit(
 		surfaceInfo.inRayDir, normalWS,
@@ -101,7 +105,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 #elif EVAL_MATERIAL_ID == MATERIAL_ID_TEMP_COMPLEX
 	material = evaluateMaterial_3(materialInput);
 	float3 normalWS = applyNormalMap(surfaceInfo.normalLS, surfaceInfo.tangentLS, material.normalMap, transform.localToWorld);
-	float2 randoms = getRandoms(surfaceInfo.imageCoord, surfaceInfo.currentPathLength);
+	float2 randoms = getRandoms(imageCoord, surfaceInfo.currentPathLength);
 	
 	brdfOutput = hwrt::evaluateDefaultLit(
 		surfaceInfo.inRayDir, normalWS,
@@ -124,8 +128,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	{
 		float3 emission = surfaceInfo.modulation * material.emission;
 		
-		uint writeIx = surfaceInfo.imageCoord.y * passUniform.renderTargetWidth + surfaceInfo.imageCoord.x;
-		writeIx *= 4;
+		uint writeIx = 4 * surfaceInfo.imageCoordLinearIndex;
 		
 		if (surfaceInfo.currentPathLength <= 1)
 		{
@@ -147,12 +150,12 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	// Write to extension path buffer for Next Event Estimation.
 	{
 		wavefront::ExtensionRayPath extensionRay;
-		extensionRay.positionWS      = surfaceInfo.positionWS;
-		extensionRay.imageCoordX     = surfaceInfo.imageCoord.x;
-		extensionRay.surfaceNormalWS = normalWS;
-		extensionRay.imageCoordY     = surfaceInfo.imageCoord.y;
-		extensionRay.modulation      = newModulation;
-		extensionRay.pathLength      = surfaceInfo.currentPathLength;
+		extensionRay.positionWS            = surfaceInfo.positionWS;
+		extensionRay.imageCoordLinearIndex = surfaceInfo.imageCoordLinearIndex;
+		extensionRay.surfaceNormalWS       = normalWS;
+		extensionRay.pathLength            = surfaceInfo.currentPathLength;
+		extensionRay.modulation            = newModulation;
+		extensionRay._pad0                 = 0;
 		
 		uint extensionPathIx;
 		InterlockedAdd(rwExtensionPathCounterBuffer[0], 1, extensionPathIx);
@@ -163,16 +166,12 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	if (brdfOutput.pdf > 0.0)
 	{
 		wavefront::RayPath nextPath;
-		nextPath.positionWS        = surfaceInfo.positionWS + nextRayOffset;
-		nextPath.sobolSeed         = 0; // #todo-wavefront: Set sobol seed
-		nextPath.directionWS       = brdfOutput.outRayDir;
-		nextPath.indexOfRefraction = material.indexOfRefraction;
-		nextPath.modulation        = newModulation;
-		nextPath.pathLength        = surfaceInfo.currentPathLength + 1;
-		nextPath.directLighting    = float3(0, 0, 0); // #todo-wavefront: Lighting is directly accumulated to lighting buffers, so don't need to transfer for now.
-		nextPath.imageCoordX       = surfaceInfo.imageCoord.x;
-		nextPath.indirectLighting  = float3(0, 0, 0); // #todo-wavefront: Lighting is directly accumulated to lighting buffers, so don't need to transfer for now.
-		nextPath.imageCoordY       = surfaceInfo.imageCoord.y;
+		nextPath.positionWS            = surfaceInfo.positionWS + nextRayOffset;
+		nextPath.pathLength            = surfaceInfo.currentPathLength + 1;
+		nextPath.directionWS           = brdfOutput.outRayDir;
+		nextPath.indexOfRefraction     = material.indexOfRefraction;
+		nextPath.modulation            = newModulation;
+		nextPath.imageCoordLinearIndex = surfaceInfo.imageCoordLinearIndex;
 		
 		uint pathIx;
 		InterlockedAdd(rwNextPathCounterBuffer[0], 1, pathIx);

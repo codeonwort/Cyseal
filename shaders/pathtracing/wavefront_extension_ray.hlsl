@@ -109,8 +109,7 @@ void MainRaygen()
 	
 	inRadiance *= extensionRayPath.modulation;
 	
-	uint writeIx = extensionRayPath.imageCoordY * passUniform.renderTargetWidth + extensionRayPath.imageCoordX;
-	writeIx *= 4;
+	uint writeIx = 4 * extensionRayPath.imageCoordLinearIndex;
 	
 	if (extensionRayPath.pathLength <= 1)
 	{

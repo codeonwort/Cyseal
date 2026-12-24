@@ -144,8 +144,10 @@ void MainRaygen()
 	
 	if (hitPayload.objectID == OBJECT_ID_NONE)
 	{
+		float3 skyLighting = rayPath.modulation * sampleSky(rayDesc.Direction);
+		
 		wavefront::RayPath escapedPath = rayPath;
-		escapedPath.indirectLighting = rayPath.modulation * sampleSky(rayDesc.Direction);
+		//escapedPath.indirectLighting = skyLighting;
 		escapedPath.pathLength += 1;
 		
 		// #todo-wavefront: Do I need this pool? Why not just directly accumulate to indirect lighting buffer?
@@ -154,27 +156,27 @@ void MainRaygen()
 		rwEscapedPathPoolBuffer[ix] = escapedPath;
 		
 		// Doing so
-		uint writeIx = rayPath.imageCoordY * passUniform.renderTargetWidth + rayPath.imageCoordX;
-		writeIx *= 4;
+		uint writeIx = 4 * rayPath.imageCoordLinearIndex;
 		
-		wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 0, escapedPath.indirectLighting.x);
-		wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 1, escapedPath.indirectLighting.y);
-		wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 2, escapedPath.indirectLighting.z);
+		wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 0, skyLighting.x);
+		wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 1, skyLighting.y);
+		wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 2, skyLighting.z);
 	}
 	else
 	{
 		wavefront::SurfaceHitInfo surfaceInfo;
-		surfaceInfo.positionWS           = hitPayload.hitTime * rayDesc.Direction + rayDesc.Origin;
-		surfaceInfo.materialBufferOffset = hitPayload.materialBufferOffset;
-		surfaceInfo.normalLS             = hitPayload.surfaceNormal;
-		surfaceInfo.transformIndex       = hitPayload.transformIndex;
-		surfaceInfo.tangentLS            = hitPayload.surfaceTangent;
-		surfaceInfo.texcoord             = hitPayload.texcoord;
-		surfaceInfo.imageCoord           = uint2(rayPath.imageCoordX, rayPath.imageCoordY);
-		surfaceInfo.inRayDir             = rayPath.directionWS;
-		surfaceInfo.currentPathLength    = rayPath.pathLength + 1;
-		surfaceInfo.inIoR                = rayPath.indexOfRefraction;
-		surfaceInfo.modulation           = rayPath.modulation;
+		surfaceInfo.positionWS            = hitPayload.hitTime * rayDesc.Direction + rayDesc.Origin;
+		surfaceInfo.materialBufferOffset  = hitPayload.materialBufferOffset;
+		surfaceInfo.normalLS              = hitPayload.surfaceNormal;
+		surfaceInfo.transformIndex        = hitPayload.transformIndex;
+		surfaceInfo.tangentLS             = hitPayload.surfaceTangent;
+		surfaceInfo.texcoord              = hitPayload.texcoord;
+		surfaceInfo.imageCoordLinearIndex = rayPath.imageCoordLinearIndex;
+		surfaceInfo.currentPathLength     = rayPath.pathLength + 1;
+		surfaceInfo.inRayDir              = rayPath.directionWS;
+		surfaceInfo.inIoR                 = rayPath.indexOfRefraction;
+		surfaceInfo.modulation            = rayPath.modulation;
+		surfaceInfo._pad0                 = 0;
 		
 		uint queueIx = hitPayload.materialID - 1; // Valid materialID starts from 1.
 		

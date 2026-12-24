@@ -40,8 +40,10 @@ bool getOutput(uint tid, out uint2 outImageCoord, out float3 outColor)
 	}
 
 	wavefront::RayPath path = pathBuffer.Load(tid);
+	uint x = path.imageCoordLinearIndex % pushConstants.imageWidth;
+	uint y = path.imageCoordLinearIndex / pushConstants.imageWidth;
 
-	outImageCoord = uint2(path.imageCoordX, path.imageCoordY);
+	outImageCoord = uint2(x, y);
 	outColor = 0.5 + 0.5 * path.directionWS;
 	return true;
 }
