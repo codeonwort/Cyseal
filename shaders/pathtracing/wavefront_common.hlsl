@@ -14,10 +14,10 @@ namespace wavefront
 		float3   modulation;
 		uint     pathLength;
 		
-		float3   directLighting;
+		float3   directLighting; // #todo-wavefront: Don't need to hold this in RayPath if lighting is directly accumulated to lighting buffers.
 		uint     imageCoordX;
 		
-		float3   indirectLighting;
+		float3   indirectLighting; // #todo-wavefront: Don't need to hold this in RayPath if lighting is directly accumulated to lighting buffers.
 		uint     imageCoordY;
 	};
 	

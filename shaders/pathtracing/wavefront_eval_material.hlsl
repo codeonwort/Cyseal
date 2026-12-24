@@ -27,6 +27,8 @@ StructuredBuffer<wavefront::SurfaceHitInfo>     evalMaterialPoolBuffer;
 Buffer<uint>                                    evalMaterialPoolCounterBuffer;
 StructuredBuffer<GPUSceneTransform>             transformBuffer;
 ByteAddressBuffer                               materialBuffer;
+RWStructuredBuffer<wavefront::RayPath>          rwNextPathBuffer;
+RWStructuredBuffer<uint>                        rwNextPathCounterBuffer;
 RWStructuredBuffer<wavefront::ExtensionRayPath> rwExtensionPathBuffer;
 RWStructuredBuffer<uint>                        rwExtensionPathCounterBuffer;
 RWStructuredBuffer<float>                       rwLightingBuffer0;
@@ -118,8 +120,25 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 		brdfOutput.pdf = 0.0;
 	}
 	
-	// #todo-wavefront: Generate new ray toward brdfOutput.outRayDir
-	// ...
+	// Generate new rays starting from surface hit point.
+	if (brdfOutput.pdf > 0.0)
+	{
+		wavefront::RayPath nextPath;
+		nextPath.positionWS        = surfaceInfo.positionWS + nextRayOffset;
+		nextPath.sobolSeed         = 0; // #todo-wavefront: Set sobol seed
+		nextPath.directionWS       = brdfOutput.outRayDir;
+		nextPath.indexOfRefraction = surfaceInfo.inIoR;
+		nextPath.modulation        = float3(1, 1, 1); // Accumulation of (brdf * cosine_term), better name?
+		nextPath.pathLength        = surfaceInfo.currentPathLength + 1;
+		nextPath.directLighting    = float3(0, 0, 0); // #todo-wavefront: Lighting is directly accumulated to lighting buffers, so don't need to transfer for now.
+		nextPath.imageCoordX       = surfaceInfo.imageCoord.x;
+		nextPath.indirectLighting  = float3(0, 0, 0); // #todo-wavefront: Lighting is directly accumulated to lighting buffers, so don't need to transfer for now.
+		nextPath.imageCoordY       = surfaceInfo.imageCoord.y;
+		
+		uint pathIx;
+		InterlockedAdd(rwNextPathCounterBuffer[0], 1, pathIx);
+		rwNextPathBuffer[pathIx] = nextPath;
+	}
 	
 	// #todo-wavefront: Extract into a separate kernel?
 	if (any(material.emission > 0))
@@ -143,18 +162,21 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 		}
 	}
 	
-	// Cosine-weighted sampling, so no cosine term.
-	float3 newModulation = surfaceInfo.modulation * (brdfOutput.diffuseReflectance + brdfOutput.specularReflectance) / brdfOutput.pdf;
-	
-	wavefront::ExtensionRayPath extensionRay;
-	extensionRay.positionWS      = surfaceInfo.positionWS;
-	extensionRay.imageCoordX     = surfaceInfo.imageCoord.x;
-	extensionRay.surfaceNormalWS = normalWS;
-	extensionRay.imageCoordY     = surfaceInfo.imageCoord.y;
-	extensionRay.modulation      = newModulation;
-	extensionRay.pathLength      = surfaceInfo.currentPathLength;
-	
-	uint extensionPathIx;
-	InterlockedAdd(rwExtensionPathCounterBuffer[0], 1, extensionPathIx);
-	rwExtensionPathBuffer[extensionPathIx] = extensionRay;
+	// Write to extension path buffer for Next Event Estimation.
+	{
+		// Cosine-weighted sampling, so no cosine term.
+		float3 newModulation = surfaceInfo.modulation * (brdfOutput.diffuseReflectance + brdfOutput.specularReflectance) / brdfOutput.pdf;
+		
+		wavefront::ExtensionRayPath extensionRay;
+		extensionRay.positionWS      = surfaceInfo.positionWS;
+		extensionRay.imageCoordX     = surfaceInfo.imageCoord.x;
+		extensionRay.surfaceNormalWS = normalWS;
+		extensionRay.imageCoordY     = surfaceInfo.imageCoord.y;
+		extensionRay.modulation      = newModulation;
+		extensionRay.pathLength      = surfaceInfo.currentPathLength;
+		
+		uint extensionPathIx;
+		InterlockedAdd(rwExtensionPathCounterBuffer[0], 1, extensionPathIx);
+		rwExtensionPathBuffer[extensionPathIx] = extensionRay;
+	}
 }
