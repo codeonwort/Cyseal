@@ -893,6 +893,8 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 
 	// Clear counters
 	{
+		SCOPED_DRAW_EVENT(commandList, ClearCounters);
+
 		const auto counterClearValue = ClearResourcePass::uint4ClearValue(0, 0, 0, 0);
 		passInput.clearResourcePass->enqueueClear(escapedPathPool.counterBuffers.at(0), escapedPathPool.counterBufferUAVs.at(0), counterClearValue);
 		for (uint32 i = 0; i < evalMaterialPools.arrayLength; ++i)
@@ -1011,6 +1013,8 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 
 	// Clear counters
 	{
+		SCOPED_DRAW_EVENT(commandList, ClearCounters);
+
 		const auto counterClearValue = ClearResourcePass::uint4ClearValue(0, 0, 0, 0);
 		passInput.clearResourcePass->enqueueClear(pathPools.counterBuffers.at(nextPathPoolIndex), pathPools.counterBufferUAVs.at(nextPathPoolIndex), counterClearValue);
 		passInput.clearResourcePass->enqueueClear(extensionPathPool.counterBuffers.at(0), extensionPathPool.counterBufferUAVs.at(0), counterClearValue);
