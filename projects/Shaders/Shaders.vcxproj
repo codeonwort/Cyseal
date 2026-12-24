@@ -109,10 +109,11 @@
     <FxCompile Include="..\..\shaders\pathtracing\path_tracing_temporal.hlsl" />
     <FxCompile Include="..\..\shaders\pathtracing\wavefront_debug.hlsl" />
     <FxCompile Include="..\..\shaders\pathtracing\wavefront_eval_material.hlsl" />
+    <FxCompile Include="..\..\shaders\pathtracing\wavefront_extension_ray.hlsl" />
     <FxCompile Include="..\..\shaders\pathtracing\wavefront_intersect_closest.hlsl" />
     <FxCompile Include="..\..\shaders\pathtracing\wavefront_common.hlsl" />
     <FxCompile Include="..\..\shaders\pathtracing\wavefront_new_path.hlsl" />
-    <FxCompile Include="..\..\shaders\pathtracing\wavefront_prepare_intersect_closest.hlsl" />
+    <FxCompile Include="..\..\shaders\pathtracing\wavefront_prepare_indirect_rays.hlsl" />
     <FxCompile Include="..\..\shaders\svgf_iteration.hlsl" />
     <FxCompile Include="..\..\shaders\svgf_bilateral7x7.hlsl" />
     <FxCompile Include="..\..\shaders\svgf_init.hlsl" />

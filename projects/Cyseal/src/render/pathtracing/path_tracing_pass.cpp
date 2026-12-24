@@ -220,6 +220,7 @@ PathTracingWavefrontKernel::PassOutput PathTracingPass::executeWavefrontKernel(R
 	{
 		.scene                  = passInput.scene,
 		.gpuScene               = passInput.gpuScene,
+		.clearResourcePass      = passInput.clearResourcePass,
 		.indirectDispatchHelper = passInput.indirectDispatchHelper,
 		.raytracingScene        = passInput.raytracingScene,
 		.renderTargetWidth      = passInput.sceneWidth,

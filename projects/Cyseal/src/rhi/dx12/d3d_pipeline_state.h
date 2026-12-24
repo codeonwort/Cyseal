@@ -264,6 +264,7 @@ public:
 	virtual uint32 getMaxCommandCount() const override { return maxCommandCount; }
 	virtual uint32 getCommandByteStride() const override { return byteStride; }
 	virtual void copyToBuffer(RenderCommandList* commandList, uint32 numCommands, Buffer* destBuffer, uint64 destOffset) override;
+	virtual void copyRangeToBuffer(RenderCommandList* commandList, uint32 startCommandIndex, uint32 numCommands, Buffer* destBuffer, uint64 destOffset) override;
 
 private:
 	uint32 maxCommandCount = 0;

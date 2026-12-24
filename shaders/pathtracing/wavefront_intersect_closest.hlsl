@@ -59,12 +59,14 @@ StructuredBuffer<GPUSceneTransform>    transformBuffer          : register(t4, s
 ByteAddressBuffer                      materialBuffer           : register(t5, space0);
 TextureCube                            skyboxTexture            : register(t6, space0);
 
-StructuredBuffer<wavefront::RayPath>           pathPoolBuffer                                  : register(t0, space1);
-Buffer<uint>                                   pathPoolCounterBuffer                           : register(t1, space1);
-RWStructuredBuffer<wavefront::RayPath>         rwEscapedPathPoolBuffer                         : register(u0, space1);
-RWBuffer<uint>                                 rwEscapedPathPoolCounterBuffer                  : register(u1, space1);
-RWStructuredBuffer<wavefront:: SurfaceHitInfo> rwNextPathPoolBuffers[MATERIAL_ID_COUNT]        : register(u0, space2);
-RWBuffer<uint>                                 rwNextPathPoolCounterBuffers[MATERIAL_ID_COUNT] : register(u0, space3);
+StructuredBuffer<wavefront::RayPath>           pathPoolBuffer                                      : register(t0, space1);
+Buffer<uint>                                   pathPoolCounterBuffer                               : register(t1, space1);
+RWStructuredBuffer<wavefront::RayPath>         rwEscapedPathPoolBuffer                             : register(u0, space1);
+RWBuffer<uint>                                 rwEscapedPathPoolCounterBuffer                      : register(u1, space1);
+RWStructuredBuffer<float>                      rwLightingBuffer0                                   : register(u2, space1);
+RWStructuredBuffer<float>                      rwLightingBuffer1                                   : register(u3, space1);
+RWStructuredBuffer<wavefront:: SurfaceHitInfo> rwEvalMaterialPoolBuffers[MATERIAL_ID_COUNT]        : register(u0, space2);
+RWBuffer<uint>                                 rwEvalMaterialPoolCounterBuffers[MATERIAL_ID_COUNT] : register(u0, space3);
 
 SamplerState skyboxSampler : register(s0, space0);
 
@@ -146,9 +148,18 @@ void MainRaygen()
 		escapedPath.indirectLighting = rayPath.modulation * sampleSky(rayDesc.Direction);
 		escapedPath.pathLength += 1;
 		
+		// #todo-wavefront: Do I need this pool? Why not just directly accumulate to indirect lighting buffer?
 		uint ix;
 		InterlockedAdd(rwEscapedPathPoolCounterBuffer[0], 1, ix);
 		rwEscapedPathPoolBuffer[ix] = escapedPath;
+		
+		// Doing so
+		uint writeIx = rayPath.imageCoordY * passUniform.renderTargetWidth + rayPath.imageCoordX;
+		writeIx *= 4;
+		
+		wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 0, escapedPath.indirectLighting.x);
+		wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 1, escapedPath.indirectLighting.y);
+		wavefront::atomicAddFloat(rwLightingBuffer1, writeIx + 2, escapedPath.indirectLighting.z);
 	}
 	else
 	{
@@ -158,16 +169,18 @@ void MainRaygen()
 		surfaceInfo.normalWS             = hitPayload.surfaceNormal;
 		surfaceInfo.transformIndex       = hitPayload.transformIndex;
 		surfaceInfo.tangentWS            = hitPayload.surfaceTangent;
-		surfaceInfo.currentPathLength    = rayPath.pathLength;
 		surfaceInfo.texcoord             = hitPayload.texcoord;
 		surfaceInfo.imageCoord           = uint2(rayPath.imageCoordX, rayPath.imageCoordY);
-		surfaceInfo._pad0                = 0;
+		surfaceInfo.inRayDir             = rayPath.directionWS;
+		surfaceInfo.currentPathLength    = rayPath.pathLength + 1;
+		surfaceInfo.inIoR                = rayPath.indexOfRefraction;
+		surfaceInfo.modulation           = rayPath.modulation;
 		
 		uint queueIx = hitPayload.materialID - 1; // Valid materialID starts from 1.
 		
 		uint nextPathIx;
-		InterlockedAdd(rwNextPathPoolCounterBuffers[queueIx][0], 1, nextPathIx);
-		rwNextPathPoolBuffers[queueIx][nextPathIx] = surfaceInfo;
+		InterlockedAdd(rwEvalMaterialPoolCounterBuffers[queueIx][0], 1, nextPathIx);
+		rwEvalMaterialPoolBuffers[queueIx][nextPathIx] = surfaceInfo;
 	}
 }
 

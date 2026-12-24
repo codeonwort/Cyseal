@@ -705,5 +705,8 @@ public:
 
 	virtual uint32 getMaxCommandCount() const = 0;
 	virtual uint32 getCommandByteStride() const = 0;
+	/// Copy commands in [0, numCommands) to destBuffer.
 	virtual void copyToBuffer(RenderCommandList* commandList, uint32 numCommands, Buffer* destBuffer, uint64 destOffset) = 0;
+	/// Copy commands in [startCommandIndex, startCommandIndex + numCommands) to destBuffer.
+	virtual void copyRangeToBuffer(RenderCommandList* commandList, uint32 startCommandIndex, uint32 numCommands, Buffer* destBuffer, uint64 destOffset) = 0;
 };

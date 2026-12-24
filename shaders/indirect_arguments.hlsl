@@ -85,6 +85,7 @@ struct D3D12_DISPATCH_RAYS_DESC
     UINT Width;
     UINT Height;
     UINT Depth;
+    UINT _pad; // WTF; the size is 104 bytes in C++ but without this, it's 100 bytes in HLSL.
 };
 
 #endif

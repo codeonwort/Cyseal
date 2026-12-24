@@ -3,11 +3,13 @@
 #include "core/cymath.h"
 #include "core/smart_pointer.h"
 #include "rhi/pipeline_state.h"
+#include "rhi/descriptor_heap.h"
 #include "render/material.h"
 #include "render/util/volatile_descriptor.h"
 
 class SceneProxy;
 class GPUScene;
+class ClearResourcePass;
 class IndirectDispatchHelper;
 
 class PathTracingWavefrontKernel
@@ -17,6 +19,7 @@ public:
 	{
 		const SceneProxy*          scene;
 		GPUScene*                  gpuScene;
+		ClearResourcePass*         clearResourcePass;
 		IndirectDispatchHelper*    indirectDispatchHelper;
 		AccelerationStructure*     raytracingScene;
 		uint32                     renderTargetWidth;
@@ -44,7 +47,7 @@ public:
 
 private:
 	// Guarantees that each SRVs and UAVs are consecutive in the descriptor heap,
-	// so that they can be bound to SPT as an array of buffer.
+	// so that they can be bound to SPT as an array of buffers.
 	struct PathPoolResources
 	{
 		uint32                            arrayLength;
@@ -61,19 +64,27 @@ private:
 	void initializePipelines();
 	void initializeResources();
 	void initializePathPoolResources(PathPoolResources* resources, uint32 itemSize, uint32 arrayLength, uint32 maxPathCount, const wchar_t* bufferDebugName, const wchar_t* counterBufferDebugName);
+	void resizeLightingBuffers(RenderCommandList* commandList, uint32 width, uint32 height);
+	void resetPrepareIndirectRays(RenderCommandList* commandList, const FrameInfo& frameInfo);
 	void executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeIntersectClosestKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeEvalMaterialKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
+	void executeExtensionRayKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeDebugVisualization(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 
 private:
 	RenderDevice*                            device = nullptr;
 
 	RNGInt<uint32>                           sobolSeedRng;
+	RNG<float>                               rng;
 
 	PathPoolResources                        pathPool;
 	PathPoolResources                        escapedPathPool;
-	PathPoolResources                        nextPathPools;
+	PathPoolResources                        evalMaterialPools;
+	PathPoolResources                        extensionPathPool;
+	UniquePtr<Buffer>                        lightingBuffers[2]; // 0 = direct lighting, 1 = indirect lighting
+	UniquePtr<ShaderResourceView>            lightingBufferSRVs[2];
+	UniquePtr<UnorderedAccessView>           lightingBufferUAVs[2];
 
 	// Logic kernel
 
@@ -87,13 +98,6 @@ private:
 
 	// IntersectClosest kernel
 
-	UniquePtr<ComputePipelineState>          prepareIntersectClosestPipeline;
-	VolatileDescriptorHelper                 prepareIntersectClosestPassDescriptor;
-	UniquePtr<CommandSignature>              prepareIntersectClosestCommandSignature;
-	UniquePtr<IndirectCommandGenerator>      prepareIntersectClosestCommandGenerator;
-	UniquePtr<Buffer>                        prepareIntersectClosestCommandBuffer;
-	UniquePtr<UnorderedAccessView>           prepareIntersectClosestCommandBufferUAV;
-
 	UniquePtr<RaytracingPipelineStateObject> intersectClosestPipeline;
 	VolatileDescriptorHelper                 intersectClosestPassDescriptor;
 	UniquePtr<RaytracingShaderTable>         intersectClosestRaygenShaderTable;
@@ -106,8 +110,28 @@ private:
 	UniquePtr<ComputePipelineState>          evalMaterialKernelPipelines[(uint32)EMaterialId::kLast];
 	VolatileDescriptorHelper                 evalMaterialPassDescriptors[(uint32)EMaterialId::kLast];
 
+	// ExtensionRay kernel
+
+	UniquePtr<RaytracingPipelineStateObject> extensionRayPipeline;
+	VolatileDescriptorHelper                 extensionRayPassDescriptor;
+	UniquePtr<RaytracingShaderTable>         extensionRayRaygenShaderTable;
+	UniquePtr<RaytracingShaderTable>         extensionRayMissShaderTable;
+	BufferedUniquePtr<RaytracingShaderTable> extensionRayHitGroupShaderTable;
+	std::vector<uint32>                      extensionRayTotalHitGroupShaderRecord;
+
+	// Util: Indirect dispatch rays
+
+	UniquePtr<ComputePipelineState>          prepareIndirectRaysPipeline;
+	VolatileDescriptorHelper                 prepareIndirectRaysPassDescriptor;
+	DescriptorIndexTracker                   prepareIndirectRaysTracker;
+	UniquePtr<CommandSignature>              prepareIndirectRaysCommandSignature;
+	UniquePtr<IndirectCommandGenerator>      prepareIndirectRaysCommandGenerator;
+	UniquePtr<Buffer>                        prepareIndirectRaysCommandBuffer;
+	UniquePtr<UnorderedAccessView>           prepareIndirectRaysCommandBufferUAV;
+	uint32                                   numIndirectRaysInvocations;
+
 	// Debug visualization
 
-	UniquePtr<ComputePipelineState>          debugPipelines[2];
-	VolatileDescriptorHelper                 debugPassDescriptors[2];
+	UniquePtr<ComputePipelineState>          debugPipeline;
+	VolatileDescriptorHelper                 debugPassDescriptor;
 };

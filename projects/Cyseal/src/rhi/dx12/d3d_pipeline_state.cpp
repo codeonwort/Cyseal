@@ -825,3 +825,9 @@ void D3DIndirectCommandGenerator::copyToBuffer(RenderCommandList* commandList, u
 	CHECK(numCommands <= maxCommandCount);
 	destBuffer->singleWriteToGPU(commandList, memblock, byteStride * numCommands, destOffset);
 }
+
+void D3DIndirectCommandGenerator::copyRangeToBuffer(RenderCommandList* commandList, uint32 startCommandIndex, uint32 numCommands, Buffer* destBuffer, uint64 destOffset)
+{
+	CHECK(numCommands <= maxCommandCount);
+	destBuffer->singleWriteToGPU(commandList, memblock + (byteStride * startCommandIndex), byteStride * numCommands, destOffset);
+}
