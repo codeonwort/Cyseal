@@ -9,11 +9,12 @@
 
 #define OBJECT_ID_NONE            0xffff
 
-// Set TMin to a non-zero small value to avoid aliasing issues due to floating point errors.
-// TMin should be kept small to prevent missing geometry at close contact areas.
-// #todo-raytracing: See 'Ray Tracing Gems' series.
-#define RAYGEN_T_MIN              0.001
+// #todo-wavefront: mega kernel uses 0.001 for RAYGEN_T_MIN and SURFACE_NORMAL_OFFSET,
+// but shadow artifact is quite obvious when only evaluating direct lighting with wavefront kernel.
+// So mega kernel is likely having the same problem... Make these constants same with RT shadows for now.
+#define RAYGEN_T_MIN              0.05
 #define RAYGEN_T_MAX              10000.0
+#define SURFACE_NORMAL_OFFSET     0.05
 
 struct PassUniform
 {
@@ -75,7 +76,7 @@ void MainRaygen()
 	// Trace the sun.
 	
 	RayDesc rayDesc;
-	rayDesc.Origin    = extensionRayPath.positionWS;
+	rayDesc.Origin    = extensionRayPath.positionWS + (SURFACE_NORMAL_OFFSET * extensionRayPath.surfaceNormalWS);
 	rayDesc.Direction = -(sceneUniform.sunDirection.xyz);
 	rayDesc.TMin      = RAYGEN_T_MIN;
 	rayDesc.TMax      = RAYGEN_T_MAX;
@@ -99,7 +100,7 @@ void MainRaygen()
 	// Nothing hit => the sun is visible.
 	if (hitPayload.objectID == OBJECT_ID_NONE)
 	{
-		float NdotW = dot(sceneUniform.sunDirection.xyz, -extensionRayPath.surfaceNormalWS);
+		float NdotW = max(0.0, dot(sceneUniform.sunDirection.xyz, -extensionRayPath.surfaceNormalWS));
 		inRadiance += NdotW * sceneUniform.sunIlluminance;
 	}
 	
