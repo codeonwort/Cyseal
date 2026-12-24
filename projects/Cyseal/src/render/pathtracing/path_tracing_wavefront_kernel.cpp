@@ -507,6 +507,21 @@ void PathTracingWavefrontKernel::initializePipelines()
 		delete shader;
 	}
 
+	// streamCompactionPipeline
+	{
+		streamCompactionPassDescriptor.initialize(L"PathTracing_Wavefront_StreamCompaction", MAX_FRAMES_IN_FLIGHT, 0);
+
+		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "PathTracing_Wavefront_streamCompactionCS");
+		shader->declarePushConstants({{ "pushConstants", 1 }});
+		shader->loadFromFile(L"pathtracing/wavefront_stream_compaction.hlsl", "mainCS");
+
+		streamCompactionPipeline = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
+			ComputePipelineDesc{ .cs = shader, .nodeMask = 0, }
+		));
+
+		delete shader;
+	}
+
 	// debugPipelines
 	for (uint32 i = 0; i < 2; ++i)
 	{
@@ -1005,7 +1020,6 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 		const auto counterClearValue = ClearResourcePass::uint4ClearValue(0, 0, 0, 0);
 		passInput.clearResourcePass->enqueueClear(pathPools.counterBuffers.at(nextPathPoolIndex), pathPools.counterBufferUAVs.at(nextPathPoolIndex), counterClearValue);
 		passInput.clearResourcePass->enqueueClear(extensionPathPools.counterBuffers.at(0), extensionPathPools.counterBufferUAVs.at(0), counterClearValue);
-		passInput.clearResourcePass->enqueueClear(extensionPathPools.counterBuffers.at(1), extensionPathPools.counterBufferUAVs.at(1), counterClearValue);
 		passInput.clearResourcePass->executeClears(commandList, frameInfo);
 	}
 
@@ -1095,6 +1109,15 @@ void PathTracingWavefrontKernel::executeExtensionRayKernel(RenderCommandList* co
 		}
 
 		CYLOG(LogPathTracingWavefrontKernel, Log, L"Resize extensionRayHitGroupShaderTable [%u]: %u records", currFrame, totalRecords);
+	}
+
+	// Clear counters
+	{
+		SCOPED_DRAW_EVENT(commandList, ClearCounters);
+
+		const auto counterClearValue = ClearResourcePass::uint4ClearValue(0, 0, 0, 0);
+		passInput.clearResourcePass->enqueueClear(extensionPathPools.counterBuffers.at(1), extensionPathPools.counterBufferUAVs.at(1), counterClearValue);
+		passInput.clearResourcePass->executeClears(commandList, frameInfo);
 	}
 
 	// #wip: Implement stream compaction for extensionPathPools.

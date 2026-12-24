@@ -138,6 +138,11 @@ private:
 	UniquePtr<UnorderedAccessView>           prepareIndirectRaysCommandBufferUAV;
 	uint32                                   numIndirectRaysInvocations;
 
+	// Util: Stream compaction
+
+	UniquePtr<ComputePipelineState>          streamCompactionPipeline;
+	VolatileDescriptorHelper                 streamCompactionPassDescriptor;
+
 	// Debug visualization
 
 	UniquePtr<ComputePipelineState>          debugPipelines[2];
