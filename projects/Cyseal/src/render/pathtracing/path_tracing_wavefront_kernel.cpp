@@ -1040,6 +1040,8 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 
 void PathTracingWavefrontKernel::executeExtensionRayKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth)
 {
+	SCOPED_DRAW_EVENT(commandList, ExtensionRayKernel);
+
 	const uint32 currFrame = frameInfo.frameID % 2;
 
 	if (passInput.scene->bRebuildGPUScene || extensionRayHitGroupShaderTable[currFrame] == nullptr)

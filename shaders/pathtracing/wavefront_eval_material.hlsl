@@ -160,6 +160,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 		rwExtensionPathBuffer[extensionPathIx] = extensionRay;
 	}
 	
+	// #wip: Why everything acts like mirror? Something wrong here?
 	// Generate new rays starting from surface hit point.
 	if (brdfOutput.pdf > 0.0)
 	{
@@ -167,7 +168,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 		nextPath.positionWS        = surfaceInfo.positionWS + nextRayOffset;
 		nextPath.sobolSeed         = 0; // #todo-wavefront: Set sobol seed
 		nextPath.directionWS       = brdfOutput.outRayDir;
-		nextPath.indexOfRefraction = surfaceInfo.inIoR;
+		nextPath.indexOfRefraction = material.indexOfRefraction;
 		nextPath.modulation        = newModulation;
 		nextPath.pathLength        = surfaceInfo.currentPathLength + 1;
 		nextPath.directLighting    = float3(0, 0, 0); // #todo-wavefront: Lighting is directly accumulated to lighting buffers, so don't need to transfer for now.
