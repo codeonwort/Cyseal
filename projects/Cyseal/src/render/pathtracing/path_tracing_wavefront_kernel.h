@@ -66,11 +66,11 @@ private:
 	void initializePathPoolResources(PathPoolResources* resources, uint32 itemSize, uint32 arrayLength, uint32 maxPathCount, const wchar_t* bufferDebugName, const wchar_t* counterBufferDebugName);
 	void resizeLightingBuffers(RenderCommandList* commandList, uint32 width, uint32 height);
 	void resetWavefrontResources(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
-	void executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth);
+	void executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeIntersectClosestKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth);
 	void executeEvalMaterialKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth);
 	void executeExtensionRayKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth);
-	void executeDebugVisualization(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth);
+	void executeDebugVisualization(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 
 private:
 	RenderDevice*                            device = nullptr;
@@ -102,6 +102,7 @@ private:
 
 	UniquePtr<RaytracingPipelineStateObject> intersectClosestPipeline;
 	VolatileDescriptorHelper                 intersectClosestPassDescriptor;
+	DescriptorIndexTracker                   intersectClosestPassDescriptorTracker;
 	UniquePtr<RaytracingShaderTable>         intersectClosestRaygenShaderTable;
 	UniquePtr<RaytracingShaderTable>         intersectClosestMissShaderTable;
 	BufferedUniquePtr<RaytracingShaderTable> intersectClosestHitGroupShaderTable;
@@ -111,11 +112,13 @@ private:
 
 	UniquePtr<ComputePipelineState>          evalMaterialKernelPipelines[(uint32)EMaterialId::kLast];
 	VolatileDescriptorHelper                 evalMaterialPassDescriptors[(uint32)EMaterialId::kLast];
+	DescriptorIndexTracker                   evalMaterialPassDescriptorTrackers[(uint32)EMaterialId::kLast];
 
 	// ExtensionRay kernel
 
 	UniquePtr<RaytracingPipelineStateObject> extensionRayPipeline;
 	VolatileDescriptorHelper                 extensionRayPassDescriptor;
+	DescriptorIndexTracker                   extensionRayPassDescriptorTracker;
 	UniquePtr<RaytracingShaderTable>         extensionRayRaygenShaderTable;
 	UniquePtr<RaytracingShaderTable>         extensionRayMissShaderTable;
 	BufferedUniquePtr<RaytracingShaderTable> extensionRayHitGroupShaderTable;

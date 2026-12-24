@@ -17,7 +17,7 @@
 // Path length 2 : (camera origin -> surface A -> surface B) or (camera origin -> surface A -> light source X)
 // Path length 3 : (camera origin -> surface A -> surface B -> surface C) or (camera origin -> surface A -> surface B -> lihgt source Y) or ...
 #define WAVEFRONT_MAX_PATH_LENGTH        6
-#define EXECUTE_INDIRECT_RAYS_PER_FRAME  4
+#define EXECUTE_INDIRECT_RAYS_PER_FRAME  24
 
 DEFINE_LOG_CATEGORY_STATIC(LogPathTracingWavefrontKernel);
 
@@ -242,28 +242,33 @@ PathTracingWavefrontKernel::PassOutput PathTracingWavefrontKernel::executeKernel
 
 	resetWavefrontResources(commandList, frameInfo, passInput);
 
-	// #wip: Loop over it
-	uint32 wavefrontDepth = 0;
+	currentPathPoolIndex = 0;
+	nextPathPoolIndex = 1;
 
 	// Generate new paths and put them to the path pool.
-	executeNewPathKernel(commandList, frameInfo, passInput, wavefrontDepth);
+	executeNewPathKernel(commandList, frameInfo, passInput);
 
-	// Perform raytracing to find intersections and put the paths into escaped path pool or next path pool.
-	executeIntersectClosestKernel(commandList, frameInfo, passInput, wavefrontDepth);
+	for (uint32 wavefrontDepth = 0; wavefrontDepth < WAVEFRONT_MAX_PATH_LENGTH; ++wavefrontDepth)
+	{
+		SCOPED_DRAW_EVENT(commandList, Iteration);
 
-	// On the intersection points, evaluate materials to generate new rays.
-	executeEvalMaterialKernel(commandList, frameInfo, passInput, wavefrontDepth);
+		// Perform raytracing to find intersections and put the paths into escaped path pool or next path pool.
+		executeIntersectClosestKernel(commandList, frameInfo, passInput, wavefrontDepth);
 
-	// Perform raytracing to find visible lights and accumulate lighting.
-	executeExtensionRayKernel(commandList, frameInfo, passInput, wavefrontDepth);
+		// On the intersection points, evaluate materials to generate new rays.
+		executeEvalMaterialKernel(commandList, frameInfo, passInput, wavefrontDepth);
 
-	// #todo-wavefront: shadow ray kernel here
+		// Perform raytracing to find visible lights and accumulate lighting.
+		executeExtensionRayKernel(commandList, frameInfo, passInput, wavefrontDepth);
+
+		// #todo-wavefront: shadow ray kernel here
+
+		currentPathPoolIndex = (currentPathPoolIndex == 0) ? 1 : 0;
+		nextPathPoolIndex = (nextPathPoolIndex == 0) ? 1 : 0;
+	}
 
 	// Directly write debug data to sceneColorTexture. Subsequent reconstruction passes are skipped.
-	executeDebugVisualization(commandList, frameInfo, passInput, wavefrontDepth);
-
-	currentPathPoolIndex = (currentPathPoolIndex == 0) ? 1 : 0;
-	nextPathPoolIndex = (nextPathPoolIndex == 0) ? 1 : 0;
+	executeDebugVisualization(commandList, frameInfo, passInput);
 
 	return PathTracingWavefrontKernel::PassOutput{
 		.bDebugOutput = true, // #todo-wavefront: Temp always debug output
@@ -678,7 +683,6 @@ void PathTracingWavefrontKernel::resizeLightingBuffers(RenderCommandList* comman
 	}
 }
 
-// #wip: Buffers that need CPU to GPU writes need to consider wavefrontDepth.
 void PathTracingWavefrontKernel::resetWavefrontResources(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput)
 {
 	SCOPED_DRAW_EVENT(commandList, ResetWavefrontResources);
@@ -717,9 +721,17 @@ void PathTracingWavefrontKernel::resetWavefrontResources(RenderCommandList* comm
 		}
 		passInput.clearResourcePass->executeClears(commandList, frameInfo);
 	}
+
+	// DescriptorIndexTracker
+	intersectClosestPassDescriptorTracker.reset();
+	for (uint32 i = 0; i < _countof(evalMaterialPassDescriptorTrackers); ++i)
+	{
+		evalMaterialPassDescriptorTrackers[i].reset();
+	}
+	extensionRayPassDescriptorTracker.reset();
 }
 
-void PathTracingWavefrontKernel::executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth)
+void PathTracingWavefrontKernel::executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput)
 {
 	SCOPED_DRAW_EVENT(commandList, NewPathKernel);
 
@@ -732,7 +744,6 @@ void PathTracingWavefrontKernel::executeNewPathKernel(RenderCommandList* command
 	}
 
 	ConstantBufferView* uniformCBV = newPathPassDescriptor.getUniformCBV(currFrame);
-	if (wavefrontDepth == 0)
 	{
 		auto uboData = new NewPath::PassUniform; // too big for stack, do heap alloc
 
@@ -760,6 +771,7 @@ void PathTracingWavefrontKernel::executeNewPathKernel(RenderCommandList* command
 	SPT.rwStructuredBuffer("rwPathPoolBuffer", pathPools.bufferUAVs.at(currentPathPoolIndex));
 	SPT.rwStructuredBuffer("rwPathPoolCounterBuffer", pathPools.counterBufferUAVs.at(currentPathPoolIndex));
 
+	// #wip: Need descriptor index tracker for all passes for wavefront loop X(
 	DescriptorHeap* volatileHeap = newPathPassDescriptor.resizeDescriptorHeap(currFrame, SPT.totalDescriptors());
 	ComputePipelineState* pipelineState = newPathKernelPipeline.get();
 
@@ -846,6 +858,17 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 		commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
 	}
 
+	// Clear counters
+	{
+		const auto counterClearValue = ClearResourcePass::uint4ClearValue(0, 0, 0, 0);
+		passInput.clearResourcePass->enqueueClear(escapedPathPool.counterBuffers.at(0), escapedPathPool.counterBufferUAVs.at(0), counterClearValue);
+		for (uint32 i = 0; i < evalMaterialPools.arrayLength; ++i)
+		{
+			passInput.clearResourcePass->enqueueClear(evalMaterialPools.counterBuffers.at(i), evalMaterialPools.counterBufferUAVs.at(i), counterClearValue);
+		}
+		passInput.clearResourcePass->executeClears(commandList, frameInfo);
+	}
+
 	{
 		SCOPED_DRAW_EVENT(commandList, IntersectClosest);
 
@@ -860,17 +883,17 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 		}
 
 		std::vector<BufferBarrierAuto> bufferBarriers = {
-			{ EBarrierSync::RAYTRACING, EBarrierAccess::SHADER_RESOURCE, pathPools.buffers.at(currentPathPoolIndex) },
-			{ EBarrierSync::RAYTRACING, EBarrierAccess::SHADER_RESOURCE, pathPools.counterBuffers.at(currentPathPoolIndex) },
-			{ EBarrierSync::RAYTRACING, EBarrierAccess::UNORDERED_ACCESS, escapedPathPool.buffers.at(0) },
-			{ EBarrierSync::RAYTRACING, EBarrierAccess::UNORDERED_ACCESS, escapedPathPool.counterBuffers.at(0) },
-			{ EBarrierSync::RAYTRACING, EBarrierAccess::UNORDERED_ACCESS, lightingBuffers[0].get() },
-			{ EBarrierSync::RAYTRACING, EBarrierAccess::UNORDERED_ACCESS, lightingBuffers[1].get() },
+			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, pathPools.buffers.at(currentPathPoolIndex) },
+			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, pathPools.counterBuffers.at(currentPathPoolIndex) },
+			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, escapedPathPool.buffers.at(0) },
+			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, escapedPathPool.counterBuffers.at(0) },
+			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, lightingBuffers[0].get() },
+			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, lightingBuffers[1].get() },
 		};
 		for (uint32 i = 0; i < evalMaterialPools.arrayLength; ++i)
 		{
-			bufferBarriers.push_back({ EBarrierSync::RAYTRACING, EBarrierAccess::UNORDERED_ACCESS, evalMaterialPools.buffers.at(i) });
-			bufferBarriers.push_back({ EBarrierSync::RAYTRACING, EBarrierAccess::UNORDERED_ACCESS, evalMaterialPools.counterBuffers.at(i) });
+			bufferBarriers.push_back({ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, evalMaterialPools.buffers.at(i) });
+			bufferBarriers.push_back({ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, evalMaterialPools.counterBuffers.at(i) });
 		}
 		commandList->barrierAuto((uint32)bufferBarriers.size(), bufferBarriers.data(), 0, nullptr, 0, nullptr);
 
@@ -902,7 +925,7 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 		DescriptorHeap* volatileHeap = intersectClosestPassDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);
 
 		commandList->setRaytracingPipelineState(intersectClosestPipeline.get());
-		commandList->bindRaytracingShaderParameters(intersectClosestPipeline.get(), &SPT, volatileHeap);
+		commandList->bindRaytracingShaderParameters(intersectClosestPipeline.get(), &SPT, volatileHeap, &intersectClosestPassDescriptorTracker);
 
 		const uint64 argumentBufferOffset = prepareIndirectRaysCommandGenerator->getCommandByteStride() * numIndirectRaysInvocations;
 		commandList->executeIndirect(prepareIndirectRaysCommandSignature.get(), 1, prepareIndirectRaysCommandBuffer.get(), argumentBufferOffset);
@@ -949,6 +972,14 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 		delete uboData;
 	}
 
+	// Clear counters
+	{
+		const auto counterClearValue = ClearResourcePass::uint4ClearValue(0, 0, 0, 0);
+		passInput.clearResourcePass->enqueueClear(pathPools.counterBuffers.at(nextPathPoolIndex), pathPools.counterBufferUAVs.at(nextPathPoolIndex), counterClearValue);
+		passInput.clearResourcePass->enqueueClear(extensionPathPool.counterBuffers.at(0), extensionPathPool.counterBufferUAVs.at(0), counterClearValue);
+		passInput.clearResourcePass->executeClears(commandList, frameInfo);
+	}
+
 	std::vector<BufferBarrierAuto> bufferBarriers = {
 		{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, pathPools.buffers.at(nextPathPoolIndex) },
 		{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, pathPools.counterBuffers.at(nextPathPoolIndex) },
@@ -987,7 +1018,7 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 		ComputePipelineState* pipelineState = evalMaterialKernelPipelines[i].get();
 
 		commandList->setComputePipelineState(pipelineState);
-		commandList->bindComputeShaderParameters(pipelineState, &SPT, volatileHeap);
+		commandList->bindComputeShaderParameters(pipelineState, &SPT, volatileHeap, &evalMaterialPassDescriptorTrackers[i]);
 
 		passInput.indirectDispatchHelper->executeIndirectDispatch(commandList);
 
@@ -1108,7 +1139,7 @@ void PathTracingWavefrontKernel::executeExtensionRayKernel(RenderCommandList* co
 		DescriptorHeap* volatileHeap = extensionRayPassDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);
 
 		commandList->setRaytracingPipelineState(extensionRayPipeline.get());
-		commandList->bindRaytracingShaderParameters(extensionRayPipeline.get(), &SPT, volatileHeap);
+		commandList->bindRaytracingShaderParameters(extensionRayPipeline.get(), &SPT, volatileHeap, &extensionRayPassDescriptorTracker);
 
 		const uint64 argumentBufferOffset = prepareIndirectRaysCommandGenerator->getCommandByteStride() * numIndirectRaysInvocations;
 		commandList->executeIndirect(prepareIndirectRaysCommandSignature.get(), 1, prepareIndirectRaysCommandBuffer.get(), argumentBufferOffset);
@@ -1122,7 +1153,7 @@ void PathTracingWavefrontKernel::executeExtensionRayKernel(RenderCommandList* co
 	}
 }
 
-void PathTracingWavefrontKernel::executeDebugVisualization(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth)
+void PathTracingWavefrontKernel::executeDebugVisualization(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput)
 {
 	SCOPED_DRAW_EVENT(commandList, DebugVisualization);
 
