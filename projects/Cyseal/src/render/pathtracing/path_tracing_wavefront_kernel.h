@@ -132,6 +132,6 @@ private:
 
 	// Debug visualization
 
-	UniquePtr<ComputePipelineState>          debugPipelines[2];
-	VolatileDescriptorHelper                 debugPassDescriptors[2];
+	UniquePtr<ComputePipelineState>          debugPipeline;
+	VolatileDescriptorHelper                 debugPassDescriptor;
 };

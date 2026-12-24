@@ -148,7 +148,7 @@ void MainRaygen()
 		escapedPath.indirectLighting = rayPath.modulation * sampleSky(rayDesc.Direction);
 		escapedPath.pathLength += 1;
 		
-		// #wip: Do I need this pool? Why not just directly accumulate to indirect lighting buffer?
+		// #todo-wavefront: Do I need this pool? Why not just directly accumulate to indirect lighting buffer?
 		uint ix;
 		InterlockedAdd(rwEscapedPathPoolCounterBuffer[0], 1, ix);
 		rwEscapedPathPoolBuffer[ix] = escapedPath;

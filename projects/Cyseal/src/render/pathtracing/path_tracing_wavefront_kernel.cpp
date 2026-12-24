@@ -482,24 +482,14 @@ void PathTracingWavefrontKernel::initializePipelines()
 	}
 
 	// debugPipelines
-	for (uint32 i = 0; i < 2; ++i)
 	{
-		const uint32 poolType = i + 1;
+		debugPassDescriptor.initialize(L"PathTracing_Wavefront_Debug", MAX_FRAMES_IN_FLIGHT, 0);
 
-		wchar_t wDebugName[256];
-		swprintf_s(wDebugName, L"PathTracing_Wavefront_Debug_%u", poolType);
-
-		debugPassDescriptors[i].initialize(wDebugName, MAX_FRAMES_IN_FLIGHT, 0);
-
-		char debugName[256];
-		sprintf_s(debugName, "PathTracing_Wavefront_DebugCS_%u", poolType);
-		std::wstring POOL_TYPE = L"PATH_POOL_TYPE=" + std::to_wstring(poolType);
-
-		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, debugName);
+		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "PathTracing_Wavefront_DebugCS");
 		shader->declarePushConstants({ {"pushConstants", 2} });
-		shader->loadFromFile(L"pathtracing/wavefront_debug.hlsl", "mainCS", { POOL_TYPE });
+		shader->loadFromFile(L"pathtracing/wavefront_debug.hlsl", "mainCS");
 
-		debugPipelines[i] = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
+		debugPipeline = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
 			ComputePipelineDesc{ .cs = shader, .nodeMask = 0, }
 		));
 
@@ -1102,75 +1092,33 @@ void PathTracingWavefrontKernel::executeDebugVisualization(RenderCommandList* co
 	const uint32 currFrame = frameInfo.frameID % 2;
 	const uint32 prevFrame = (frameInfo.frameID + 1) % 2;
 
-	auto gpuSceneDesc = passInput.gpuScene->queryMaterialDescriptors();
 	auto outTexture = passInput.sceneColorTexture;
 	auto outTextureUAV = passInput.sceneColorUAV;
 
-	// Barriers at once
-	{
-		std::vector<BufferBarrierAuto> bufferBarriers = {
-			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, escapedPathPool.buffers.at(0) },
-			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, escapedPathPool.counterBuffers.at(0) },
-			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, lightingBuffers[0].get() },
-			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, lightingBuffers[1].get() },
-		};
-		TextureBarrierAuto textureBarriers[] = {
-			TextureBarrierAuto::toUnorderedAccess(outTexture, EBarrierSync::COMPUTE_SHADING),
-		};
-		commandList->barrierAuto((uint32)bufferBarriers.size(), bufferBarriers.data(), _countof(textureBarriers), textureBarriers, 0, nullptr);
-	}
+	std::vector<BufferBarrierAuto> bufferBarriers = {
+		{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, lightingBuffers[0].get() },
+		{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, lightingBuffers[1].get() },
+	};
+	TextureBarrierAuto textureBarriers[] = {
+		TextureBarrierAuto::toUnorderedAccess(outTexture, EBarrierSync::COMPUTE_SHADING),
+	};
+	commandList->barrierAuto((uint32)bufferBarriers.size(), bufferBarriers.data(), _countof(textureBarriers), textureBarriers, 0, nullptr);
 
-	// Visualize escaped path pool
-	{
-		auto& passDescriptor = debugPassDescriptors[0];
-		auto pipelineState = debugPipelines[0].get();
+	ShaderParameterTable SPT{};
+	SPT.pushConstants("pushConstants", { passInput.renderTargetWidth, passInput.renderTargetHeight });
+	SPT.structuredBuffer("lightingBuffer0", lightingBufferSRVs[0].get());
+	SPT.structuredBuffer("lightingBuffer1", lightingBufferSRVs[1].get());
+	SPT.rwTexture("rwColorTexture", outTextureUAV);
 
-		const uint32 kNumThreads = 64;
-		passInput.indirectDispatchHelper->prepareIndirectDispatchX(
-			commandList, frameInfo, escapedPathPool.counterBuffers.at(0), escapedPathPool.counterBufferSRVs.at(0), kNumThreads);
+	DescriptorHeap* volatileHeap = debugPassDescriptor.resizeDescriptorHeap(currFrame, SPT.totalDescriptors());
 
-		ShaderParameterTable SPT{};
-		SPT.pushConstants("pushConstants", { passInput.renderTargetWidth, passInput.renderTargetHeight });
-		SPT.structuredBuffer("pathPoolBuffer", escapedPathPool.bufferSRVs.at(0));
-		SPT.structuredBuffer("pathPoolCounterBuffer", escapedPathPool.counterBufferSRVs.at(0));
-		SPT.rwTexture("rwColorTexture", outTextureUAV);
+	commandList->setComputePipelineState(debugPipeline.get());
+	commandList->bindComputeShaderParameters(debugPipeline.get(), &SPT, volatileHeap);
+	commandList->dispatchCompute((passInput.renderTargetWidth * passInput.renderTargetHeight + 63) / 64, 1, 1);
 
-		DescriptorHeap* volatileHeap = passDescriptor.resizeDescriptorHeap(currFrame, SPT.totalDescriptors());
-
-		commandList->setComputePipelineState(pipelineState);
-		commandList->bindComputeShaderParameters(pipelineState, &SPT, volatileHeap);
-		
-		passInput.indirectDispatchHelper->executeIndirectDispatch(commandList);
-
-		GlobalBarrier globalBarrier = {
-			EBarrierSync::COMPUTE_SHADING, EBarrierSync::COMPUTE_SHADING,
-			EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::UNORDERED_ACCESS,
-		};
-		commandList->barrierAuto(0, nullptr, 0, nullptr, 1, &globalBarrier);
-	}
-
-	// #wip: Well now it completely overwrites sky color...
-	// Visualize lighting buffers
-	{
-		auto& passDescriptor = debugPassDescriptors[1];
-		auto pipelineState = debugPipelines[1].get();
-
-		ShaderParameterTable SPT{};
-		SPT.pushConstants("pushConstants", { passInput.renderTargetWidth, passInput.renderTargetHeight });
-		SPT.structuredBuffer("lightingBuffer0", lightingBufferSRVs[0].get());
-		SPT.structuredBuffer("lightingBuffer1", lightingBufferSRVs[1].get());
-		SPT.rwTexture("rwColorTexture", outTextureUAV);
-
-		DescriptorHeap* volatileHeap = passDescriptor.resizeDescriptorHeap(currFrame, SPT.totalDescriptors());
-
-		commandList->setComputePipelineState(pipelineState);
-		commandList->bindComputeShaderParameters(pipelineState, &SPT, volatileHeap);
-		commandList->dispatchCompute((passInput.renderTargetWidth * passInput.renderTargetHeight + 63) / 64, 1, 1);
-
-		GlobalBarrier globalBarrier = {
-			EBarrierSync::COMPUTE_SHADING, EBarrierSync::COMPUTE_SHADING,
-			EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::UNORDERED_ACCESS,
-		};
-		commandList->barrierAuto(0, nullptr, 0, nullptr, 1, &globalBarrier);
-	}
+	GlobalBarrier globalBarrier = {
+		EBarrierSync::COMPUTE_SHADING, EBarrierSync::COMPUTE_SHADING,
+		EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::UNORDERED_ACCESS,
+	};
+	commandList->barrierAuto(0, nullptr, 0, nullptr, 1, &globalBarrier);
 }
