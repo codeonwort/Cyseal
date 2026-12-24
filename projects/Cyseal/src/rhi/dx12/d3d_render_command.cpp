@@ -687,6 +687,7 @@ void D3DRenderCommandList::bindRaytracingShaderParameters(
 	RaytracingPipelineStateObject* pipelineState,
 	const ShaderParameterTable* inParameters,
 	DescriptorHeap* descriptorHeap,
+	DescriptorIndexTracker* tracker /* = nullptr */,
 	DescriptorHeap* samplerHeap /* = nullptr */)
 {
 	// #todo-sampler: Currently only support static samplers. What to do in future:
@@ -743,7 +744,7 @@ void D3DRenderCommandList::bindRaytracingShaderParameters(
 
 	// #todo-dx12: Root Descriptor vs Descriptor Table
 	// For now, always use descriptor table.
-	uint32 descriptorIx = 0;
+	uint32 descriptorIx = (tracker == nullptr) ? 0 : tracker->lastIndex;
 	uint32 samplerDescriptorIx = 0;
 
 	for (const auto& inParam : inParameters->_pushConstants)
@@ -783,6 +784,8 @@ void D3DRenderCommandList::bindRaytracingShaderParameters(
 		}
 		commandList->SetComputeRootShaderResourceView(param->rootParameterIndex, gpuAddr);
 	}
+
+	if (tracker != nullptr) tracker->lastIndex = descriptorIx;
 }
 
 void D3DRenderCommandList::dispatchRays(const DispatchRaysDesc& inDesc)

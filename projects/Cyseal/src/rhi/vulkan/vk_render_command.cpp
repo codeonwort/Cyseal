@@ -643,7 +643,7 @@ AccelerationStructure* VulkanRenderCommandList::buildRaytracingAccelerationStruc
 	return nullptr;
 }
 
-void VulkanRenderCommandList::bindRaytracingShaderParameters(RaytracingPipelineStateObject* pipelineState, const ShaderParameterTable* parameters, DescriptorHeap* descriptorHeap, DescriptorHeap* samplerHeap)
+void VulkanRenderCommandList::bindRaytracingShaderParameters(RaytracingPipelineStateObject* pipelineState, const ShaderParameterTable* parameters, DescriptorHeap* descriptorHeap, DescriptorIndexTracker* tracker, DescriptorHeap* samplerHeap)
 {
 	// #todo-vulkan
 	CHECK_NO_ENTRY();
