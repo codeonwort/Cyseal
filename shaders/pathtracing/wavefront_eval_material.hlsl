@@ -21,7 +21,6 @@ struct PassUniform
 	uint   renderTargetHeight;
 };
 
-ConstantBuffer<SceneUniform>                    sceneUniform;
 ConstantBuffer<PassUniform>                     passUniform;
 StructuredBuffer<wavefront::SurfaceHitInfo>     evalMaterialPoolBuffer;
 Buffer<uint>                                    evalMaterialPoolCounterBuffer;
@@ -159,9 +158,6 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 		InterlockedAdd(rwExtensionPathCounterBuffer[0], 1, extensionPathIx);
 		rwExtensionPathBuffer[extensionPathIx] = extensionRay;
 	}
-	
-	// #wip: Why everything acts like mirror? Something wrong here?
-	// FFFFFFFFFFFFFFFFFFFFFFFFFUUUUUUUUUUUUUUUUUUUUUUUUUUU passUniform was not bound on C++ side
 	
 	// Generate new rays starting from surface hit point.
 	if (brdfOutput.pdf > 0.0)

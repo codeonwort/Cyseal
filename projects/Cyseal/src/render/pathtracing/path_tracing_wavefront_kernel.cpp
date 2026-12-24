@@ -1013,6 +1013,7 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 			commandList, frameInfo, evalMaterialPools.counterBuffers.at(i), evalMaterialPools.counterBufferSRVs.at(i), kNumThreads);
 
 		ShaderParameterTable SPT{};
+		SPT.constantBuffer("passUniform", uniformCBV);
 		SPT.structuredBuffer("evalMaterialPoolBuffer", evalMaterialPools.bufferSRVs.at(i));
 		SPT.structuredBuffer("evalMaterialPoolCounterBuffer", evalMaterialPools.counterBufferSRVs.at(i));
 		SPT.structuredBuffer("transformBuffer", passInput.gpuScene->getTransformBufferSRV());
