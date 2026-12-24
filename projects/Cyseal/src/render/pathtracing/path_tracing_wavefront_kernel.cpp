@@ -11,8 +11,9 @@
 
 #define RANDOM_SEQUENCE_LENGTH           (64 * 64)
 #define MAX_FRAMES_IN_FLIGHT             2
+// #todo-wavefront: Dynamically resize according to current render resolution.
 #define PATH_POOL_MAX_COUNT              (3840 * 2160)
-#define INDIRECT_DISPATCH_RAYS_PER_FRAME 4
+#define EXECUTE_INDIRECT_RAYS_PER_FRAME  4
 
 DEFINE_LOG_CATEGORY_STATIC(LogPathTracingWavefrontKernel);
 
@@ -447,10 +448,10 @@ void PathTracingWavefrontKernel::initializePipelines()
 		};
 		// Pass null instead of RTPSO because root signature won't be changed by indirect commands.
 		prepareIndirectRaysCommandSignature = UniquePtr<CommandSignature>(device->createCommandSignature(commandSignatureDesc, (RaytracingPipelineStateObject*)nullptr));
-		prepareIndirectRaysCommandGenerator = UniquePtr<IndirectCommandGenerator>(device->createIndirectCommandGenerator(commandSignatureDesc, INDIRECT_DISPATCH_RAYS_PER_FRAME));
+		prepareIndirectRaysCommandGenerator = UniquePtr<IndirectCommandGenerator>(device->createIndirectCommandGenerator(commandSignatureDesc, EXECUTE_INDIRECT_RAYS_PER_FRAME));
 		prepareIndirectRaysCommandBuffer = UniquePtr<Buffer>(device->createBuffer(
 			BufferCreateParams{
-				.sizeInBytes = prepareIndirectRaysCommandGenerator->getCommandByteStride() * INDIRECT_DISPATCH_RAYS_PER_FRAME,
+				.sizeInBytes = prepareIndirectRaysCommandGenerator->getCommandByteStride() * EXECUTE_INDIRECT_RAYS_PER_FRAME,
 				.alignment   = 0,
 				.accessFlags = EBufferAccessFlags::CPU_WRITE | EBufferAccessFlags::UAV,
 			}
@@ -461,7 +462,7 @@ void PathTracingWavefrontKernel::initializePipelines()
 				.viewDimension = EUAVDimension::Buffer,
 				.buffer        = BufferUAVDesc{
 					.firstElement         = 0,
-					.numElements          = INDIRECT_DISPATCH_RAYS_PER_FRAME,
+					.numElements          = EXECUTE_INDIRECT_RAYS_PER_FRAME,
 					.structureByteStride  = prepareIndirectRaysCommandGenerator->getCommandByteStride(),
 					.counterOffsetInBytes = 0,
 					.flags                = EBufferUAVFlags::None,
@@ -673,7 +674,7 @@ void PathTracingWavefrontKernel::resetPrepareIndirectRays(RenderCommandList* com
 	requiredVolatiles += 1; // rwPathPoolCounterBuffer
 	requiredVolatiles += 1; // rwDispatchCommandBuffer
 
-	requiredVolatiles *= INDIRECT_DISPATCH_RAYS_PER_FRAME;
+	requiredVolatiles *= EXECUTE_INDIRECT_RAYS_PER_FRAME;
 	prepareIndirectRaysPassDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles);
 	prepareIndirectRaysTracker.reset();
 
