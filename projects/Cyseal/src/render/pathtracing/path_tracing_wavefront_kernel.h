@@ -50,7 +50,9 @@ private:
 	// so that they can be bound to SPT as an array of buffers.
 	struct PathPoolResources
 	{
-		uint32                            arrayLength;
+		uint32                            itemSize = 0;
+		uint32                            arrayLength = 0;
+		uint32                            maxPathCount = 0;
 		std::vector<Buffer*>              buffers;
 		std::vector<ShaderResourceView*>  bufferSRVs;
 		std::vector<UnorderedAccessView*> bufferUAVs;
@@ -62,8 +64,8 @@ private:
 	};
 
 	void initializePipelines();
-	void initializeResources();
-	void initializePathPoolResources(PathPoolResources* resources, uint32 itemSize, uint32 arrayLength, uint32 maxPathCount, const wchar_t* bufferDebugName, const wchar_t* counterBufferDebugName);
+	void resizePathPools(RenderCommandList* commandList, uint32 maxPathCount);
+	void resizePathPoolResources(RenderCommandList* commandList, PathPoolResources* resources, uint32 itemSize, uint32 arrayLength, uint32 maxPathCount, const wchar_t* bufferDebugName, const wchar_t* counterBufferDebugName);
 	void resizeLightingBuffers(RenderCommandList* commandList, uint32 width, uint32 height);
 	void resetWavefrontResources(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
@@ -85,6 +87,7 @@ private:
 	PathPoolResources                        escapedPathPool;
 	PathPoolResources                        evalMaterialPools;
 	PathPoolResources                        extensionPathPool;
+
 	UniquePtr<Buffer>                        lightingBuffers[2]; // 0 = direct lighting, 1 = indirect lighting
 	UniquePtr<ShaderResourceView>            lightingBufferSRVs[2];
 	UniquePtr<UnorderedAccessView>           lightingBufferUAVs[2];

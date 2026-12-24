@@ -228,11 +228,11 @@ void PathTracingWavefrontKernel::initialize(RenderDevice* inDevice)
 	sobolSeedRng.init(0, 64 * 64);
 
 	initializePipelines();
-	initializeResources();
 }
 
 PathTracingWavefrontKernel::PassOutput PathTracingWavefrontKernel::executeKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput)
 {
+	resizePathPools(commandList, passInput.renderTargetWidth * passInput.renderTargetHeight);
 	resizeLightingBuffers(commandList, passInput.renderTargetWidth, passInput.renderTargetHeight);
 
 	currentPathPoolIndex = 0;
@@ -537,24 +537,40 @@ void PathTracingWavefrontKernel::initializePipelines()
 	}
 }
 
-void PathTracingWavefrontKernel::initializeResources()
+void PathTracingWavefrontKernel::resizePathPools(RenderCommandList* commandList, uint32 maxPathCount)
 {
-	initializePathPoolResources(&pathPools, sizeof(Common::RayPath), 2, PATH_POOL_MAX_COUNT, L"PathPool", L"PathPoolCounter");
-	currentPathPoolIndex = 0;
-	nextPathPoolIndex = 1;
-	initializePathPoolResources(&escapedPathPool, sizeof(Common::RayPath), 1, PATH_POOL_MAX_COUNT, L"EscapedPathPool", L"EscapedPathPoolCounter");
-	initializePathPoolResources(&evalMaterialPools, sizeof(Common::SurfaceHitInfo), (uint32)EMaterialId::kLast, PATH_POOL_MAX_COUNT, L"EvalMaterialPool", L"EvalMaterialPoolCounter");
-	initializePathPoolResources(&extensionPathPool, sizeof(Common::ExtensionRayPath), 1, PATH_POOL_MAX_COUNT, L"ExtensionPathPool", L"ExtensionPathPoolCounter");
+	resizePathPoolResources(commandList, &pathPools, sizeof(Common::RayPath), 2, maxPathCount, L"PathPool", L"PathPoolCounter");
+	resizePathPoolResources(commandList, &escapedPathPool, sizeof(Common::RayPath), 1, maxPathCount, L"EscapedPathPool", L"EscapedPathPoolCounter");
+	resizePathPoolResources(commandList, &evalMaterialPools, sizeof(Common::SurfaceHitInfo), (uint32)EMaterialId::kLast, maxPathCount, L"EvalMaterialPool", L"EvalMaterialPoolCounter");
+	resizePathPoolResources(commandList, &extensionPathPool, sizeof(Common::ExtensionRayPath), 1, maxPathCount, L"ExtensionPathPool", L"ExtensionPathPoolCounter");
 }
 
-void PathTracingWavefrontKernel::initializePathPoolResources(
+void PathTracingWavefrontKernel::resizePathPoolResources(
+	RenderCommandList* commandList,
 	PathPoolResources* resources, uint32 itemSize, uint32 arrayLength, uint32 maxPathCount,
 	const wchar_t* bufferDebugName, const wchar_t* counterBufferDebugName)
 {
 	CHECK(arrayLength > 0);
 
+	if (resources->itemSize == itemSize && resources->arrayLength == arrayLength && resources->maxPathCount == maxPathCount)
+	{
+		return;
+	}
+
+	for (uint32 i = 0; i < resources->arrayLength ; ++i)
+	{
+		commandList->enqueueDeferredDealloc(resources->buffers[i]);
+		commandList->enqueueDeferredDealloc(resources->bufferSRVs[i]);
+		commandList->enqueueDeferredDealloc(resources->bufferUAVs[i]);
+		commandList->enqueueDeferredDealloc(resources->counterBuffers[i]);
+		commandList->enqueueDeferredDealloc(resources->counterBufferSRVs[i]);
+		commandList->enqueueDeferredDealloc(resources->counterBufferUAVs[i]);
+	}
+
 	// #todo-wavefront: At least I don't need to create counter buffers per material type?
+	resources->itemSize = itemSize;
 	resources->arrayLength = arrayLength;
+	resources->maxPathCount = maxPathCount;
 	resources->buffers.resize(arrayLength, nullptr);
 	resources->bufferSRVs.resize(arrayLength, nullptr);
 	resources->bufferUAVs.resize(arrayLength, nullptr);
