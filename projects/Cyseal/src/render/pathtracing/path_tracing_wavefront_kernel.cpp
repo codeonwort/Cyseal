@@ -706,19 +706,16 @@ void PathTracingWavefrontKernel::resetWavefrontResources(RenderCommandList* comm
 
 	// Path pools
 	{
-		uint32 zeroValues[] = { 0u, 0u, 0u, 0u };
-		
-		pathPools.counterBuffers.at(currentPathPoolIndex)->singleWriteToGPU(commandList, zeroValues, sizeof(zeroValues), 0);
-		pathPools.counterBuffers.at(nextPathPoolIndex)->singleWriteToGPU(commandList, zeroValues, sizeof(zeroValues), 0);
-
-		escapedPathPool.counterBuffers.at(0)->singleWriteToGPU(commandList, zeroValues, sizeof(zeroValues), 0);
-
+		const auto counterClearValue = ClearResourcePass::uint4ClearValue(0, 0, 0, 0);
+		passInput.clearResourcePass->enqueueClear(pathPools.counterBuffers.at(currentPathPoolIndex), pathPools.counterBufferUAVs.at(currentPathPoolIndex), counterClearValue);
+		passInput.clearResourcePass->enqueueClear(pathPools.counterBuffers.at(nextPathPoolIndex), pathPools.counterBufferUAVs.at(nextPathPoolIndex), counterClearValue);
+		passInput.clearResourcePass->enqueueClear(escapedPathPool.counterBuffers.at(0), escapedPathPool.counterBufferUAVs.at(0), counterClearValue);
+		passInput.clearResourcePass->enqueueClear(extensionPathPool.counterBuffers.at(0), extensionPathPool.counterBufferUAVs.at(0), counterClearValue);
 		for (uint32 i = 0; i < evalMaterialPools.arrayLength; ++i)
 		{
-			evalMaterialPools.counterBuffers.at(i)->singleWriteToGPU(commandList, zeroValues, sizeof(zeroValues), 0);
+			passInput.clearResourcePass->enqueueClear(evalMaterialPools.counterBuffers.at(i), evalMaterialPools.counterBufferUAVs.at(i), counterClearValue);
 		}
-
-		extensionPathPool.counterBuffers.at(0)->singleWriteToGPU(commandList, zeroValues, sizeof(zeroValues), 0);
+		passInput.clearResourcePass->executeClears(commandList, frameInfo);
 	}
 }
 
