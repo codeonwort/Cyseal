@@ -161,6 +161,8 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	}
 	
 	// #wip: Why everything acts like mirror? Something wrong here?
+	// FFFFFFFFFFFFFFFFFFFFFFFFFUUUUUUUUUUUUUUUUUUUUUUUUUUU passUniform was not bound on C++ side
+	
 	// Generate new rays starting from surface hit point.
 	if (brdfOutput.pdf > 0.0)
 	{

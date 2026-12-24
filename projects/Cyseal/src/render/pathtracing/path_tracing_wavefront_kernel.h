@@ -70,7 +70,7 @@ private:
 	void executeIntersectClosestKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth);
 	void executeEvalMaterialKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth);
 	void executeExtensionRayKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth);
-	void executeDebugVisualization(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
+	void executeDebugVisualization(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 debugMode);
 
 private:
 	RenderDevice*                            device = nullptr;
@@ -137,6 +137,6 @@ private:
 
 	// Debug visualization
 
-	UniquePtr<ComputePipelineState>          debugPipeline;
-	VolatileDescriptorHelper                 debugPassDescriptor;
+	UniquePtr<ComputePipelineState>          debugPipelines[2];
+	VolatileDescriptorHelper                 debugPassDescriptors[2];
 };
