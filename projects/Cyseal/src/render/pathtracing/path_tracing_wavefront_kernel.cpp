@@ -17,6 +17,7 @@
 
 DEFINE_LOG_CATEGORY_STATIC(LogPathTracingWavefrontKernel);
 
+// #todo-wavefront: Must optimize struct sizes. (3840 * 2160 * 80 byte) = 632.81 MiB !!!
 namespace Common
 {
 	// Should match with the definition in wavefront_common.hlsl
@@ -255,6 +256,9 @@ PathTracingWavefrontKernel::PassOutput PathTracingWavefrontKernel::executeKernel
 
 	// Directly write debug data to sceneColorTexture. Subsequent reconstruction passes are skipped.
 	executeDebugVisualization(commandList, frameInfo, passInput);
+
+	currentPathPoolIndex = (currentPathPoolIndex == 0) ? 1 : 0;
+	nextPathPoolIndex = (nextPathPoolIndex == 0) ? 1 : 0;
 
 	return PathTracingWavefrontKernel::PassOutput{
 		.bDebugOutput = true, // #todo-wavefront: Temp always debug output
@@ -500,7 +504,9 @@ void PathTracingWavefrontKernel::initializePipelines()
 
 void PathTracingWavefrontKernel::initializeResources()
 {
-	initializePathPoolResources(&pathPool, sizeof(Common::RayPath), 1, PATH_POOL_MAX_COUNT, L"PathPool", L"PathPoolCounter");
+	initializePathPoolResources(&pathPools, sizeof(Common::RayPath), 2, PATH_POOL_MAX_COUNT, L"PathPool", L"PathPoolCounter");
+	currentPathPoolIndex = 0;
+	nextPathPoolIndex = 1;
 	initializePathPoolResources(&escapedPathPool, sizeof(Common::RayPath), 1, PATH_POOL_MAX_COUNT, L"EscapedPathPool", L"EscapedPathPoolCounter");
 	initializePathPoolResources(&evalMaterialPools, sizeof(Common::SurfaceHitInfo), (uint32)EMaterialId::kLast, PATH_POOL_MAX_COUNT, L"EvalMaterialPool", L"EvalMaterialPoolCounter");
 	initializePathPoolResources(&extensionPathPool, sizeof(Common::ExtensionRayPath), 1, PATH_POOL_MAX_COUNT, L"ExtensionPathPool", L"ExtensionPathPoolCounter");
@@ -711,19 +717,19 @@ void PathTracingWavefrontKernel::executeNewPathKernel(RenderCommandList* command
 	}
 
 	uint32 zeroValues[] = { 0u, 0u, 0u, 0u };
-	pathPool.counterBuffers.at(0)->singleWriteToGPU(commandList, zeroValues, sizeof(zeroValues), 0);
+	pathPools.counterBuffers.at(currentPathPoolIndex)->singleWriteToGPU(commandList, zeroValues, sizeof(zeroValues), 0);
 
 	BufferBarrierAuto bufferBarriers[] = {
-		{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, pathPool.buffers.at(0) },
-		{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, pathPool.counterBuffers.at(0) },
+		{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, pathPools.buffers.at(currentPathPoolIndex) },
+		{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, pathPools.counterBuffers.at(currentPathPoolIndex) },
 	};
 	commandList->barrierAuto(_countof(bufferBarriers), bufferBarriers, 0, nullptr, 0, nullptr);
 
 	ShaderParameterTable SPT{};
 	SPT.constantBuffer("sceneUniform", passInput.sceneUniformBuffer);
 	SPT.constantBuffer("passUniform", uniformCBV);
-	SPT.rwStructuredBuffer("rwPathPoolBuffer", pathPool.bufferUAVs.at(0));
-	SPT.rwStructuredBuffer("rwPathPoolCounterBuffer", pathPool.counterBufferUAVs.at(0));
+	SPT.rwStructuredBuffer("rwPathPoolBuffer", pathPools.bufferUAVs.at(currentPathPoolIndex));
+	SPT.rwStructuredBuffer("rwPathPoolCounterBuffer", pathPools.counterBufferUAVs.at(currentPathPoolIndex));
 
 	DescriptorHeap* volatileHeap = newPathPassDescriptor.resizeDescriptorHeap(currFrame, SPT.totalDescriptors());
 	ComputePipelineState* pipelineState = newPathKernelPipeline.get();
@@ -787,14 +793,14 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 		prepareIndirectRaysCommandGenerator->copyRangeToBuffer(commandList, numIndirectRaysInvocations, 1, prepareIndirectRaysCommandBuffer.get(), destOffset);
 
 		BufferBarrierAuto bufferBarriers[] = {
-			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, pathPool.counterBuffers.at(0) },
+			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, pathPools.counterBuffers.at(currentPathPoolIndex) },
 			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, prepareIndirectRaysCommandBuffer.get() },
 		};
 		commandList->barrierAuto(_countof(bufferBarriers), bufferBarriers, 0, nullptr, 0, nullptr);
 
 		ShaderParameterTable SPT{};
 		SPT.pushConstant("pushConstants", numIndirectRaysInvocations);
-		SPT.rwBuffer("rwPathPoolCounterBuffer", pathPool.counterBufferUAVs.at(0));
+		SPT.rwBuffer("rwPathPoolCounterBuffer", pathPools.counterBufferUAVs.at(currentPathPoolIndex));
 		SPT.rwBuffer("rwDispatchCommandBuffer", prepareIndirectRaysCommandBufferUAV.get());
 
 		DescriptorHeap* volatileHeap = prepareIndirectRaysPassDescriptor.getDescriptorHeap(currFrame);
@@ -829,8 +835,8 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 		}
 
 		std::vector<BufferBarrierAuto> bufferBarriers = {
-			{ EBarrierSync::RAYTRACING, EBarrierAccess::SHADER_RESOURCE, pathPool.buffers.at(0) },
-			{ EBarrierSync::RAYTRACING, EBarrierAccess::SHADER_RESOURCE, pathPool.counterBuffers.at(0) },
+			{ EBarrierSync::RAYTRACING, EBarrierAccess::SHADER_RESOURCE, pathPools.buffers.at(currentPathPoolIndex) },
+			{ EBarrierSync::RAYTRACING, EBarrierAccess::SHADER_RESOURCE, pathPools.counterBuffers.at(currentPathPoolIndex) },
 			{ EBarrierSync::RAYTRACING, EBarrierAccess::UNORDERED_ACCESS, escapedPathPool.buffers.at(0) },
 			{ EBarrierSync::RAYTRACING, EBarrierAccess::UNORDERED_ACCESS, escapedPathPool.counterBuffers.at(0) },
 			{ EBarrierSync::RAYTRACING, EBarrierAccess::UNORDERED_ACCESS, lightingBuffers[0].get() },
@@ -857,8 +863,8 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 		SPT.structuredBuffer("materialBuffer", gpuSceneDesc.materialBufferSRV);
 		SPT.texture("skyboxTexture", passInput.skyboxSRV);
 		// Path pool resources
-		SPT.structuredBuffer("pathPoolBuffer", pathPool.bufferSRVs.at(0));
-		SPT.structuredBuffer("pathPoolCounterBuffer", pathPool.counterBufferSRVs.at(0));
+		SPT.structuredBuffer("pathPoolBuffer", pathPools.bufferSRVs.at(currentPathPoolIndex));
+		SPT.structuredBuffer("pathPoolCounterBuffer", pathPools.counterBufferSRVs.at(currentPathPoolIndex));
 		SPT.rwStructuredBuffer("rwEscapedPathPoolBuffer", escapedPathPool.bufferUAVs.at(0));
 		SPT.rwStructuredBuffer("rwEscapedPathPoolCounterBuffer", escapedPathPool.counterBufferUAVs.at(0));
 		SPT.rwStructuredBuffer("rwLightingBuffer0", lightingBufferUAVs[0].get());

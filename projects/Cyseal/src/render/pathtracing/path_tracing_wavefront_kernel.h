@@ -78,7 +78,9 @@ private:
 	RNGInt<uint32>                           sobolSeedRng;
 	RNG<float>                               rng;
 
-	PathPoolResources                        pathPool;
+	PathPoolResources                        pathPools;
+	uint32                                   currentPathPoolIndex;
+	uint32                                   nextPathPoolIndex; // #todo-wavefront: I think I can reuse single pathPool but let's go naive for now.
 	PathPoolResources                        escapedPathPool;
 	PathPoolResources                        evalMaterialPools;
 	PathPoolResources                        extensionPathPool;
