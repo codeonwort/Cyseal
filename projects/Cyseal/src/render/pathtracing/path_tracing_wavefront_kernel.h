@@ -70,6 +70,7 @@ private:
 	void executeIntersectClosestKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth);
 	void executeEvalMaterialKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth);
 	void executeExtensionRayKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth);
+	void executeResolveKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeDebugVisualization(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 debugMode);
 
 private:
@@ -123,6 +124,11 @@ private:
 	UniquePtr<RaytracingShaderTable>         extensionRayMissShaderTable;
 	BufferedUniquePtr<RaytracingShaderTable> extensionRayHitGroupShaderTable;
 	std::vector<uint32>                      extensionRayTotalHitGroupShaderRecord;
+
+	// Resolve kernel
+
+	UniquePtr<ComputePipelineState>          resolvePipeline;
+	VolatileDescriptorHelper                 resolvePassDescriptor;
 
 	// Util: Indirect dispatch rays
 

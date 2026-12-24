@@ -79,12 +79,6 @@ ConstantBuffer<HitGroupPushConstants> g_hitGroupCB : register(b0, space2);
 // ---------------------------------------------------------
 // Shader stages
 
-float2 getRandoms(uint2 texel, uint sobolSeed)
-{
-	// #todo-wavefront: Implement Sobol Sequence
-	return float2(0, 0);
-}
-
 RayPayload createRayPayload()
 {
 	RayPayload payload;

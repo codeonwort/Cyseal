@@ -262,12 +262,19 @@ PathTracingWavefrontKernel::PassOutput PathTracingWavefrontKernel::executeKernel
 		nextPathPoolIndex = (nextPathPoolIndex == 0) ? 1 : 0;
 	}
 
+	// Write final lighting buffers to raytracingTextures.
+	executeResolveKernel(commandList, frameInfo, passInput);
+
+	// #todo-wavefront: GUI for debugMode?
 	// Directly write debug data to sceneColorTexture. Subsequent reconstruction passes are skipped.
-	const uint32 debugMode = 2; // 1 or 2. If 1, also set WAVEFRONT_MAX_PATH_LENGTH to 1.
-	executeDebugVisualization(commandList, frameInfo, passInput, debugMode);
+	const uint32 debugMode = 0; // 0, 1 or 2. If 1, also set WAVEFRONT_MAX_PATH_LENGTH to 1.
+	if (debugMode != 0)
+	{
+		executeDebugVisualization(commandList, frameInfo, passInput, debugMode);
+	}
 
 	return PathTracingWavefrontKernel::PassOutput{
-		.bDebugOutput = true, // #todo-wavefront: Temp always debug output
+		.bDebugOutput = (debugMode != 0),
 	};
 }
 
@@ -449,6 +456,21 @@ void PathTracingWavefrontKernel::initializePipelines()
 	}
 
 	// #todo-wavefront: Create shadowRayKernelPipeline
+
+	// resolvePipeline
+	{
+		resolvePassDescriptor.initialize(L"PathTracing_Wavefront_Resolve", MAX_FRAMES_IN_FLIGHT, 0);
+
+		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "PathTracing_Wavefront_Resolve");
+		shader->declarePushConstants({ {"pushConstants", 2} });
+		shader->loadFromFile(L"pathtracing/wavefront_resolve.hlsl", "mainCS");
+
+		resolvePipeline = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
+			ComputePipelineDesc{ .cs = shader, .nodeMask = 0, }
+		));
+
+		delete shader;
+	}
 
 	// prepareIndirectRaysPipeline
 	{
@@ -1162,6 +1184,44 @@ void PathTracingWavefrontKernel::executeExtensionRayKernel(RenderCommandList* co
 		};
 		commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
 	}
+}
+
+void PathTracingWavefrontKernel::executeResolveKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput)
+{
+	SCOPED_DRAW_EVENT(commandList, ResolveKernel);
+
+	const uint32 currFrame = frameInfo.frameID % 2;
+
+	// #note: No need to clear raytracingTextures because lighting buffers cover all pixels.
+
+	std::vector<BufferBarrierAuto> bufferBarriers = {
+		{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, lightingBuffers[0].get() },
+		{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, lightingBuffers[1].get() },
+	};
+	TextureBarrierAuto textureBarriers[] = {
+		TextureBarrierAuto::toUnorderedAccess(passInput.raytracingTextures[0], EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(passInput.raytracingTextures[1], EBarrierSync::COMPUTE_SHADING),
+	};
+	commandList->barrierAuto((uint32)bufferBarriers.size(), bufferBarriers.data(), _countof(textureBarriers), textureBarriers, 0, nullptr);
+
+	ShaderParameterTable SPT{};
+	SPT.pushConstants("pushConstants", { passInput.renderTargetWidth, passInput.renderTargetHeight });
+	SPT.structuredBuffer("lightingBuffer0", lightingBufferSRVs[0].get());
+	SPT.structuredBuffer("lightingBuffer1", lightingBufferSRVs[1].get());
+	SPT.rwTexture("rwRaytracingTexture0", passInput.raytracingUAVs[0]);
+	SPT.rwTexture("rwRaytracingTexture1", passInput.raytracingUAVs[1]);
+
+	DescriptorHeap* volatileHeap = resolvePassDescriptor.resizeDescriptorHeap(currFrame, SPT.totalDescriptors());
+
+	commandList->setComputePipelineState(resolvePipeline.get());
+	commandList->bindComputeShaderParameters(resolvePipeline.get(), &SPT, volatileHeap);
+	commandList->dispatchCompute((passInput.renderTargetWidth * passInput.renderTargetHeight + 63) / 64, 1, 1);
+
+	GlobalBarrier globalBarrier = {
+		EBarrierSync::COMPUTE_SHADING, EBarrierSync::COMPUTE_SHADING,
+		EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::UNORDERED_ACCESS,
+	};
+	commandList->barrierAuto(0, nullptr, 0, nullptr, 1, &globalBarrier);
 }
 
 void PathTracingWavefrontKernel::executeDebugVisualization(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 debugMode)

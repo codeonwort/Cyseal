@@ -40,12 +40,6 @@ float2 getScreenUV(uint2 texel)
 	return (float2(texel) + float2(0.5, 0.5)) / getScreenResolution();
 }
 
-float2 getRandoms(uint2 texel, uint sobolSeed)
-{
-	// #todo-wavefront: Implement Sobol Sequence
-	return float2(0, 0);
-}
-
 // ---------------------------------------------------------
 // Shader stages
 
