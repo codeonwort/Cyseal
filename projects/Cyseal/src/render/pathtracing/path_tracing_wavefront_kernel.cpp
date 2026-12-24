@@ -771,7 +771,6 @@ void PathTracingWavefrontKernel::executeNewPathKernel(RenderCommandList* command
 	SPT.rwStructuredBuffer("rwPathPoolBuffer", pathPools.bufferUAVs.at(currentPathPoolIndex));
 	SPT.rwStructuredBuffer("rwPathPoolCounterBuffer", pathPools.counterBufferUAVs.at(currentPathPoolIndex));
 
-	// #wip: Need descriptor index tracker for all passes for wavefront loop X(
 	DescriptorHeap* volatileHeap = newPathPassDescriptor.resizeDescriptorHeap(currFrame, SPT.totalDescriptors());
 	ComputePipelineState* pipelineState = newPathKernelPipeline.get();
 
@@ -790,7 +789,7 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 	const uint32 currFrame = frameInfo.frameID % 2;
 	const uint32 prevFrame = (frameInfo.frameID + 1) % 2;
 
-	if (passInput.scene->bRebuildGPUScene || intersectClosestHitGroupShaderTable[currFrame] == nullptr)
+	if (wavefrontDepth == 0 && (passInput.scene->bRebuildGPUScene || intersectClosestHitGroupShaderTable[currFrame] == nullptr))
 	{
 		const uint32 totalRecords = passInput.scene->totalMeshSectionsLOD0;
 		intersectClosestTotalHitGroupShaderRecord[currFrame] = totalRecords;
@@ -921,8 +920,12 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 		SPT.rwStructuredBuffer("rwEvalMaterialPoolCounterBuffers", evalMaterialPools.counterBufferUAVs.at(0)->getSourceHeap(), evalMaterialPools.counterBufferUAVs.at(0)->getDescriptorIndexInHeap(), evalMaterialPools.arrayLength);
 
 		// Resize volatile heaps if needed.
-		uint32 requiredVolatiles = SPT.totalDescriptors();
-		DescriptorHeap* volatileHeap = intersectClosestPassDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);
+		if (wavefrontDepth == 0)
+		{
+			uint32 requiredVolatiles = WAVEFRONT_MAX_PATH_LENGTH * SPT.totalDescriptors();
+			intersectClosestPassDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);
+		}
+		DescriptorHeap* volatileHeap = intersectClosestPassDescriptor.getDescriptorHeap(currFrame);
 
 		commandList->setRaytracingPipelineState(intersectClosestPipeline.get());
 		commandList->bindRaytracingShaderParameters(intersectClosestPipeline.get(), &SPT, volatileHeap, &intersectClosestPassDescriptorTracker);
@@ -1014,7 +1017,12 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 		SPT.rwStructuredBuffer("rwLightingBuffer1", lightingBufferUAVs[1].get());
 		SPT.texture("bindlessTextures", gpuSceneDesc.srvHeap, 0, gpuSceneDesc.srvCount);
 
-		DescriptorHeap* volatileHeap = evalMaterialPassDescriptors[i].resizeDescriptorHeap(currFrame, SPT.totalDescriptors());
+		if (wavefrontDepth == 0)
+		{
+			uint32 requiredDescriptors = WAVEFRONT_MAX_PATH_LENGTH * SPT.totalDescriptors();
+			evalMaterialPassDescriptors[i].resizeDescriptorHeap(currFrame, requiredDescriptors);
+		}
+		DescriptorHeap* volatileHeap = evalMaterialPassDescriptors[i].getDescriptorHeap(currFrame);
 		ComputePipelineState* pipelineState = evalMaterialKernelPipelines[i].get();
 
 		commandList->setComputePipelineState(pipelineState);
@@ -1135,8 +1143,12 @@ void PathTracingWavefrontKernel::executeExtensionRayKernel(RenderCommandList* co
 		SPT.rwStructuredBuffer("rwLightingBuffer1", lightingBufferUAVs[1].get());
 
 		// Resize volatile heaps if needed.
-		uint32 requiredVolatiles = SPT.totalDescriptors();
-		DescriptorHeap* volatileHeap = extensionRayPassDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);
+		if (wavefrontDepth == 0)
+		{
+			uint32 requiredVolatiles = WAVEFRONT_MAX_PATH_LENGTH * SPT.totalDescriptors();
+			extensionRayPassDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);
+		}
+		DescriptorHeap* volatileHeap = extensionRayPassDescriptor.getDescriptorHeap(currFrame);
 
 		commandList->setRaytracingPipelineState(extensionRayPipeline.get());
 		commandList->bindRaytracingShaderParameters(extensionRayPipeline.get(), &SPT, volatileHeap, &extensionRayPassDescriptorTracker);
