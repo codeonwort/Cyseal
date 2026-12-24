@@ -21,12 +21,13 @@ struct PassUniform
 	uint   renderTargetHeight;
 };
 
-ConstantBuffer<SceneUniform>                    sceneUniform;
 ConstantBuffer<PassUniform>                     passUniform;
 StructuredBuffer<wavefront::SurfaceHitInfo>     evalMaterialPoolBuffer;
 Buffer<uint>                                    evalMaterialPoolCounterBuffer;
 StructuredBuffer<GPUSceneTransform>             transformBuffer;
 ByteAddressBuffer                               materialBuffer;
+RWStructuredBuffer<wavefront::RayPath>          rwNextPathBuffer;
+RWStructuredBuffer<uint>                        rwNextPathCounterBuffer;
 RWStructuredBuffer<wavefront::ExtensionRayPath> rwExtensionPathBuffer;
 RWStructuredBuffer<uint>                        rwExtensionPathCounterBuffer;
 RWStructuredBuffer<float>                       rwLightingBuffer0;
@@ -68,6 +69,10 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	wavefront::SurfaceHitInfo surfaceInfo = evalMaterialPoolBuffer.Load(pathIx);
 	GPUSceneTransform transform = transformBuffer.Load(surfaceInfo.transformIndex);
 	
+	uint imageCoordX = (surfaceInfo.imageCoordLinearIndex % passUniform.renderTargetWidth);
+	uint imageCoordY = (surfaceInfo.imageCoordLinearIndex / passUniform.renderTargetWidth);
+	uint2 imageCoord = uint2(imageCoordX, imageCoordY);
+	
 	MaterialEvalInput materialInput;
 	materialInput.texcoord             = surfaceInfo.texcoord;
 	materialInput.materialBuffer       = materialBuffer;
@@ -80,8 +85,8 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	float3 nextRayOffset = 0;
 #if EVAL_MATERIAL_ID == MATERIAL_ID_DEFAULT_LIT
 	material = evaluateMaterial_1(materialInput);
-	float3 normalWS = applyNormalMap(surfaceInfo.normalWS, surfaceInfo.tangentWS, material.normalMap, transform.localToWorld);
-	float2 randoms = getRandoms(surfaceInfo.imageCoord, surfaceInfo.currentPathLength);
+	float3 normalWS = applyNormalMap(surfaceInfo.normalLS, surfaceInfo.tangentLS, material.normalMap, transform.localToWorld);
+	float2 randoms = getRandoms(imageCoord, surfaceInfo.currentPathLength);
 	
 	brdfOutput = hwrt::evaluateDefaultLit(
 		surfaceInfo.inRayDir, normalWS,
@@ -91,7 +96,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	nextRayOffset = SURFACE_NORMAL_OFFSET * normalWS;
 #elif EVAL_MATERIAL_ID == MATERIAL_ID_GLASS
 	material = evaluateMaterial_2(materialInput);
-	float3 normalWS = applyNormalMap(surfaceInfo.normalWS, surfaceInfo.tangentWS, material.normalMap, transform.localToWorld);
+	float3 normalWS = applyNormalMap(surfaceInfo.normalLS, surfaceInfo.tangentLS, material.normalMap, transform.localToWorld);
 	
 	brdfOutput = hwrt::evaluateGlass(surfaceInfo.inRayDir, normalWS,
 		surfaceInfo.inIoR, material.indexOfRefraction, material.transmittance);
@@ -99,8 +104,8 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	nextRayOffset = REFRACTION_START_OFFSET * brdfOutput.outRayDir;
 #elif EVAL_MATERIAL_ID == MATERIAL_ID_TEMP_COMPLEX
 	material = evaluateMaterial_3(materialInput);
-	float3 normalWS = applyNormalMap(surfaceInfo.normalWS, surfaceInfo.tangentWS, material.normalMap, transform.localToWorld);
-	float2 randoms = getRandoms(surfaceInfo.imageCoord, surfaceInfo.currentPathLength);
+	float3 normalWS = applyNormalMap(surfaceInfo.normalLS, surfaceInfo.tangentLS, material.normalMap, transform.localToWorld);
+	float2 randoms = getRandoms(imageCoord, surfaceInfo.currentPathLength);
 	
 	brdfOutput = hwrt::evaluateDefaultLit(
 		surfaceInfo.inRayDir, normalWS,
@@ -118,16 +123,12 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 		brdfOutput.pdf = 0.0;
 	}
 	
-	// #todo-wavefront: Generate new ray toward brdfOutput.outRayDir
-	// ...
-	
 	// #todo-wavefront: Extract into a separate kernel?
 	if (any(material.emission > 0))
 	{
 		float3 emission = surfaceInfo.modulation * material.emission;
 		
-		uint writeIx = surfaceInfo.imageCoord.y * passUniform.renderTargetWidth + surfaceInfo.imageCoord.x;
-		writeIx *= 4;
+		uint writeIx = 4 * surfaceInfo.imageCoordLinearIndex;
 		
 		if (surfaceInfo.currentPathLength <= 1)
 		{
@@ -146,15 +147,34 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	// Cosine-weighted sampling, so no cosine term.
 	float3 newModulation = surfaceInfo.modulation * (brdfOutput.diffuseReflectance + brdfOutput.specularReflectance) / brdfOutput.pdf;
 	
-	wavefront::ExtensionRayPath extensionRay;
-	extensionRay.positionWS      = surfaceInfo.positionWS;
-	extensionRay.imageCoordX     = surfaceInfo.imageCoord.x;
-	extensionRay.surfaceNormalWS = normalWS;
-	extensionRay.imageCoordY     = surfaceInfo.imageCoord.y;
-	extensionRay.modulation      = newModulation;
-	extensionRay.pathLength      = surfaceInfo.currentPathLength;
+	// Write to extension path buffer for Next Event Estimation.
+	{
+		wavefront::ExtensionRayPath extensionRay;
+		extensionRay.positionWS            = surfaceInfo.positionWS;
+		extensionRay.imageCoordLinearIndex = surfaceInfo.imageCoordLinearIndex;
+		extensionRay.surfaceNormalWS       = normalWS;
+		extensionRay.pathLength            = surfaceInfo.currentPathLength;
+		extensionRay.modulation            = newModulation;
+		extensionRay._pad0                 = 0;
+		
+		uint extensionPathIx;
+		InterlockedAdd(rwExtensionPathCounterBuffer[0], 1, extensionPathIx);
+		rwExtensionPathBuffer[extensionPathIx] = extensionRay;
+	}
 	
-	uint extensionPathIx;
-	InterlockedAdd(rwExtensionPathCounterBuffer[0], 1, extensionPathIx);
-	rwExtensionPathBuffer[extensionPathIx] = extensionRay;
+	// Generate new rays starting from surface hit point.
+	if (brdfOutput.pdf > 0.0)
+	{
+		wavefront::RayPath nextPath;
+		nextPath.positionWS            = surfaceInfo.positionWS + nextRayOffset;
+		nextPath.pathLength            = surfaceInfo.currentPathLength + 1;
+		nextPath.directionWS           = brdfOutput.outRayDir;
+		nextPath.indexOfRefraction     = material.indexOfRefraction;
+		nextPath.modulation            = newModulation;
+		nextPath.imageCoordLinearIndex = surfaceInfo.imageCoordLinearIndex;
+		
+		uint pathIx;
+		InterlockedAdd(rwNextPathCounterBuffer[0], 1, pathIx);
+		rwNextPathBuffer[pathIx] = nextPath;
+	}
 }

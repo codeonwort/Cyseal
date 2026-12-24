@@ -6,19 +6,11 @@ namespace wavefront
 	struct RayPath
 	{
 		float3   positionWS;
-		uint     sobolSeed;
-		
+		uint     pathLength;
 		float3   directionWS;
 		float    indexOfRefraction;
-		
 		float3   modulation;
-		uint     pathLength;
-		
-		float3   directLighting;
-		uint     imageCoordX;
-		
-		float3   indirectLighting;
-		uint     imageCoordY;
+		uint     imageCoordLinearIndex;
 	};
 	
 	// Should match with the definition in path_tracing_wavefront_kernel.cpp.
@@ -27,25 +19,26 @@ namespace wavefront
 	{
 		float3 positionWS;
 		uint   materialBufferOffset;
-		float3 normalWS;
+		float3 normalLS;
 		uint   transformIndex;
-		float4 tangentWS;
+		float4 tangentLS;
 		float2 texcoord;
-		uint2  imageCoord;
-		float3 inRayDir; // Direction of the ray that was used for tracing the surface hit point.
+		uint   imageCoordLinearIndex;
 		uint   currentPathLength;
+		float3 inRayDir; // Direction of the ray that was used for tracing the surface hit point.
 		float  inIoR;
 		float3 modulation;
+		float  _pad0;
 	};
 	
 	struct ExtensionRayPath
 	{
 		float3 positionWS;
-		uint   imageCoordX;
+		uint   imageCoordLinearIndex;
 		float3 surfaceNormalWS;
-		float  imageCoordY;
-		float3 modulation;
 		uint   pathLength;
+		float3 modulation;
+		float  _pad0;
 	};
 
 	// Return a random direction given u0, u1 in [0, 1)

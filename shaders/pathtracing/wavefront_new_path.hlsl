@@ -7,8 +7,6 @@
 
 struct PassUniform
 {
-	uint4    sobolSeeds0[RANDOM_SEQUENCE_LENGTH / 4];
-	uint4    sobolSeeds1[RANDOM_SEQUENCE_LENGTH / 4];
 	uint     renderTargetWidth;
 	uint     renderTargetHeight;
 };
@@ -42,12 +40,6 @@ float2 getScreenUV(uint2 texel)
 	return (float2(texel) + float2(0.5, 0.5)) / getScreenResolution();
 }
 
-float2 getRandoms(uint2 texel, uint sobolSeed)
-{
-	// #todo-wavefront: Implement Sobol Sequence
-	return float2(0, 0);
-}
-
 // ---------------------------------------------------------
 // Shader stages
 
@@ -67,16 +59,12 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	// but let IntersectClosest kernel put such paths to the escaped path pool.
 	
 	wavefront::RayPath path;
-	path.positionWS        = cameraRayOrigin;
-	path.sobolSeed         = 0; // #todo-wavefront: Set sobol seed
-	path.directionWS       = cameraRayDir;
-	path.indexOfRefraction = IOR_AIR;
-	path.modulation        = float3(1, 1, 1); // Accumulation of (brdf * cosine_term), better name?
-	path.pathLength        = 0;
-	path.directLighting    = float3(0, 0, 0);
-	path.imageCoordX       = texel.x;
-	path.indirectLighting  = float3(0, 0, 0);
-	path.imageCoordY       = texel.y;
+	path.positionWS            = cameraRayOrigin;
+	path.pathLength            = 0;
+	path.directionWS           = cameraRayDir;
+	path.indexOfRefraction     = IOR_AIR;
+	path.modulation            = float3(1, 1, 1); // Accumulation of (brdf * cosine_term), better name?
+	path.imageCoordLinearIndex = texel.y * passUniform.renderTargetWidth + texel.x;
 	
 	uint ix;
 	InterlockedAdd(rwPathPoolCounterBuffer[0], 1, ix);

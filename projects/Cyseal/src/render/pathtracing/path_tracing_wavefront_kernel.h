@@ -65,12 +65,13 @@ private:
 	void initializeResources();
 	void initializePathPoolResources(PathPoolResources* resources, uint32 itemSize, uint32 arrayLength, uint32 maxPathCount, const wchar_t* bufferDebugName, const wchar_t* counterBufferDebugName);
 	void resizeLightingBuffers(RenderCommandList* commandList, uint32 width, uint32 height);
-	void resetPrepareIndirectRays(RenderCommandList* commandList, const FrameInfo& frameInfo);
+	void resetWavefrontResources(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
-	void executeIntersectClosestKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
-	void executeEvalMaterialKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
-	void executeExtensionRayKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
-	void executeDebugVisualization(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
+	void executeIntersectClosestKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth);
+	void executeEvalMaterialKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth);
+	void executeExtensionRayKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth);
+	void executeResolveKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
+	void executeDebugVisualization(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 debugMode);
 
 private:
 	RenderDevice*                            device = nullptr;
@@ -78,7 +79,9 @@ private:
 	RNGInt<uint32>                           sobolSeedRng;
 	RNG<float>                               rng;
 
-	PathPoolResources                        pathPool;
+	PathPoolResources                        pathPools;
+	uint32                                   currentPathPoolIndex;
+	uint32                                   nextPathPoolIndex; // #todo-wavefront: I think I can reuse single pathPool but let's go naive for now.
 	PathPoolResources                        escapedPathPool;
 	PathPoolResources                        evalMaterialPools;
 	PathPoolResources                        extensionPathPool;
@@ -100,6 +103,7 @@ private:
 
 	UniquePtr<RaytracingPipelineStateObject> intersectClosestPipeline;
 	VolatileDescriptorHelper                 intersectClosestPassDescriptor;
+	DescriptorIndexTracker                   intersectClosestPassDescriptorTracker;
 	UniquePtr<RaytracingShaderTable>         intersectClosestRaygenShaderTable;
 	UniquePtr<RaytracingShaderTable>         intersectClosestMissShaderTable;
 	BufferedUniquePtr<RaytracingShaderTable> intersectClosestHitGroupShaderTable;
@@ -109,15 +113,22 @@ private:
 
 	UniquePtr<ComputePipelineState>          evalMaterialKernelPipelines[(uint32)EMaterialId::kLast];
 	VolatileDescriptorHelper                 evalMaterialPassDescriptors[(uint32)EMaterialId::kLast];
+	DescriptorIndexTracker                   evalMaterialPassDescriptorTrackers[(uint32)EMaterialId::kLast];
 
 	// ExtensionRay kernel
 
 	UniquePtr<RaytracingPipelineStateObject> extensionRayPipeline;
 	VolatileDescriptorHelper                 extensionRayPassDescriptor;
+	DescriptorIndexTracker                   extensionRayPassDescriptorTracker;
 	UniquePtr<RaytracingShaderTable>         extensionRayRaygenShaderTable;
 	UniquePtr<RaytracingShaderTable>         extensionRayMissShaderTable;
 	BufferedUniquePtr<RaytracingShaderTable> extensionRayHitGroupShaderTable;
 	std::vector<uint32>                      extensionRayTotalHitGroupShaderRecord;
+
+	// Resolve kernel
+
+	UniquePtr<ComputePipelineState>          resolvePipeline;
+	VolatileDescriptorHelper                 resolvePassDescriptor;
 
 	// Util: Indirect dispatch rays
 
@@ -132,6 +143,6 @@ private:
 
 	// Debug visualization
 
-	UniquePtr<ComputePipelineState>          debugPipeline;
-	VolatileDescriptorHelper                 debugPassDescriptor;
+	UniquePtr<ComputePipelineState>          debugPipelines[2];
+	VolatileDescriptorHelper                 debugPassDescriptors[2];
 };
