@@ -571,7 +571,7 @@ void PathTracingWavefrontKernel::initializePipelines()
 		streamCompactionPassDescriptor.initialize(L"PathTracing_Wavefront_StreamCompaction", MAX_FRAMES_IN_FLIGHT, 0);
 
 		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "PathTracing_Wavefront_StreamCompactionCS");
-		shader->declarePushConstants({{ "pushConstants", 1 }});
+		shader->declarePushConstants({{ "pushConstants", 2 }});
 		shader->loadFromFile(L"pathtracing/wavefront_stream_compaction.hlsl", "mainCS");
 
 		streamCompactionPipeline = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
@@ -846,6 +846,11 @@ void PathTracingWavefrontKernel::resetWavefrontResources(RenderCommandList* comm
 		{
 			passInput.clearResourcePass->enqueueClear(evalMaterialPools.counterBuffers.at(i), evalMaterialPools.counterBufferUAVs.at(i), counterClearValue);
 		}
+#endif
+#if EXTENSION_PATH_STREAM_COMPACTION
+		// It's enough to clear only once. Old paths will stay in the buffer at each iteration, but stream compaction shader can filter out them.
+		const auto bufferClearValue = ClearResourcePass::uint4ClearValue(0, 0, 0, 0);
+		passInput.clearResourcePass->enqueueClear(extensionPathPools.buffers.at(0), extensionPathPools.bufferUAVs.at(0), bufferClearValue);
 #endif
 		passInput.clearResourcePass->executeClears(commandList, frameInfo);
 	}
@@ -1128,10 +1133,7 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 
 		const auto counterClearValue = ClearResourcePass::uint4ClearValue(0, 0, 0, 0);
 		passInput.clearResourcePass->enqueueClear(pathPools.counterBuffers.at(nextPathPoolIndex), pathPools.counterBufferUAVs.at(nextPathPoolIndex), counterClearValue);
-#if EXTENSION_PATH_STREAM_COMPACTION
-		const auto bufferClearValue = ClearResourcePass::uint4ClearValue(0, 0, 0, 0);
-		passInput.clearResourcePass->enqueueClear(extensionPathPools.buffers.at(0), extensionPathPools.bufferUAVs.at(0), bufferClearValue);
-#else
+#if !EXTENSION_PATH_STREAM_COMPACTION
 		passInput.clearResourcePass->enqueueClear(extensionPathPools.counterBuffers.at(0), extensionPathPools.counterBufferUAVs.at(0), counterClearValue);
 #endif
 		passInput.clearResourcePass->executeClears(commandList, frameInfo);
@@ -1281,24 +1283,20 @@ void PathTracingWavefrontKernel::executeExtensionRayKernel(RenderCommandList* co
 		commandList->barrierAuto(_countof(bufferBarriers), bufferBarriers, 0, nullptr, 0, nullptr);
 
 		ShaderParameterTable SPT{};
-		SPT.pushConstant("pushConstants", extensionPathPools.maxPathCount);
+		SPT.pushConstants("pushConstants", { extensionPathPools.maxPathCount, wavefrontDepth });
 		SPT.structuredBuffer("sparseBuffer", extensionPathPools.bufferSRVs[kSparseIndex]);
 		SPT.rwStructuredBuffer("rwCompactBuffer", extensionPathPools.bufferUAVs[kCompactIndex]);
 		SPT.rwStructuredBuffer("rwCompactCounterBuffer", extensionPathPools.counterBufferUAVs[kCompactIndex]);
 
-		auto& passDescriptor = streamCompactionPassDescriptor;
-		auto pipeline = streamCompactionPipeline.get();
-		auto& tracker = streamCompactionPassDescriptorTracker;
-
 		if (wavefrontDepth == 0)
 		{
 			uint32 requiredVolatiles = WAVEFRONT_MAX_PATH_LENGTH * SPT.totalDescriptors();
-			passDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);
+			streamCompactionPassDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);
 		}
-		DescriptorHeap* volatileHeap = passDescriptor.getDescriptorHeap(currFrame);
+		DescriptorHeap* volatileHeap = streamCompactionPassDescriptor.getDescriptorHeap(currFrame);
 
-		commandList->setComputePipelineState(pipeline);
-		commandList->bindComputeShaderParameters(pipeline, &SPT, volatileHeap, &tracker);
+		commandList->setComputePipelineState(streamCompactionPipeline.get());
+		commandList->bindComputeShaderParameters(streamCompactionPipeline.get(), &SPT, volatileHeap, &streamCompactionPassDescriptorTracker);
 		commandList->dispatchCompute((extensionPathPools.maxPathCount + 63) / 64, 1, 1);
 	}
 #endif

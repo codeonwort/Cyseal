@@ -5,6 +5,7 @@
 struct PushConstants
 {
 	uint maxPathCount;
+	uint currentWavefrontDepth;
 };
 
 [[vk::push_constant]]
@@ -24,8 +25,8 @@ void mainCS(uint tid : SV_DispatchThreadID, uint groupIndex : SV_GroupIndex)
 	{
 		PATH_TYPE path = sparseBuffer.Load(tid);
 		
-		// path was zeroed and not written by prev kernel => any field is zero but pathLength is most reliable measure.
-		bool isValid = path.pathLength > 0;
+		// sparseBuffer contains old paths; filter in only the paths that were generated in current iteration.
+		bool isValid = path.pathLength == (pushConstants.currentWavefrontDepth + 1);
 		
 		uint laneAppendOffset = WavePrefixCountBits(isValid);
 		uint appendCount = WaveActiveCountBits(isValid);
