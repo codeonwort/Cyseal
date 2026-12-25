@@ -7,7 +7,7 @@
 #include "render/material.h"
 #include "render/util/volatile_descriptor.h"
 
-// #wip: No perf improvement from SoA ??? :/
+// #todo-wavefront: No perf improvement from SoA ??? :/
 #define WAVEFRONT_SOA 1
 
 class SceneProxy;
@@ -86,7 +86,7 @@ private:
 
 	PathPoolResources                        pathPools;
 	uint32                                   currentPathPoolIndex;
-	uint32                                   nextPathPoolIndex; // #todo-wavefront: I think I can reuse single pathPool but let's go naive for now.
+	uint32                                   nextPathPoolIndex;
 #if WAVEFRONT_SOA
 	// Since counters will be always same, use SoA0's counter buffer whenever counter is needed.
 	PathPoolResources                        evalMaterialPools_SoA0;

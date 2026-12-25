@@ -17,7 +17,7 @@
 #define WAVEFRONT_MAX_PATH_LENGTH        6
 #define EXECUTE_INDIRECT_RAYS_PER_FRAME  24
 
-// #wip: Rather slow due to stream compaction cost? So InterlockedAdd was not the bottleneck?
+// #todo-wavefront: Rather slow due to stream compaction cost? So InterlockedAdd was not the bottleneck?
 #define EXTENSION_PATH_STREAM_COMPACTION 0
 
 DEFINE_LOG_CATEGORY_STATIC(LogPathTracingWavefrontKernel);
@@ -284,8 +284,6 @@ PathTracingWavefrontKernel::PassOutput PathTracingWavefrontKernel::executeKernel
 		// Perform raytracing to find visible lights and accumulate lighting.
 		executeExtensionRayKernel(commandList, frameInfo, passInput, wavefrontDepth);
 
-		// #todo-wavefront: shadow ray kernel here?
-
 		currentPathPoolIndex = (currentPathPoolIndex == 0) ? 1 : 0;
 		nextPathPoolIndex = (nextPathPoolIndex == 0) ? 1 : 0;
 	}
@@ -488,8 +486,6 @@ void PathTracingWavefrontKernel::initializePipelines()
 		delete closestHitShader;
 		delete missShader;
 	}
-
-	// #todo-wavefront: Create shadowRayKernelPipeline
 
 	// resolvePipeline
 	{
