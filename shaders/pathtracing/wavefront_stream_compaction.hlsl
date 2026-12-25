@@ -4,7 +4,7 @@
 
 struct PushConstants
 {
-	uint sparseBufferLength;
+	uint maxPathCount;
 };
 
 [[vk::push_constant]]
@@ -14,10 +14,13 @@ StructuredBuffer<PATH_TYPE>   sparseBuffer;
 RWStructuredBuffer<PATH_TYPE> rwCompactBuffer;
 RWStructuredBuffer<uint>      rwCompactCounterBuffer;
 
+Buffer<uint>                  evalMaterialPoolCounterBuffers[MATERIAL_ID_COUNT] : register(t0, space1);
+RWStructuredBuffer<uint>      rwPathCounterBuffer                               : register(u0, space1);
+
 [numthreads(64, 1, 1)]
 void mainCS(uint tid : SV_DispatchThreadID, uint groupIndex : SV_GroupIndex)
 {
-	if (tid < pushConstants.sparseBufferLength)
+	if (tid < pushConstants.maxPathCount)
 	{
 		PATH_TYPE path = sparseBuffer.Load(tid);
 		

@@ -61,8 +61,8 @@ TextureCube                            skyboxTexture            : register(t6, s
 
 StructuredBuffer<wavefront::RayPath>           pathPoolBuffer                                      : register(t0, space1);
 Buffer<uint>                                   pathPoolCounterBuffer                               : register(t1, space1);
-RWStructuredBuffer<float4>                     rwLightingBuffer0                                   : register(u2, space1);
-RWStructuredBuffer<float4>                     rwLightingBuffer1                                   : register(u3, space1);
+RWStructuredBuffer<float4>                     rwLightingBuffer0                                   : register(u1, space1);
+RWStructuredBuffer<float4>                     rwLightingBuffer1                                   : register(u2, space1);
 RWStructuredBuffer<wavefront:: SurfaceHitInfo> rwEvalMaterialPoolBuffers[MATERIAL_ID_COUNT]        : register(u0, space2);
 RWBuffer<uint>                                 rwEvalMaterialPoolCounterBuffers[MATERIAL_ID_COUNT] : register(u0, space3);
 

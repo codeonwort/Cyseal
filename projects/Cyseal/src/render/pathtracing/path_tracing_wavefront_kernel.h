@@ -142,6 +142,7 @@ private:
 
 	UniquePtr<ComputePipelineState>          streamCompactionPipeline;
 	VolatileDescriptorHelper                 streamCompactionPassDescriptor;
+	DescriptorIndexTracker                   streamCompactionPassDescriptorTracker;
 
 	// Debug visualization
 

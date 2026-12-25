@@ -17,6 +17,9 @@
 #define WAVEFRONT_MAX_PATH_LENGTH        6
 #define EXECUTE_INDIRECT_RAYS_PER_FRAME  24
 
+// #wip: Rather slow due to stream compaction cost? So InterlockedAdd was not the bottleneck?
+#define EXTENSION_PATH_STREAM_COMPACTION 0
+
 DEFINE_LOG_CATEGORY_STATIC(LogPathTracingWavefrontKernel);
 
 // #todo-wavefront: Must optimize struct sizes. (3840 * 2160 * 80 byte) = 632.81 MiB !!!
@@ -365,6 +368,11 @@ void PathTracingWavefrontKernel::initializePipelines()
 	{
 		const uint32 materialID = (uint32)EMaterialId::kFirst + i;
 		const std::wstring EVAL_MATERIAL_ID = L"EVAL_MATERIAL_ID=" + std::to_wstring(materialID);
+#if EXTENSION_PATH_STREAM_COMPACTION
+		const std::wstring STREAM_COMPACTION = L"EXTENSION_PATH_STREAM_COMPACTION=1";
+#else
+		const std::wstring STREAM_COMPACTION = L"EXTENSION_PATH_STREAM_COMPACTION=0";
+#endif
 
 		// Share the first CBV for all material IDs.
 		const uint32 cbvSize = (i == 0) ? sizeof(EvalMaterial::PassUniform) : 0;
@@ -372,7 +380,7 @@ void PathTracingWavefrontKernel::initializePipelines()
 
 		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "PathTracing_Wavefront_EvalMaterialCS");
 		shader->declarePushConstants();
-		shader->loadFromFile(L"pathtracing/wavefront_eval_material.hlsl", "mainCS", { EVAL_MATERIAL_ID });
+		shader->loadFromFile(L"pathtracing/wavefront_eval_material.hlsl", "mainCS", { EVAL_MATERIAL_ID, STREAM_COMPACTION });
 
 		std::vector<StaticSamplerDesc> staticSamplers = { getAlbedoSamplerDesc() };
 		evalMaterialKernelPipelines[i] = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
@@ -511,7 +519,7 @@ void PathTracingWavefrontKernel::initializePipelines()
 	{
 		streamCompactionPassDescriptor.initialize(L"PathTracing_Wavefront_StreamCompaction", MAX_FRAMES_IN_FLIGHT, 0);
 
-		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "PathTracing_Wavefront_streamCompactionCS");
+		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "PathTracing_Wavefront_StreamCompactionCS");
 		shader->declarePushConstants({{ "pushConstants", 1 }});
 		shader->loadFromFile(L"pathtracing/wavefront_stream_compaction.hlsl", "mainCS");
 
@@ -549,7 +557,11 @@ void PathTracingWavefrontKernel::resizePathPools(RenderCommandList* commandList,
 {
 	resizePathPoolResources(commandList, &pathPools, sizeof(Common::RayPath), 2, maxPathCount, L"PathPool", L"PathPoolCounter");
 	resizePathPoolResources(commandList, &evalMaterialPools, sizeof(Common::SurfaceHitInfo), (uint32)EMaterialId::kLast, maxPathCount, L"EvalMaterialPool", L"EvalMaterialPoolCounter");
+#if EXTENSION_PATH_STREAM_COMPACTION
 	resizePathPoolResources(commandList, &extensionPathPools, sizeof(Common::ExtensionRayPath), 2, maxPathCount, L"ExtensionPathPool", L"ExtensionPathPoolCounter");
+#else
+	resizePathPoolResources(commandList, &extensionPathPools, sizeof(Common::ExtensionRayPath), 1, maxPathCount, L"ExtensionPathPool", L"ExtensionPathPoolCounter");
+#endif
 }
 
 void PathTracingWavefrontKernel::resizePathPoolResources(
@@ -761,8 +773,10 @@ void PathTracingWavefrontKernel::resetWavefrontResources(RenderCommandList* comm
 		const auto counterClearValue = ClearResourcePass::uint4ClearValue(0, 0, 0, 0);
 		passInput.clearResourcePass->enqueueClear(pathPools.counterBuffers.at(currentPathPoolIndex), pathPools.counterBufferUAVs.at(currentPathPoolIndex), counterClearValue);
 		passInput.clearResourcePass->enqueueClear(pathPools.counterBuffers.at(nextPathPoolIndex), pathPools.counterBufferUAVs.at(nextPathPoolIndex), counterClearValue);
-		passInput.clearResourcePass->enqueueClear(extensionPathPools.counterBuffers.at(0), extensionPathPools.counterBufferUAVs.at(0), counterClearValue);
-		passInput.clearResourcePass->enqueueClear(extensionPathPools.counterBuffers.at(1), extensionPathPools.counterBufferUAVs.at(1), counterClearValue);
+		for (uint32 i = 0; i < extensionPathPools.arrayLength; ++i)
+		{
+			passInput.clearResourcePass->enqueueClear(extensionPathPools.counterBuffers.at(i), extensionPathPools.counterBufferUAVs.at(i), counterClearValue);
+		}
 		for (uint32 i = 0; i < evalMaterialPools.arrayLength; ++i)
 		{
 			passInput.clearResourcePass->enqueueClear(evalMaterialPools.counterBuffers.at(i), evalMaterialPools.counterBufferUAVs.at(i), counterClearValue);
@@ -777,6 +791,7 @@ void PathTracingWavefrontKernel::resetWavefrontResources(RenderCommandList* comm
 		evalMaterialPassDescriptorTrackers[i].reset();
 	}
 	extensionRayPassDescriptorTracker.reset();
+	streamCompactionPassDescriptorTracker.reset();
 }
 
 void PathTracingWavefrontKernel::executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput)
@@ -1013,13 +1028,18 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 		delete uboData;
 	}
 
-	// Clear counters
+	// Clear buffers
 	{
 		SCOPED_DRAW_EVENT(commandList, ClearCounters);
 
 		const auto counterClearValue = ClearResourcePass::uint4ClearValue(0, 0, 0, 0);
 		passInput.clearResourcePass->enqueueClear(pathPools.counterBuffers.at(nextPathPoolIndex), pathPools.counterBufferUAVs.at(nextPathPoolIndex), counterClearValue);
+#if EXTENSION_PATH_STREAM_COMPACTION
+		const auto bufferClearValue = ClearResourcePass::uint4ClearValue(0, 0, 0, 0);
+		passInput.clearResourcePass->enqueueClear(extensionPathPools.buffers.at(0), extensionPathPools.bufferUAVs.at(0), bufferClearValue);
+#else
 		passInput.clearResourcePass->enqueueClear(extensionPathPools.counterBuffers.at(0), extensionPathPools.counterBufferUAVs.at(0), counterClearValue);
+#endif
 		passInput.clearResourcePass->executeClears(commandList, frameInfo);
 	}
 
@@ -1053,7 +1073,9 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 		SPT.rwStructuredBuffer("rwNextPathBuffer", pathPools.bufferUAVs.at(nextPathPoolIndex));
 		SPT.rwStructuredBuffer("rwNextPathCounterBuffer", pathPools.counterBufferUAVs.at(nextPathPoolIndex));
 		SPT.rwStructuredBuffer("rwExtensionPathBuffer", extensionPathPools.bufferUAVs.at(0));
+#if !EXTENSION_PATH_STREAM_COMPACTION
 		SPT.rwStructuredBuffer("rwExtensionPathCounterBuffer", extensionPathPools.counterBufferUAVs.at(0));
+#endif
 		SPT.rwStructuredBuffer("rwLightingBuffer0", lightingBufferUAVs[0].get());
 		SPT.rwStructuredBuffer("rwLightingBuffer1", lightingBufferUAVs[1].get());
 		SPT.texture("bindlessTextures", gpuSceneDesc.srvHeap, 0, gpuSceneDesc.srvCount);
@@ -1085,6 +1107,14 @@ void PathTracingWavefrontKernel::executeExtensionRayKernel(RenderCommandList* co
 
 	const uint32 currFrame = frameInfo.frameID % 2;
 
+#if EXTENSION_PATH_STREAM_COMPACTION
+	const uint32 kSparseIndex = 0;
+	const uint32 kCompactIndex = 1;
+#else
+	const uint32 kSparseIndex = 0;
+	const uint32 kCompactIndex = 0;
+#endif
+
 	if (passInput.scene->bRebuildGPUScene || extensionRayHitGroupShaderTable[currFrame] == nullptr)
 	{
 		const uint32 totalRecords = passInput.scene->totalMeshSectionsLOD0;
@@ -1112,22 +1142,49 @@ void PathTracingWavefrontKernel::executeExtensionRayKernel(RenderCommandList* co
 	}
 
 	// Clear counters
+#if EXTENSION_PATH_STREAM_COMPACTION
 	{
 		SCOPED_DRAW_EVENT(commandList, ClearCounters);
 
 		const auto counterClearValue = ClearResourcePass::uint4ClearValue(0, 0, 0, 0);
-		passInput.clearResourcePass->enqueueClear(extensionPathPools.counterBuffers.at(1), extensionPathPools.counterBufferUAVs.at(1), counterClearValue);
+
+		passInput.clearResourcePass->enqueueClear(extensionPathPools.counterBuffers.at(kCompactIndex), extensionPathPools.counterBufferUAVs.at(kCompactIndex), counterClearValue);
 		passInput.clearResourcePass->executeClears(commandList, frameInfo);
 	}
-
-	// #wip: Implement stream compaction for extensionPathPools.
-	const uint32 compactIndex = 0; // should be 1;
 	{
-		//
+		SCOPED_DRAW_EVENT(commandList, StreamCompaction);
+
+		BufferBarrierAuto bufferBarriers[] = {
+			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, extensionPathPools.buffers[kSparseIndex] },
+			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, extensionPathPools.buffers[kCompactIndex] },
+		};
+		commandList->barrierAuto(_countof(bufferBarriers), bufferBarriers, 0, nullptr, 0, nullptr);
+
+		ShaderParameterTable SPT{};
+		SPT.pushConstant("pushConstants", extensionPathPools.maxPathCount);
+		SPT.structuredBuffer("sparseBuffer", extensionPathPools.bufferSRVs[kSparseIndex]);
+		SPT.rwStructuredBuffer("rwCompactBuffer", extensionPathPools.bufferUAVs[kCompactIndex]);
+		SPT.rwStructuredBuffer("rwCompactCounterBuffer", extensionPathPools.counterBufferUAVs[kCompactIndex]);
+
+		auto& passDescriptor = streamCompactionPassDescriptor;
+		auto pipeline = streamCompactionPipeline.get();
+		auto& tracker = streamCompactionPassDescriptorTracker;
+
+		if (wavefrontDepth == 0)
+		{
+			uint32 requiredVolatiles = WAVEFRONT_MAX_PATH_LENGTH * SPT.totalDescriptors();
+			passDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);
+		}
+		DescriptorHeap* volatileHeap = passDescriptor.getDescriptorHeap(currFrame);
+
+		commandList->setComputePipelineState(pipeline);
+		commandList->bindComputeShaderParameters(pipeline, &SPT, volatileHeap, &tracker);
+		commandList->dispatchCompute((extensionPathPools.maxPathCount + 63) / 64, 1, 1);
 	}
+#endif
 
 	{
-		SCOPED_DRAW_EVENT(commandList, PrepareIndirectDispatch);
+		SCOPED_DRAW_EVENT(commandList, PrepareIndirectDispatchRays);
 
 		DispatchRaysDesc dispatchDesc{
 			.raygenShaderTable = extensionRayRaygenShaderTable.get(),
@@ -1144,14 +1201,14 @@ void PathTracingWavefrontKernel::executeExtensionRayKernel(RenderCommandList* co
 		prepareIndirectRaysCommandGenerator->copyRangeToBuffer(commandList, numIndirectRaysInvocations, 1, prepareIndirectRaysCommandBuffer.get(), destOffset);
 
 		BufferBarrierAuto bufferBarriers[] = {
-			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, extensionPathPools.counterBuffers.at(compactIndex) },
+			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, extensionPathPools.counterBuffers.at(kCompactIndex) },
 			{ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, prepareIndirectRaysCommandBuffer.get() },
 		};
 		commandList->barrierAuto(_countof(bufferBarriers), bufferBarriers, 0, nullptr, 0, nullptr);
 
 		ShaderParameterTable SPT{};
 		SPT.pushConstant("pushConstants", numIndirectRaysInvocations);
-		SPT.rwBuffer("rwPathPoolCounterBuffer", extensionPathPools.counterBufferUAVs.at(compactIndex));
+		SPT.rwBuffer("rwPathPoolCounterBuffer", extensionPathPools.counterBufferUAVs.at(kCompactIndex));
 		SPT.rwBuffer("rwDispatchCommandBuffer", prepareIndirectRaysCommandBufferUAV.get());
 
 		DescriptorHeap* volatileHeap = prepareIndirectRaysPassDescriptor.getDescriptorHeap(currFrame);
@@ -1182,8 +1239,8 @@ void PathTracingWavefrontKernel::executeExtensionRayKernel(RenderCommandList* co
 		}
 
 		std::vector<BufferBarrierAuto> bufferBarriers = {
-			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, extensionPathPools.buffers.at(compactIndex) },
-			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, extensionPathPools.counterBuffers.at(compactIndex) },
+			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, extensionPathPools.buffers.at(kCompactIndex) },
+			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, extensionPathPools.counterBuffers.at(kCompactIndex) },
 			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, lightingBuffers[0].get() },
 			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, lightingBuffers[1].get() },
 		};
@@ -1196,7 +1253,7 @@ void PathTracingWavefrontKernel::executeExtensionRayKernel(RenderCommandList* co
 		SPT.constantBuffer("sceneUniform", passInput.sceneUniformBuffer);
 		SPT.constantBuffer("passUniform", uniformCBV);
 		SPT.accelerationStructure("rtScene", passInput.raytracingScene->getSRV());
-		SPT.structuredBuffer("extensionPathBuffer", extensionPathPools.bufferSRVs.at(compactIndex));
+		SPT.structuredBuffer("extensionPathBuffer", extensionPathPools.bufferSRVs.at(kCompactIndex));
 		SPT.rwStructuredBuffer("rwLightingBuffer0", lightingBufferUAVs[0].get());
 		SPT.rwStructuredBuffer("rwLightingBuffer1", lightingBufferUAVs[1].get());
 

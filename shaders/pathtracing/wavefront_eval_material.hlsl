@@ -9,6 +9,10 @@
 #define SURFACE_NORMAL_OFFSET     0.001
 #define REFRACTION_START_OFFSET   0.01
 
+#if !defined(EXTENSION_PATH_STREAM_COMPACTION)
+	#error EXTENSION_PATH_STREAM_COMPACTION should be 0 or 1
+#endif
+
 #if !defined(EVAL_MATERIAL_ID)
 	#error EVAL_MATERIAL_ID is undefined
 #endif
@@ -29,7 +33,9 @@ ByteAddressBuffer                               materialBuffer;
 RWStructuredBuffer<wavefront::RayPath>          rwNextPathBuffer;
 RWStructuredBuffer<uint>                        rwNextPathCounterBuffer;
 RWStructuredBuffer<wavefront::ExtensionRayPath> rwExtensionPathBuffer;
+#if !EXTENSION_PATH_STREAM_COMPACTION
 RWStructuredBuffer<uint>                        rwExtensionPathCounterBuffer;
+#endif
 RWStructuredBuffer<float4>                      rwLightingBuffer0;
 RWStructuredBuffer<float4>                      rwLightingBuffer1;
 
@@ -155,9 +161,14 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 		extensionRay.modulation            = newModulation;
 		extensionRay._pad0                 = 0;
 		
+#if EXTENSION_PATH_STREAM_COMPACTION
+		rwExtensionPathBuffer[surfaceInfo.imageCoordLinearIndex] = extensionRay;
+#else
 		uint extensionPathIx;
 		InterlockedAdd(rwExtensionPathCounterBuffer[0], 1, extensionPathIx);
 		rwExtensionPathBuffer[extensionPathIx] = extensionRay;
+#endif
+		
 	}
 	
 	// Generate new rays starting from surface hit point.
