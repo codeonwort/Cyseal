@@ -20,6 +20,9 @@
 // #wip: Rather slow due to stream compaction cost? So InterlockedAdd was not the bottleneck?
 #define EXTENSION_PATH_STREAM_COMPACTION 0
 
+// #wip: Define OCTAHEDRAL
+#define OCTAHEDRAL 1
+
 DEFINE_LOG_CATEGORY_STATIC(LogPathTracingWavefrontKernel);
 
 // #todo-wavefront: Must optimize struct sizes. (3840 * 2160 * 80 byte) = 632.81 MiB !!!
@@ -39,6 +42,19 @@ namespace Common
 	// Should match with the definition in wavefront_common.hlsl
 	struct SurfaceHitInfo
 	{
+#if OCTAHEDRAL
+		vec3   positionWS;
+		uint32 materialBufferOffset;
+		vec2   encodedNormalLS; // Octahedral encoded
+		vec2   encodedTangentLS; // Octahedral encoded
+		vec2   texcoord;
+		uint32 transformIndex;
+		uint32 imageCoordLinearIndex;
+		vec3   inRayDir;
+		uint32 currentPathLength;
+		vec3   modulation;
+		float  inIoR;
+#else
 		vec3   positionWS;
 		uint32 materialBufferOffset;
 		vec3   normalLS;
@@ -51,6 +67,7 @@ namespace Common
 		float  inIoR;
 		vec3   modulation;
 		float  _pad0;
+#endif
 	};
 
 	struct ExtensionRayPath

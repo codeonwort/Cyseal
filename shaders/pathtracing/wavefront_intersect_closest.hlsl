@@ -18,6 +18,9 @@
 #define SURFACE_NORMAL_OFFSET     0.001
 #define REFRACTION_START_OFFSET   0.01
 
+// #wip: Defien OCTAHEDRAL
+#define OCTAHEDRAL 1
+
 struct PassUniform
 {
 	uint     renderTargetWidth;
@@ -145,6 +148,19 @@ void MainRaygen()
 	else
 	{
 		wavefront::SurfaceHitInfo surfaceInfo;
+#if OCTAHEDRAL
+		surfaceInfo.positionWS            = hitPayload.hitTime * rayDesc.Direction + rayDesc.Origin;
+		surfaceInfo.materialBufferOffset  = hitPayload.materialBufferOffset;
+		surfaceInfo.encodedNormalLS       = octahedral::encode(hitPayload.surfaceNormal);
+		surfaceInfo.encodedTangentLS      = octahedral::encode(hitPayload.surfaceTangent);
+		surfaceInfo.texcoord              = hitPayload.texcoord;
+		surfaceInfo.transformIndex        = hitPayload.transformIndex;
+		surfaceInfo.imageCoordLinearIndex = rayPath.imageCoordLinearIndex;
+		surfaceInfo.inRayDir              = rayPath.directionWS;
+		surfaceInfo.currentPathLength     = rayPath.pathLength + 1;
+		surfaceInfo.modulation            = rayPath.modulation;
+		surfaceInfo.inIoR                 = rayPath.indexOfRefraction;
+#else
 		surfaceInfo.positionWS            = hitPayload.hitTime * rayDesc.Direction + rayDesc.Origin;
 		surfaceInfo.materialBufferOffset  = hitPayload.materialBufferOffset;
 		surfaceInfo.normalLS              = hitPayload.surfaceNormal;
@@ -157,6 +173,7 @@ void MainRaygen()
 		surfaceInfo.inIoR                 = rayPath.indexOfRefraction;
 		surfaceInfo.modulation            = rayPath.modulation;
 		surfaceInfo._pad0                 = 0;
+#endif
 		
 		uint queueIx = hitPayload.materialID - 1; // Valid materialID starts from 1.
 		
