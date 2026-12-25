@@ -18,9 +18,6 @@
 #define SURFACE_NORMAL_OFFSET     0.001
 #define REFRACTION_START_OFFSET   0.01
 
-// #wip: Defien OCTAHEDRAL
-#define OCTAHEDRAL 1
-
 #if !defined(WAVEFRONT_SOA)
 	#error WAVEFRONT_SOA should be defined as 0 or 1
 #endif
@@ -181,7 +178,6 @@ void MainRaygen()
 		surfaceInfo_SoA4._pad0                 = 0;
 #else
 		wavefront::SurfaceHitInfo surfaceInfo;
-	#if OCTAHEDRAL
 		surfaceInfo.positionWS            = hitPayload.hitTime * rayDesc.Direction + rayDesc.Origin;
 		surfaceInfo.materialBufferOffset  = hitPayload.materialBufferOffset;
 		surfaceInfo.encodedNormalLS       = octahedral::encode(hitPayload.surfaceNormal);
@@ -193,20 +189,6 @@ void MainRaygen()
 		surfaceInfo.currentPathLength     = rayPath.pathLength + 1;
 		surfaceInfo.modulation            = rayPath.modulation;
 		surfaceInfo.inIoR                 = rayPath.indexOfRefraction;
-	#else
-		surfaceInfo.positionWS            = hitPayload.hitTime * rayDesc.Direction + rayDesc.Origin;
-		surfaceInfo.materialBufferOffset  = hitPayload.materialBufferOffset;
-		surfaceInfo.normalLS              = hitPayload.surfaceNormal;
-		surfaceInfo.transformIndex        = hitPayload.transformIndex;
-		surfaceInfo.tangentLS             = hitPayload.surfaceTangent;
-		surfaceInfo.texcoord              = hitPayload.texcoord;
-		surfaceInfo.imageCoordLinearIndex = rayPath.imageCoordLinearIndex;
-		surfaceInfo.currentPathLength     = rayPath.pathLength + 1;
-		surfaceInfo.inRayDir              = rayPath.directionWS;
-		surfaceInfo.inIoR                 = rayPath.indexOfRefraction;
-		surfaceInfo.modulation            = rayPath.modulation;
-		surfaceInfo._pad0                 = 0;
-	#endif // OCTAHEDRAL
 #endif // WAVEFRONT_SOA
 		
 		uint queueIx = hitPayload.materialID - 1; // Valid materialID starts from 1.

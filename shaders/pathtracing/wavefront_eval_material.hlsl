@@ -9,9 +9,6 @@
 #define SURFACE_NORMAL_OFFSET     0.001
 #define REFRACTION_START_OFFSET   0.01
 
-// #wip: Define OCTAHEDRAL
-#define OCTAHEDRAL 1
-
 #if !defined(WAVEFRONT_SOA)
 	#error WAVEFRONT_SOA should be defined as 0 or 1
 #endif
@@ -109,13 +106,8 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	wavefront::SurfaceHitInfo surfaceInfo = evalMaterialPoolBuffer.Load(pathIx);
 	
 	GPUSceneTransform transform = transformBuffer.Load(surfaceInfo.transformIndex);
-	#if OCTAHEDRAL
 	float3 normalLS             = octahedral::decode(surfaceInfo.encodedNormalLS);
 	float4 tangentLS            = float4(octahedral::decode(surfaceInfo.encodedTangentLS), 1.0);
-	#else
-	float3 normalLS             = surfaceInfo.normalLS;
-	float4 tangentLS            = surfaceInfo.tangentLS;
-	#endif
 	float3 positionWS           = surfaceInfo.positionWS;
 	uint materialBufferOffset   = surfaceInfo.materialBufferOffset;
 	uint imageCoordLinearIndex  = surfaceInfo.imageCoordLinearIndex;

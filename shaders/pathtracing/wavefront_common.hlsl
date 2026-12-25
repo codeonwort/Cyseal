@@ -1,8 +1,5 @@
 #include "../common.hlsl"
 
-// #wip: Define OCTAHEDRAL
-#define OCTAHEDRAL 1
-
 namespace wavefront
 {
 	// Should match with the definition in path_tracing_wavefront_kernel.cpp.
@@ -20,7 +17,6 @@ namespace wavefront
 	// Info passed from IntersectClosest kernel to EvalMaterial kernel.
 	struct SurfaceHitInfo
 	{
-		#if OCTAHEDRAL
 		float3 positionWS;
 		uint   materialBufferOffset;
 		float2 encodedNormalLS;
@@ -32,20 +28,6 @@ namespace wavefront
 		uint   currentPathLength;
 		float3 modulation;
 		float  inIoR;
-		#else
-		float3 positionWS;
-		uint   materialBufferOffset;
-		float3 normalLS;
-		uint   transformIndex;
-		float4 tangentLS;
-		float2 texcoord;
-		uint   imageCoordLinearIndex;
-		uint   currentPathLength;
-		float3 inRayDir; // Direction of the ray that was used for tracing the surface hit point.
-		float  inIoR;
-		float3 modulation;
-		float  _pad0;
-		#endif
 	};
 	
 	// Group by 16 bytes
