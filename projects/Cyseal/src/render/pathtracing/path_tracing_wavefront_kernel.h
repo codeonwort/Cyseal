@@ -7,6 +7,9 @@
 #include "render/material.h"
 #include "render/util/volatile_descriptor.h"
 
+// #wip: No perf improvement from SoA ??? :/
+#define WAVEFRONT_SOA 1
+
 class SceneProxy;
 class GPUScene;
 class ClearResourcePass;
@@ -84,7 +87,16 @@ private:
 	PathPoolResources                        pathPools;
 	uint32                                   currentPathPoolIndex;
 	uint32                                   nextPathPoolIndex; // #todo-wavefront: I think I can reuse single pathPool but let's go naive for now.
+#if WAVEFRONT_SOA
+	// Since counters will be always same, use SoA0's counter buffer whenever counter is needed.
+	PathPoolResources                        evalMaterialPools_SoA0;
+	PathPoolResources                        evalMaterialPools_SoA1;
+	PathPoolResources                        evalMaterialPools_SoA2;
+	PathPoolResources                        evalMaterialPools_SoA3;
+	PathPoolResources                        evalMaterialPools_SoA4;
+#else
 	PathPoolResources                        evalMaterialPools;
+#endif
 	PathPoolResources                        extensionPathPools; // 0 = sparse, 1 = stream compaction
 
 	UniquePtr<Buffer>                        lightingBuffers[2]; // 0 = direct lighting, 1 = indirect lighting

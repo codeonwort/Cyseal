@@ -70,6 +70,34 @@ namespace Common
 #endif
 	};
 
+	struct SurfaceHitInfo_SoA0
+	{
+		vec3   positionWS;
+		float  inIoR;
+	};
+	struct SurfaceHitInfo_SoA1
+	{
+		uint32 materialBufferOffset;
+		uint32 transformIndex;
+		uint32 imageCoordLinearIndex;
+		uint32 pathLength;
+	};
+	struct SurfaceHitInfo_SoA2
+	{
+		vec2   encodedNormalLS;
+		vec2   encodedTangentLS;
+	};
+	struct SurfaceHitInfo_SoA3
+	{
+		vec2   texcoord;
+		vec2   encodedInRayDir; // Direction of the ray that was used for tracing the surface hit point.
+	};
+	struct SurfaceHitInfo_SoA4
+	{
+		vec3   modulation;
+		float  _pad0;
+	};
+
 	struct ExtensionRayPath
 	{
 		vec3   positionWS;
@@ -298,6 +326,12 @@ PathTracingWavefrontKernel::PassOutput PathTracingWavefrontKernel::executeKernel
 
 void PathTracingWavefrontKernel::initializePipelines()
 {
+#if WAVEFRONT_SOA
+	std::wstring DEFINE_WAVEFRONT_SOA = L"WAVEFRONT_SOA=1";
+#else
+	std::wstring DEFINE_WAVEFRONT_SOA = L"WAVEFRONT_SOA=0";
+#endif
+
 	// newPathKernelPipeline
 	{
 		newPathPassDescriptor.initialize(L"PathTracing_Wavefront_NewPath", MAX_FRAMES_IN_FLIGHT, sizeof(NewPath::PassUniform));
@@ -329,9 +363,9 @@ void PathTracingWavefrontKernel::initializePipelines()
 		raygenShader->declarePushConstants();
 		closestHitShader->declarePushConstants({ {IntersectClosest::kHitGroupCB, 1} });
 		missShader->declarePushConstants();
-		raygenShader->loadFromFile(kKernelFilepath, "MainRaygen");
-		closestHitShader->loadFromFile(kKernelFilepath, "MainClosestHit");
-		missShader->loadFromFile(kKernelFilepath, "MainMiss");
+		raygenShader->loadFromFile(kKernelFilepath, "MainRaygen", { DEFINE_WAVEFRONT_SOA });
+		closestHitShader->loadFromFile(kKernelFilepath, "MainClosestHit", { DEFINE_WAVEFRONT_SOA });
+		missShader->loadFromFile(kKernelFilepath, "MainMiss", { DEFINE_WAVEFRONT_SOA });
 
 		// Pipeline
 		std::vector<StaticSamplerDesc> staticSamplers = { getSkyboxSamplerDesc() };
@@ -397,7 +431,7 @@ void PathTracingWavefrontKernel::initializePipelines()
 
 		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "PathTracing_Wavefront_EvalMaterialCS");
 		shader->declarePushConstants();
-		shader->loadFromFile(L"pathtracing/wavefront_eval_material.hlsl", "mainCS", { EVAL_MATERIAL_ID, STREAM_COMPACTION });
+		shader->loadFromFile(L"pathtracing/wavefront_eval_material.hlsl", "mainCS", { EVAL_MATERIAL_ID, STREAM_COMPACTION, DEFINE_WAVEFRONT_SOA });
 
 		std::vector<StaticSamplerDesc> staticSamplers = { getAlbedoSamplerDesc() };
 		evalMaterialKernelPipelines[i] = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
@@ -573,7 +607,15 @@ void PathTracingWavefrontKernel::initializePipelines()
 void PathTracingWavefrontKernel::resizePathPools(RenderCommandList* commandList, uint32 maxPathCount)
 {
 	resizePathPoolResources(commandList, &pathPools, sizeof(Common::RayPath), 2, maxPathCount, L"PathPool", L"PathPoolCounter");
+#if WAVEFRONT_SOA
+	resizePathPoolResources(commandList, &evalMaterialPools_SoA0, sizeof(Common::SurfaceHitInfo_SoA0), (uint32)EMaterialId::kLast, maxPathCount, L"EvalMaterialPool_SoA0", L"EvalMaterialPoolCounter_SoA0");
+	resizePathPoolResources(commandList, &evalMaterialPools_SoA1, sizeof(Common::SurfaceHitInfo_SoA1), (uint32)EMaterialId::kLast, maxPathCount, L"EvalMaterialPool_SoA1", L"EvalMaterialPoolCounter_SoA1");
+	resizePathPoolResources(commandList, &evalMaterialPools_SoA2, sizeof(Common::SurfaceHitInfo_SoA2), (uint32)EMaterialId::kLast, maxPathCount, L"EvalMaterialPool_SoA2", L"EvalMaterialPoolCounter_SoA2");
+	resizePathPoolResources(commandList, &evalMaterialPools_SoA3, sizeof(Common::SurfaceHitInfo_SoA3), (uint32)EMaterialId::kLast, maxPathCount, L"EvalMaterialPool_SoA3", L"EvalMaterialPoolCounter_SoA3");
+	resizePathPoolResources(commandList, &evalMaterialPools_SoA4, sizeof(Common::SurfaceHitInfo_SoA4), (uint32)EMaterialId::kLast, maxPathCount, L"EvalMaterialPool_SoA4", L"EvalMaterialPoolCounter_SoA4");
+#else
 	resizePathPoolResources(commandList, &evalMaterialPools, sizeof(Common::SurfaceHitInfo), (uint32)EMaterialId::kLast, maxPathCount, L"EvalMaterialPool", L"EvalMaterialPoolCounter");
+#endif
 #if EXTENSION_PATH_STREAM_COMPACTION
 	resizePathPoolResources(commandList, &extensionPathPools, sizeof(Common::ExtensionRayPath), 2, maxPathCount, L"ExtensionPathPool", L"ExtensionPathPoolCounter");
 #else
@@ -794,10 +836,17 @@ void PathTracingWavefrontKernel::resetWavefrontResources(RenderCommandList* comm
 		{
 			passInput.clearResourcePass->enqueueClear(extensionPathPools.counterBuffers.at(i), extensionPathPools.counterBufferUAVs.at(i), counterClearValue);
 		}
+#if WAVEFRONT_SOA
+		for (uint32 i = 0; i < evalMaterialPools_SoA0.arrayLength; ++i)
+		{
+			passInput.clearResourcePass->enqueueClear(evalMaterialPools_SoA0.counterBuffers.at(i), evalMaterialPools_SoA0.counterBufferUAVs.at(i), counterClearValue);
+		}
+#else
 		for (uint32 i = 0; i < evalMaterialPools.arrayLength; ++i)
 		{
 			passInput.clearResourcePass->enqueueClear(evalMaterialPools.counterBuffers.at(i), evalMaterialPools.counterBufferUAVs.at(i), counterClearValue);
 		}
+#endif
 		passInput.clearResourcePass->executeClears(commandList, frameInfo);
 	}
 
@@ -935,10 +984,17 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 		SCOPED_DRAW_EVENT(commandList, ClearCounters);
 
 		const auto counterClearValue = ClearResourcePass::uint4ClearValue(0, 0, 0, 0);
+#if WAVEFRONT_SOA
+		for (uint32 i = 0; i < evalMaterialPools_SoA0.arrayLength; ++i)
+		{
+			passInput.clearResourcePass->enqueueClear(evalMaterialPools_SoA0.counterBuffers.at(i), evalMaterialPools_SoA0.counterBufferUAVs.at(i), counterClearValue);
+		}
+#else
 		for (uint32 i = 0; i < evalMaterialPools.arrayLength; ++i)
 		{
 			passInput.clearResourcePass->enqueueClear(evalMaterialPools.counterBuffers.at(i), evalMaterialPools.counterBufferUAVs.at(i), counterClearValue);
 		}
+#endif
 		passInput.clearResourcePass->executeClears(commandList, frameInfo);
 	}
 
@@ -961,11 +1017,23 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, lightingBuffers[0].get() },
 			{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, lightingBuffers[1].get() },
 		};
+#if WAVEFRONT_SOA
+		for (uint32 i = 0; i < evalMaterialPools_SoA0.arrayLength; ++i)
+		{
+			bufferBarriers.push_back({ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, evalMaterialPools_SoA0.counterBuffers.at(i) });
+			bufferBarriers.push_back({ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, evalMaterialPools_SoA0.buffers.at(i) });
+			bufferBarriers.push_back({ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, evalMaterialPools_SoA1.buffers.at(i) });
+			bufferBarriers.push_back({ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, evalMaterialPools_SoA2.buffers.at(i) });
+			bufferBarriers.push_back({ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, evalMaterialPools_SoA3.buffers.at(i) });
+			bufferBarriers.push_back({ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, evalMaterialPools_SoA4.buffers.at(i) });
+		}
+#else
 		for (uint32 i = 0; i < evalMaterialPools.arrayLength; ++i)
 		{
 			bufferBarriers.push_back({ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, evalMaterialPools.buffers.at(i) });
 			bufferBarriers.push_back({ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, evalMaterialPools.counterBuffers.at(i) });
 		}
+#endif
 		commandList->barrierAuto((uint32)bufferBarriers.size(), bufferBarriers.data(), 0, nullptr, 0, nullptr);
 
 		auto gpuSceneDesc = passInput.gpuScene->queryMaterialDescriptors();
@@ -986,8 +1054,17 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 		SPT.structuredBuffer("pathPoolCounterBuffer", pathPools.counterBufferSRVs.at(currentPathPoolIndex));
 		SPT.rwStructuredBuffer("rwLightingBuffer0", lightingBufferUAVs[0].get());
 		SPT.rwStructuredBuffer("rwLightingBuffer1", lightingBufferUAVs[1].get());
+#if WAVEFRONT_SOA
+		SPT.rwStructuredBuffer("rwEvalMaterialPoolBuffers_SoA0", evalMaterialPools_SoA0.bufferUAVs.at(0)->getSourceHeap(), evalMaterialPools_SoA0.bufferUAVs.at(0)->getDescriptorIndexInHeap(), evalMaterialPools_SoA0.arrayLength);
+		SPT.rwStructuredBuffer("rwEvalMaterialPoolBuffers_SoA1", evalMaterialPools_SoA1.bufferUAVs.at(0)->getSourceHeap(), evalMaterialPools_SoA1.bufferUAVs.at(0)->getDescriptorIndexInHeap(), evalMaterialPools_SoA1.arrayLength);
+		SPT.rwStructuredBuffer("rwEvalMaterialPoolBuffers_SoA2", evalMaterialPools_SoA2.bufferUAVs.at(0)->getSourceHeap(), evalMaterialPools_SoA2.bufferUAVs.at(0)->getDescriptorIndexInHeap(), evalMaterialPools_SoA2.arrayLength);
+		SPT.rwStructuredBuffer("rwEvalMaterialPoolBuffers_SoA3", evalMaterialPools_SoA3.bufferUAVs.at(0)->getSourceHeap(), evalMaterialPools_SoA3.bufferUAVs.at(0)->getDescriptorIndexInHeap(), evalMaterialPools_SoA3.arrayLength);
+		SPT.rwStructuredBuffer("rwEvalMaterialPoolBuffers_SoA4", evalMaterialPools_SoA4.bufferUAVs.at(0)->getSourceHeap(), evalMaterialPools_SoA4.bufferUAVs.at(0)->getDescriptorIndexInHeap(), evalMaterialPools_SoA4.arrayLength);
+		SPT.rwStructuredBuffer("rwEvalMaterialPoolCounterBuffers", evalMaterialPools_SoA0.counterBufferUAVs.at(0)->getSourceHeap(), evalMaterialPools_SoA0.counterBufferUAVs.at(0)->getDescriptorIndexInHeap(), evalMaterialPools_SoA0.arrayLength);
+#else
 		SPT.rwStructuredBuffer("rwEvalMaterialPoolBuffers", evalMaterialPools.bufferUAVs.at(0)->getSourceHeap(), evalMaterialPools.bufferUAVs.at(0)->getDescriptorIndexInHeap(), evalMaterialPools.arrayLength);
 		SPT.rwStructuredBuffer("rwEvalMaterialPoolCounterBuffers", evalMaterialPools.counterBufferUAVs.at(0)->getSourceHeap(), evalMaterialPools.counterBufferUAVs.at(0)->getDescriptorIndexInHeap(), evalMaterialPools.arrayLength);
+#endif
 
 		// Resize volatile heaps if needed.
 		if (wavefrontDepth == 0)
@@ -1068,23 +1145,49 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 		{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, lightingBuffers[0].get() },
 		{ EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, lightingBuffers[1].get() },
 	};
+#if WAVEFRONT_SOA
+	for (uint32 i = 0; i < (uint32)EMaterialId::kLast; ++i)
+	{
+		bufferBarriers.push_back({ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, evalMaterialPools_SoA0.counterBuffers.at(i) });
+		bufferBarriers.push_back({ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, evalMaterialPools_SoA0.buffers.at(i) });
+		bufferBarriers.push_back({ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, evalMaterialPools_SoA1.buffers.at(i) });
+		bufferBarriers.push_back({ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, evalMaterialPools_SoA2.buffers.at(i) });
+		bufferBarriers.push_back({ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, evalMaterialPools_SoA3.buffers.at(i) });
+		bufferBarriers.push_back({ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, evalMaterialPools_SoA4.buffers.at(i) });
+	}
+#else
 	for (uint32 i = 0; i < (uint32)EMaterialId::kLast; ++i)
 	{
 		bufferBarriers.push_back({ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, evalMaterialPools.buffers.at(i) });
 		bufferBarriers.push_back({ EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, evalMaterialPools.counterBuffers.at(i) });
 	}
+#endif
 	commandList->barrierAuto((uint32)bufferBarriers.size(), bufferBarriers.data(), 0, nullptr, 0, nullptr);
 
 	for (uint32 i = 0; i < (uint32)EMaterialId::kLast; ++i)
 	{
 		const uint32 kNumThreads = 64;
+#if WAVEFRONT_SOA
+		passInput.indirectDispatchHelper->prepareIndirectDispatchX(
+			commandList, frameInfo, evalMaterialPools_SoA0.counterBuffers.at(i), evalMaterialPools_SoA0.counterBufferSRVs.at(i), kNumThreads);
+#else
 		passInput.indirectDispatchHelper->prepareIndirectDispatchX(
 			commandList, frameInfo, evalMaterialPools.counterBuffers.at(i), evalMaterialPools.counterBufferSRVs.at(i), kNumThreads);
+#endif
 
 		ShaderParameterTable SPT{};
 		SPT.constantBuffer("passUniform", uniformCBV);
+#if WAVEFRONT_SOA
+		SPT.structuredBuffer("evalMaterialPoolBuffer_SoA0", evalMaterialPools_SoA0.bufferSRVs.at(i));
+		SPT.structuredBuffer("evalMaterialPoolBuffer_SoA1", evalMaterialPools_SoA1.bufferSRVs.at(i));
+		SPT.structuredBuffer("evalMaterialPoolBuffer_SoA2", evalMaterialPools_SoA2.bufferSRVs.at(i));
+		SPT.structuredBuffer("evalMaterialPoolBuffer_SoA3", evalMaterialPools_SoA3.bufferSRVs.at(i));
+		SPT.structuredBuffer("evalMaterialPoolBuffer_SoA4", evalMaterialPools_SoA4.bufferSRVs.at(i));
+		SPT.structuredBuffer("evalMaterialPoolCounterBuffer", evalMaterialPools_SoA0.counterBufferSRVs.at(i));
+#else
 		SPT.structuredBuffer("evalMaterialPoolBuffer", evalMaterialPools.bufferSRVs.at(i));
 		SPT.structuredBuffer("evalMaterialPoolCounterBuffer", evalMaterialPools.counterBufferSRVs.at(i));
+#endif
 		SPT.structuredBuffer("transformBuffer", passInput.gpuScene->getTransformBufferSRV());
 		SPT.structuredBuffer("materialBuffer", gpuSceneDesc.materialBufferSRV);
 		SPT.rwStructuredBuffer("rwNextPathBuffer", pathPools.bufferUAVs.at(nextPathPoolIndex));

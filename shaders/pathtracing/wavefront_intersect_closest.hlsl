@@ -21,6 +21,10 @@
 // #wip: Defien OCTAHEDRAL
 #define OCTAHEDRAL 1
 
+#if !defined(WAVEFRONT_SOA)
+	#error WAVEFRONT_SOA should be defined as 0 or 1
+#endif
+
 struct PassUniform
 {
 	uint     renderTargetWidth;
@@ -66,8 +70,17 @@ StructuredBuffer<wavefront::RayPath>           pathPoolBuffer                   
 Buffer<uint>                                   pathPoolCounterBuffer                               : register(t1, space1);
 RWStructuredBuffer<float4>                     rwLightingBuffer0                                   : register(u1, space1);
 RWStructuredBuffer<float4>                     rwLightingBuffer1                                   : register(u2, space1);
-RWStructuredBuffer<wavefront:: SurfaceHitInfo> rwEvalMaterialPoolBuffers[MATERIAL_ID_COUNT]        : register(u0, space2);
+#if WAVEFRONT_SOA
+RWBuffer<uint>                                     rwEvalMaterialPoolCounterBuffers[MATERIAL_ID_COUNT] : register(u0, space2);
+RWStructuredBuffer<wavefront::SurfaceHitInfo_SoA0> rwEvalMaterialPoolBuffers_SoA0[MATERIAL_ID_COUNT]   : register(u0, space3);
+RWStructuredBuffer<wavefront::SurfaceHitInfo_SoA1> rwEvalMaterialPoolBuffers_SoA1[MATERIAL_ID_COUNT]   : register(u0, space4);
+RWStructuredBuffer<wavefront::SurfaceHitInfo_SoA2> rwEvalMaterialPoolBuffers_SoA2[MATERIAL_ID_COUNT]   : register(u0, space5);
+RWStructuredBuffer<wavefront::SurfaceHitInfo_SoA3> rwEvalMaterialPoolBuffers_SoA3[MATERIAL_ID_COUNT]   : register(u0, space6);
+RWStructuredBuffer<wavefront::SurfaceHitInfo_SoA4> rwEvalMaterialPoolBuffers_SoA4[MATERIAL_ID_COUNT]   : register(u0, space7);
+#else
+RWStructuredBuffer<wavefront::SurfaceHitInfo>  rwEvalMaterialPoolBuffers[MATERIAL_ID_COUNT]        : register(u0, space2);
 RWBuffer<uint>                                 rwEvalMaterialPoolCounterBuffers[MATERIAL_ID_COUNT] : register(u0, space3);
+#endif
 
 SamplerState skyboxSampler : register(s0, space0);
 
@@ -147,8 +160,28 @@ void MainRaygen()
 	}
 	else
 	{
+#if WAVEFRONT_SOA
+		wavefront::SurfaceHitInfo_SoA0 surfaceInfo_SoA0;
+		wavefront::SurfaceHitInfo_SoA1 surfaceInfo_SoA1;
+		wavefront::SurfaceHitInfo_SoA2 surfaceInfo_SoA2;
+		wavefront::SurfaceHitInfo_SoA3 surfaceInfo_SoA3;
+		wavefront::SurfaceHitInfo_SoA4 surfaceInfo_SoA4;
+		
+		surfaceInfo_SoA0.positionWS            = hitPayload.hitTime * rayDesc.Direction + rayDesc.Origin;
+		surfaceInfo_SoA0.inIoR                 = rayPath.indexOfRefraction;
+		surfaceInfo_SoA1.materialBufferOffset  = hitPayload.materialBufferOffset;
+		surfaceInfo_SoA1.transformIndex        = hitPayload.transformIndex;
+		surfaceInfo_SoA1.imageCoordLinearIndex = rayPath.imageCoordLinearIndex;
+		surfaceInfo_SoA1.pathLength            = rayPath.pathLength + 1;
+		surfaceInfo_SoA2.encodedNormalLS       = octahedral::encode(hitPayload.surfaceNormal);
+		surfaceInfo_SoA2.encodedTangentLS      = octahedral::encode(hitPayload.surfaceTangent);
+		surfaceInfo_SoA3.texcoord              = hitPayload.texcoord;
+		surfaceInfo_SoA3.encodedInRayDir       = octahedral::encode(rayPath.directionWS);
+		surfaceInfo_SoA4.modulation            = rayPath.modulation;
+		surfaceInfo_SoA4._pad0                 = 0;
+#else
 		wavefront::SurfaceHitInfo surfaceInfo;
-#if OCTAHEDRAL
+	#if OCTAHEDRAL
 		surfaceInfo.positionWS            = hitPayload.hitTime * rayDesc.Direction + rayDesc.Origin;
 		surfaceInfo.materialBufferOffset  = hitPayload.materialBufferOffset;
 		surfaceInfo.encodedNormalLS       = octahedral::encode(hitPayload.surfaceNormal);
@@ -160,7 +193,7 @@ void MainRaygen()
 		surfaceInfo.currentPathLength     = rayPath.pathLength + 1;
 		surfaceInfo.modulation            = rayPath.modulation;
 		surfaceInfo.inIoR                 = rayPath.indexOfRefraction;
-#else
+	#else
 		surfaceInfo.positionWS            = hitPayload.hitTime * rayDesc.Direction + rayDesc.Origin;
 		surfaceInfo.materialBufferOffset  = hitPayload.materialBufferOffset;
 		surfaceInfo.normalLS              = hitPayload.surfaceNormal;
@@ -173,13 +206,22 @@ void MainRaygen()
 		surfaceInfo.inIoR                 = rayPath.indexOfRefraction;
 		surfaceInfo.modulation            = rayPath.modulation;
 		surfaceInfo._pad0                 = 0;
-#endif
+	#endif // OCTAHEDRAL
+#endif // WAVEFRONT_SOA
 		
 		uint queueIx = hitPayload.materialID - 1; // Valid materialID starts from 1.
 		
 		uint nextPathIx;
 		InterlockedAdd(rwEvalMaterialPoolCounterBuffers[queueIx][0], 1, nextPathIx);
+#if WAVEFRONT_SOA
+		rwEvalMaterialPoolBuffers_SoA0[queueIx][nextPathIx] = surfaceInfo_SoA0;
+		rwEvalMaterialPoolBuffers_SoA1[queueIx][nextPathIx] = surfaceInfo_SoA1;
+		rwEvalMaterialPoolBuffers_SoA2[queueIx][nextPathIx] = surfaceInfo_SoA2;
+		rwEvalMaterialPoolBuffers_SoA3[queueIx][nextPathIx] = surfaceInfo_SoA3;
+		rwEvalMaterialPoolBuffers_SoA4[queueIx][nextPathIx] = surfaceInfo_SoA4;
+#else
 		rwEvalMaterialPoolBuffers[queueIx][nextPathIx] = surfaceInfo;
+#endif
 	}
 }
 

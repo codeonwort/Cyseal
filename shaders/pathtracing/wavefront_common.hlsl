@@ -48,6 +48,35 @@ namespace wavefront
 		#endif
 	};
 	
+	// Group by 16 bytes
+	struct SurfaceHitInfo_SoA0
+	{
+		float3 positionWS;
+		float  inIoR;
+	};
+	struct SurfaceHitInfo_SoA1
+	{
+		uint   materialBufferOffset;
+		uint   transformIndex;
+		uint   imageCoordLinearIndex;
+		uint   pathLength;
+	};
+	struct SurfaceHitInfo_SoA2
+	{
+		float2 encodedNormalLS;
+		float2 encodedTangentLS;
+	};
+	struct SurfaceHitInfo_SoA3
+	{
+		float2 texcoord;
+		float2 encodedInRayDir; // Direction of the ray that was used for tracing the surface hit point.
+	};
+	struct SurfaceHitInfo_SoA4
+	{
+		float3 modulation;
+		float  _pad0;
+	};
+	
 	struct ExtensionRayPath
 	{
 		float3 positionWS;
