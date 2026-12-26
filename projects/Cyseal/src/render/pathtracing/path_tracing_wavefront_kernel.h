@@ -7,6 +7,9 @@
 #include "render/material.h"
 #include "render/util/volatile_descriptor.h"
 
+// #todo-wavefront: No perf improvement from SoA ??? :/
+#define WAVEFRONT_SOA 1
+
 class SceneProxy;
 class GPUScene;
 class ClearResourcePass;
@@ -50,7 +53,9 @@ private:
 	// so that they can be bound to SPT as an array of buffers.
 	struct PathPoolResources
 	{
-		uint32                            arrayLength;
+		uint32                            itemSize = 0;
+		uint32                            arrayLength = 0;
+		uint32                            maxPathCount = 0;
 		std::vector<Buffer*>              buffers;
 		std::vector<ShaderResourceView*>  bufferSRVs;
 		std::vector<UnorderedAccessView*> bufferUAVs;
@@ -62,8 +67,8 @@ private:
 	};
 
 	void initializePipelines();
-	void initializeResources();
-	void initializePathPoolResources(PathPoolResources* resources, uint32 itemSize, uint32 arrayLength, uint32 maxPathCount, const wchar_t* bufferDebugName, const wchar_t* counterBufferDebugName);
+	void resizePathPools(RenderCommandList* commandList, uint32 maxPathCount);
+	void resizePathPoolResources(RenderCommandList* commandList, PathPoolResources* resources, uint32 itemSize, uint32 arrayLength, uint32 maxPathCount, const wchar_t* bufferDebugName, const wchar_t* counterBufferDebugName);
 	void resizeLightingBuffers(RenderCommandList* commandList, uint32 width, uint32 height);
 	void resetWavefrontResources(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
@@ -81,18 +86,22 @@ private:
 
 	PathPoolResources                        pathPools;
 	uint32                                   currentPathPoolIndex;
-	uint32                                   nextPathPoolIndex; // #todo-wavefront: I think I can reuse single pathPool but let's go naive for now.
-	PathPoolResources                        escapedPathPool;
+	uint32                                   nextPathPoolIndex;
+#if WAVEFRONT_SOA
+	// Since counters will be always same, use SoA0's counter buffer whenever counter is needed.
+	PathPoolResources                        evalMaterialPools_SoA0;
+	PathPoolResources                        evalMaterialPools_SoA1;
+	PathPoolResources                        evalMaterialPools_SoA2;
+	PathPoolResources                        evalMaterialPools_SoA3;
+	PathPoolResources                        evalMaterialPools_SoA4;
+#else
 	PathPoolResources                        evalMaterialPools;
-	PathPoolResources                        extensionPathPool;
+#endif
+	PathPoolResources                        extensionPathPools; // 0 = sparse, 1 = stream compaction
+
 	UniquePtr<Buffer>                        lightingBuffers[2]; // 0 = direct lighting, 1 = indirect lighting
 	UniquePtr<ShaderResourceView>            lightingBufferSRVs[2];
 	UniquePtr<UnorderedAccessView>           lightingBufferUAVs[2];
-
-	// Logic kernel
-
-	UniquePtr<ComputePipelineState>          logicKernelPipeline;
-	VolatileDescriptorHelper                 logicPassDescriptor;
 
 	// NewPath kernel
 
@@ -140,6 +149,12 @@ private:
 	UniquePtr<Buffer>                        prepareIndirectRaysCommandBuffer;
 	UniquePtr<UnorderedAccessView>           prepareIndirectRaysCommandBufferUAV;
 	uint32                                   numIndirectRaysInvocations;
+
+	// Util: Stream compaction
+
+	UniquePtr<ComputePipelineState>          streamCompactionPipeline;
+	VolatileDescriptorHelper                 streamCompactionPassDescriptor;
+	DescriptorIndexTracker                   streamCompactionPassDescriptorTracker;
 
 	// Debug visualization
 

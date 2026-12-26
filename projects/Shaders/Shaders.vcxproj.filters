@@ -139,6 +139,9 @@
     <FxCompile Include="..\..\shaders\pathtracing\wavefront_resolve.hlsl">
       <Filter>pathtracing</Filter>
     </FxCompile>
+    <FxCompile Include="..\..\shaders\pathtracing\wavefront_stream_compaction.hlsl">
+      <Filter>pathtracing</Filter>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="amd">
