@@ -26,6 +26,7 @@ namespace Render
 		{
 			ResourceFinder::get().addBaseDirectory(L"../");
 			ResourceFinder::get().addBaseDirectory(L"../../");
+			ResourceFinder::get().addBaseDirectory(L"../../media/");
 			ResourceFinder::get().addBaseDirectory(L"../../external/");
 			
 			uint32 numFail = 0;

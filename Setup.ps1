@@ -81,24 +81,6 @@ $zip_list = @(
 		'external/dear_imgui'
 	),
 	@(
-		'http://www.humus.name/Textures/Footballfield.zip',
-		'external',
-		'skybox_Footballfield.zip',
-		'external/skybox_Footballfield'
-	),
-	@(
-		'http://www.humus.name/Textures/Meadow.zip',
-		'external',
-		'skybox_Meadow.zip',
-		'external/skybox_Meadow'
-	),
-	@(
-		'http://www.humus.name/Textures/IceRiver.zip',
-		'external',
-		'skybox_IceRiver.zip',
-		'external/skybox_IceRiver'
-	),
-	@(
 		'https://ambientcg.com/get?file=Bricks105_1K-JPG.zip',
 		'external',
 		'ambientcg-bricks105-1k-jpg.zip',

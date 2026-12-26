@@ -14,11 +14,11 @@ namespace Loader
 		{
 			ResourceFinder::get().addBaseDirectory(L"../");
 			ResourceFinder::get().addBaseDirectory(L"../../");
-			ResourceFinder::get().addBaseDirectory(L"../../shaders/");
+			ResourceFinder::get().addBaseDirectory(L"../../media/");
 			ResourceFinder::get().addBaseDirectory(L"../../external/");
 
 			ImageLoader loader;
-			ImageLoadData* imageData = loader.load(L"external/skybox_Footballfield/negx.jpg");
+			ImageLoadData* imageData = loader.load(L"skybox_Footballfield/negx.jpg");
 
 			Assert::IsNotNull(imageData);
 			Assert::IsNotNull(imageData->buffer);

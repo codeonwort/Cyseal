@@ -147,6 +147,7 @@ namespace Loader
 		{
 			ResourceFinder::get().addBaseDirectory(L"../");
 			ResourceFinder::get().addBaseDirectory(L"../../");
+			ResourceFinder::get().addBaseDirectory(L"../../media/");
 			ResourceFinder::get().addBaseDirectory(L"../../external/");
 
 			MaterialShaderDatabase::get().compileMaterials(nullptr, true);
@@ -171,6 +172,7 @@ namespace Loader
 		{
 			ResourceFinder::get().addBaseDirectory(L"../");
 			ResourceFinder::get().addBaseDirectory(L"../../");
+			ResourceFinder::get().addBaseDirectory(L"../../media/");
 			ResourceFinder::get().addBaseDirectory(L"../../external/");
 
 			MaterialShaderDatabase::get().compileMaterials(nullptr, true);
@@ -186,6 +188,7 @@ namespace Loader
 		{
 			ResourceFinder::get().addBaseDirectory(L"../");
 			ResourceFinder::get().addBaseDirectory(L"../../");
+			ResourceFinder::get().addBaseDirectory(L"../../media/");
 			ResourceFinder::get().addBaseDirectory(L"../../external/");
 
 			MaterialShaderDatabase::get().compileMaterials(nullptr, true);
