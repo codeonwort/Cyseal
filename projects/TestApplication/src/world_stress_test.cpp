@@ -19,7 +19,7 @@
 #define CAMERA_Z_NEAR        0.01f
 #define CAMERA_Z_FAR         10000.0f
 
-#define NUM_ROWS             10
+#define NUM_ROWS             20
 #define NUM_COLS             40
 #define NUM_MATERIALS        20
 
@@ -53,6 +53,7 @@ void World_StressTest::onInitialize()
 		rng.resetSeed(20261226);
 
 		const float spaceX = 4.0f;
+		const float rangeY = 30.0f;
 		const float spaceZ = 4.0f;
 		float x0 = -0.5f * (float)NUM_COLS * spaceX;
 		float y0 = -5.0f;
@@ -62,6 +63,8 @@ void World_StressTest::onInitialize()
 		{
 			vec3 scale      = vec3(1, 1, 1);
 			vec3 position   = vec3(0, 0, 0);
+			vec3 axis       = vec3(0, 1, 0);
+			float angle     = 0.0f;
 		};
 		std::vector<BoxSpawnParams> boxSpawnParams;
 
@@ -70,8 +73,15 @@ void World_StressTest::onInitialize()
 			for (uint32 col = 0; col < NUM_COLS; ++col)
 			{
 				vec3 scale = vec3(1 + 2 * rng.get(), 1 + 2 * rng.get(), 1 + 2 * rng.get());
-				vec3 pos = vec3(x0 + spaceX * (float)col, y0, z0 + spaceZ * (float)row);
-				boxSpawnParams.push_back({ .scale = scale, .position = pos });
+				vec3 pos = vec3(x0 + spaceX * (float)col, y0 + rangeY * rng.get(), z0 + spaceZ * (float)row);
+
+				float axisX = (0.2f + 0.8f * rng.get()) * (rng.get() < 0.5f ? 1 : -1);
+				float axisY = (0.2f + 0.8f * rng.get()) * (rng.get() < 0.5f ? 1 : -1);
+				float axisZ = (0.2f + 0.8f * rng.get()) * (rng.get() < 0.5f ? 1 : -1);
+				vec3 axis = normalize(vec3(axisX, axisY, axisZ));
+				float angle = rng.get() * 180.0f;
+				
+				boxSpawnParams.push_back({ .scale = scale, .position = pos, .axis = axis, .angle = angle });
 			}
 		}
 
@@ -102,6 +112,7 @@ void World_StressTest::onInitialize()
 			auto box = new StaticMesh;
 			box->setScale(params.scale);
 			box->setPosition(params.position);
+			box->setRotation(params.axis, params.angle);
 
 			MesoGeometryAssets geomAssets = MesoGeometryAssets::createFrom(G);
 			MesoGeometryAssets::addStaticMeshSections(box, 0, geomAssets, materialAssets[materialPicker.get()]);
