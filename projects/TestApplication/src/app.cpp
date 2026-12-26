@@ -496,6 +496,15 @@ void TestApplication::onTick(float deltaSeconds)
 				{
 					ImGui::Text("Tag: %u, bytes = %u", i, MemoryTracker::get().getTotalBytes((EMemoryTag)i));
 				}
+				VideoMemoryInfo vramInfo{};
+				if (gRenderDevice->queryVideoMemory(&vramInfo))
+				{
+					ImGui::Text("VRAM: GiB = %f", (float)vramInfo.currentUsage / (1024.0f * 1024.0f));
+				}
+				else
+				{
+					ImGui::Text("VRAM: Failed to query");
+				}
 			}
 			
 			ImGui::End();
