@@ -59,6 +59,13 @@ struct RenderDeviceCreateParams
 	bool                     bAttachGPUDebugger  = false;
 };
 
+// DXGI_QUERY_VIDEO_MEMORY_INFO
+// #todo-rhi: No equivalent API in Vulkan?
+struct VideoMemoryInfo
+{
+	uint64 currentUsage; // in bytes
+};
+
 // ID3D12Device
 // VkDevice
 class RenderDevice
@@ -228,6 +235,9 @@ public:
 
 	virtual uint32 getRawFormatR16UInt() const = 0;
 	virtual uint32 getRawFormatR32UInt() const = 0;
+
+	/// Returns false if query has failed.
+	virtual bool queryVideoMemory(VideoMemoryInfo* outInfo) = 0;
 
 protected:
 	RenderDeviceCreateParams createParams;

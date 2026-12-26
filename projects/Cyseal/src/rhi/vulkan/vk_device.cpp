@@ -1424,6 +1424,13 @@ void VulkanDevice::copyDescriptors(
 	CHECK_NO_ENTRY();
 }
 
+bool VulkanDevice::queryVideoMemory(VideoMemoryInfo* outInfo)
+{
+	// #todo-vulkan
+	// but no CHECK_NO_ENTRY
+    return false;
+}
+
 void VulkanDevice::beginVkDebugMarker(
 	VkCommandBuffer& cmdBuffer,
 	const char* debugName,

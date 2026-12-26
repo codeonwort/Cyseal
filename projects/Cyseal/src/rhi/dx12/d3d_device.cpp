@@ -95,6 +95,7 @@ D3DDevice::~D3DDevice()
 
 	fence.Reset();
 
+	dxgiAdapter.Reset();
 	dxgiFactory.Reset();
 	device.Reset();
 }
@@ -136,14 +137,14 @@ void D3DDevice::onInitialize(const RenderDeviceCreateParams& createParams)
 
 	HR( CreateDXGIFactory2(dxgiFactoryFlags, IID_PPV_ARGS(&dxgiFactory)) );
 
-	WRL::ComPtr<IDXGIAdapter1> hardwareAdapter;
-	getHardwareAdapter(dxgiFactory.Get(), &hardwareAdapter);
+	dxgiAdapter.Reset();
+	getHardwareAdapter(dxgiFactory.Get(), &dxgiAdapter);
 
 	// Warning: Fails here if the process is launched by Start Graphics Debugging. (GRFXTool::ToolException)
 	//          OK, seems VS-integrated Graphics Debugging is not maintained anymore and I have to use PIX :/
 	// Create a device with feature level 11.0 to verify if the graphics card supports DX12.
 	const D3D_FEATURE_LEVEL minFeatureLevel = D3D_FEATURE_LEVEL_11_0;
-	if (FAILED(D3D12CreateDevice(hardwareAdapter.Get(), minFeatureLevel, IID_PPV_ARGS(&device))))
+	if (FAILED(D3D12CreateDevice(dxgiAdapter.Get(), minFeatureLevel, IID_PPV_ARGS(&device))))
 	{
 		CHECK(0);
 	}
@@ -171,7 +172,7 @@ void D3DDevice::onInitialize(const RenderDeviceCreateParams& createParams)
 		device.Reset();
 
 		HR(D3D12CreateDevice(
-			hardwareAdapter.Get(),
+			dxgiAdapter.Get(),
 			featureLevelCandidates.MaxSupportedFeatureLevel,
 			IID_PPV_ARGS(&device)));
 	}
@@ -902,4 +903,27 @@ void D3DDevice::copyDescriptors(
 	srcHandle.ptr += descSize * srcHeapDescriptorStartOffset;
 
 	device->CopyDescriptorsSimple(numDescriptors, destHandle, srcHandle, into_d3d::descriptorHeapType(dstType));
+}
+
+bool D3DDevice::queryVideoMemory(VideoMemoryInfo* outInfo)
+{
+	WRL::ComPtr<IDXGIAdapter3> dxgiAdapter3;
+	if (FAILED(dxgiAdapter.As(&dxgiAdapter3)))
+	{
+		return false;
+	}
+
+	// DXGI_MEMORY_SEGMENT_GROUP_LOCAL = video memory
+	// DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL = system memory
+	DXGI_MEMORY_SEGMENT_GROUP segment = DXGI_MEMORY_SEGMENT_GROUP_LOCAL;
+
+	DXGI_QUERY_VIDEO_MEMORY_INFO vramInfo;
+	if (FAILED(dxgiAdapter3->QueryVideoMemoryInfo(0 /*NodeIndex*/, segment, &vramInfo)))
+	{
+		return false;
+	}
+
+	outInfo->currentUsage = vramInfo.CurrentUsage;
+
+	return true;
 }
