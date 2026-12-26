@@ -19,8 +19,8 @@
 #define CAMERA_Z_NEAR        0.01f
 #define CAMERA_Z_FAR         10000.0f
 
-#define NUM_ROWS             20
-#define NUM_COLS             40
+#define NUM_ROWS             400
+#define NUM_COLS             100
 #define NUM_MATERIALS        20
 
 void World_StressTest::onInitialize()
@@ -31,7 +31,7 @@ void World_StressTest::onInitialize()
 	// Ground
 	{
 		Geometry* planeGeometry = new Geometry;
-		ProceduralGeometry::plane(*planeGeometry, 500.0f, 500.0f, 2, 2, ProceduralGeometry::EPlaneNormal::Y);
+		ProceduralGeometry::plane(*planeGeometry, 2000.0f, 2000.0f, 2, 2, ProceduralGeometry::EPlaneNormal::Y);
 
 		auto material = makeShared<MaterialAsset>(EMaterialId::DefaultLit);
 		material->setAlbedoMultiplier(vec3(0.5f, 0.5f, 0.5f));
@@ -53,7 +53,7 @@ void World_StressTest::onInitialize()
 		rng.resetSeed(20261226);
 
 		const float spaceX = 4.0f;
-		const float rangeY = 30.0f;
+		const float rangeY = 100.0f;
 		const float spaceZ = 4.0f;
 		float x0 = -0.5f * (float)NUM_COLS * spaceX;
 		float y0 = -5.0f;
@@ -73,7 +73,7 @@ void World_StressTest::onInitialize()
 			for (uint32 col = 0; col < NUM_COLS; ++col)
 			{
 				vec3 scale = vec3(1 + 2 * rng.get(), 1 + 2 * rng.get(), 1 + 2 * rng.get());
-				vec3 pos = vec3(x0 + spaceX * (float)col, y0 + rangeY * rng.get(), z0 + spaceZ * (float)row);
+				vec3 pos = vec3(x0 + spaceX * (float)col, y0 + rangeY * rng.get(), z0 - spaceZ * (float)row);
 
 				float axisX = (0.2f + 0.8f * rng.get()) * (rng.get() < 0.5f ? 1 : -1);
 				float axisY = (0.2f + 0.8f * rng.get()) * (rng.get() < 0.5f ? 1 : -1);
@@ -101,21 +101,34 @@ void World_StressTest::onInitialize()
 			materialAssets.push_back(material);
 		}
 
+		Geometry* geomCube = new Geometry;
+		ProceduralGeometry::cube(*geomCube);
+		Geometry* geomSphere = new Geometry;
+		ProceduralGeometry::icosphere(*geomSphere, 4);
+
+		std::vector<MesoGeometryAssets> geomAssets = {
+			MesoGeometryAssets::createFrom(geomCube),
+			MesoGeometryAssets::createFrom(geomSphere),
+		};
+
+		RNGInt<uint32> geomPicker;
+		geomPicker.resetSeed(20261226);
+		geomPicker.init(0, (uint32)geomAssets.size() - 1);
+
 		RNGInt<uint32> materialPicker;
 		materialPicker.resetSeed(20261226);
 		materialPicker.init(0, (uint32)materialAssets.size() - 1);
+
 		for (const BoxSpawnParams& params : boxSpawnParams)
 		{
-			Geometry* G = new Geometry;
-			ProceduralGeometry::cube(*G);
-
 			auto box = new StaticMesh;
 			box->setScale(params.scale);
 			box->setPosition(params.position);
 			box->setRotation(params.axis, params.angle);
 
-			MesoGeometryAssets geomAssets = MesoGeometryAssets::createFrom(G);
-			MesoGeometryAssets::addStaticMeshSections(box, 0, geomAssets, materialAssets[materialPicker.get()]);
+			const auto& geom = geomAssets[geomPicker.get()];
+			const auto& mat = materialAssets[materialPicker.get()];
+			MesoGeometryAssets::addStaticMeshSections(box, 0, geom, mat);
 
 			boxes.push_back(box);
 			scene->addStaticMesh(box);
