@@ -61,8 +61,10 @@ class RNGInt
 {
 public:
 	RNGInt() {}
+	/// CAUTION: Both inclusive.
 	RNGInt(T minValue, T maxValue) { init(minValue, maxValue); }
 
+	/// CAUTION: Both inclusive.
 	void init(T minValue, T maxValue)
 	{
 		std::random_device rd;
