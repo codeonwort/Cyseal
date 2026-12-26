@@ -83,6 +83,7 @@ void CysealEngine::startup(const CysealEngineCreateParams& inCreateParams)
 	ResourceFinder::get().addBaseDirectory(L"../");
 	ResourceFinder::get().addBaseDirectory(L"../../");
 	ResourceFinder::get().addBaseDirectory(L"../../shaders/");
+	ResourceFinder::get().addBaseDirectory(L"../../media/");
 	ResourceFinder::get().addBaseDirectory(L"../../external/");
 
 	// Core
