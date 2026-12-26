@@ -2,6 +2,7 @@
 #include "world1.h"
 #include "world2.h"
 #include "world_specular.h"
+#include "world_stress_test.h"
 
 #include "core/core_minimal.h"
 #include "memory/memory_tracker.h"
@@ -46,9 +47,10 @@
 
 enum class EWorldIndex : uint32
 {
-	World1         = 0,
-	World2         = 1,
-	World_Specular = 2,
+	World1           = 0,
+	World2           = 1,
+	World_Specular   = 2,
+	World_StressTest = 3,
 
 	Count,
 };
@@ -58,6 +60,7 @@ static const char** getWorldNames()
 		"World1",
 		"World2",
 		"World_Specular",
+		"World_StressTest",
 	};
 	static_assert(_countof(names) == (int)EWorldIndex::Count);
 	return names;
@@ -66,9 +69,10 @@ World* createWorldInstance(EWorldIndex worldIndex)
 {
 	switch (worldIndex)
 	{
-		case EWorldIndex::World1         : return new(EMemoryTag::World) World1;
-		case EWorldIndex::World2         : return new(EMemoryTag::World) World2;
-		case EWorldIndex::World_Specular : return new(EMemoryTag::World) World_Specular;
+		case EWorldIndex::World1           : return new(EMemoryTag::World) World1;
+		case EWorldIndex::World2           : return new(EMemoryTag::World) World2;
+		case EWorldIndex::World_Specular   : return new(EMemoryTag::World) World_Specular;
+		case EWorldIndex::World_StressTest : return new(EMemoryTag::World) World_StressTest;
 
 		case EWorldIndex::Count:
 		default:
