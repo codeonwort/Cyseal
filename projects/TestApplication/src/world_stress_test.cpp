@@ -19,21 +19,22 @@
 #define CAMERA_Z_NEAR        0.01f
 #define CAMERA_Z_FAR         10000.0f
 
+#define NUM_ROWS             10
+#define NUM_COLS             40
+#define NUM_MATERIALS        20
+
 void World_StressTest::onInitialize()
 {
-	appState->selectedIndirectSpecularMode = (int32)EIndirectSpecularMode::BRDF;
-	appState->rendererOptions.indirectSpecular = EIndirectSpecularMode::BRDF;
-
 	camera->lookAt(CAMERA_POSITION, CAMERA_LOOKAT, CAMERA_UP);
 	camera->perspective(CAMERA_FOV_Y, camera->getAspectRatio(), CAMERA_Z_NEAR, CAMERA_Z_FAR);
 
 	// Ground
 	{
 		Geometry* planeGeometry = new Geometry;
-		ProceduralGeometry::plane(*planeGeometry, 100.0f, 100.0f, 2, 2, ProceduralGeometry::EPlaneNormal::Y);
+		ProceduralGeometry::plane(*planeGeometry, 500.0f, 500.0f, 2, 2, ProceduralGeometry::EPlaneNormal::Y);
 
 		auto material = makeShared<MaterialAsset>(EMaterialId::DefaultLit);
-		material->setAlbedoMultiplier(vec3(0.05f, 0.05f, 0.05f));
+		material->setAlbedoMultiplier(vec3(0.5f, 0.5f, 0.5f));
 		material->setAlbedoTexture(gTextureManager->getSystemTextureWhite2D());
 		material->setPerceptualRoughness(0.2f);
 
@@ -48,30 +49,62 @@ void World_StressTest::onInitialize()
 
 	// Spawn boxes
 	{
-		boxSpawnParams = {
-			{ .scale = vec3(15, 15, 15), .position = vec3(-30, -5, 30), .albedo = vec3(0.9f, 0.1f, 0.1f), .roughness = 0.9f , .metalMask = 1.0f },
-			{ .scale = vec3(10, 10, 10), .position = vec3(-10, -5, 30), .albedo = vec3(0.1f, 0.9f, 0.1f), .roughness = 0.9f , .metalMask = 0.0f },
-			{ .scale = vec3(10, 10, 10), .position = vec3(5, -5, 30),   .albedo = vec3(0.9f, 0.1f, 0.1f), .roughness = 0.01f, .metalMask = 1.0f },
-			{ .scale = vec3(20, 20, 20), .position = vec3(30, -5, 30) , .albedo = vec3(0.1f, 0.9f, 0.1f), .roughness = 0.01f, .metalMask = 0.0f },
-		};
+		RNG<float> rng;
+		rng.resetSeed(20261226);
 
+		const float spaceX = 4.0f;
+		const float spaceZ = 4.0f;
+		float x0 = -0.5f * (float)NUM_COLS * spaceX;
+		float y0 = -5.0f;
+		float z0 = 0.0f;
+
+		struct BoxSpawnParams
+		{
+			vec3 scale      = vec3(1, 1, 1);
+			vec3 position   = vec3(0, 0, 0);
+		};
+		std::vector<BoxSpawnParams> boxSpawnParams;
+
+		for (uint32 row = 0; row < NUM_ROWS; ++row)
+		{
+			for (uint32 col = 0; col < NUM_COLS; ++col)
+			{
+				vec3 scale = vec3(1 + 2 * rng.get(), 1 + 2 * rng.get(), 1 + 2 * rng.get());
+				vec3 pos = vec3(x0 + spaceX * (float)col, y0, z0 + spaceZ * (float)row);
+				boxSpawnParams.push_back({ .scale = scale, .position = pos });
+			}
+		}
+
+		std::vector<SharedPtr<MaterialAsset>> materialAssets;
+		for (uint32 i = 0; i < NUM_MATERIALS; ++i)
+		{
+			vec3 albedo = vec3(0.1f + 0.8f * rng.get(), 0.1f + 0.8f * rng.get(), 0.1f + 0.8f * rng.get());
+			float roughness = (rng.get() <= 0.8) ? 0.9f : 0.01f; // Perceptual (CAUTION: the system expects linear !!!)
+			float metalMask = (rng.get() <= 0.8) ? 0.0f : 1.0f;
+
+			auto material = makeShared<MaterialAsset>(EMaterialId::DefaultLit);
+			material->setAlbedoMultiplier(albedo);
+			material->setAlbedoTexture(gTextureManager->getSystemTextureWhite2D());
+			material->setPerceptualRoughness(roughness);
+			material->setMetalMask(metalMask);
+
+			materialAssets.push_back(material);
+		}
+
+		RNGInt<uint32> materialPicker;
+		materialPicker.resetSeed(20261226);
+		materialPicker.init(0, (uint32)materialAssets.size() - 1);
 		for (const BoxSpawnParams& params : boxSpawnParams)
 		{
 			Geometry* G = new Geometry;
 			ProceduralGeometry::cube(*G);
-
-			auto material = makeShared<MaterialAsset>(EMaterialId::DefaultLit);
-			material->setAlbedoMultiplier(params.albedo);
-			material->setAlbedoTexture(gTextureManager->getSystemTextureWhite2D());
-			material->setPerceptualRoughness(params.roughness);
-			material->setMetalMask(params.metalMask);
 
 			auto box = new StaticMesh;
 			box->setScale(params.scale);
 			box->setPosition(params.position);
 
 			MesoGeometryAssets geomAssets = MesoGeometryAssets::createFrom(G);
-			MesoGeometryAssets::addStaticMeshSections(box, 0, geomAssets, material);
+			MesoGeometryAssets::addStaticMeshSections(box, 0, geomAssets, materialAssets[materialPicker.get()]);
 
 			boxes.push_back(box);
 			scene->addStaticMesh(box);
