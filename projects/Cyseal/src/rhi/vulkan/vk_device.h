@@ -122,6 +122,8 @@ public:
 	virtual uint32 getRawFormatR16UInt() const override { return VK_FORMAT_R16_UINT; }
 	virtual uint32 getRawFormatR32UInt() const override { return VK_FORMAT_R32_UINT; }
 
+	virtual bool queryVideoMemory(VideoMemoryInfo* outInfo) override;
+
 // ------------------------------------------------------------------------
 // Internal use only
 public:

@@ -118,6 +118,8 @@ public:
 	virtual uint32 getRawFormatR16UInt() const override { return DXGI_FORMAT_R16_UINT; }
 	virtual uint32 getRawFormatR32UInt() const override { return DXGI_FORMAT_R32_UINT; }
 
+	virtual bool queryVideoMemory(VideoMemoryInfo* outInfo) override;
+
 	// ------------------------------------------------------------------------
 	// Utils
 
@@ -140,6 +142,7 @@ private:
 	WRL::ComPtr<ID3D12DeviceLatest>   device;
 
 	WRL::ComPtr<IDXGIFactoryLatest>   dxgiFactory;
+	WRL::ComPtr<IDXGIAdapter1>        dxgiAdapter;
 
 	WRL::ComPtr<ID3D12Fence>          fence;
 	UINT                              currentFence = 0;
