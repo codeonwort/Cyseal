@@ -56,7 +56,7 @@ public:
 		const BLASInstanceInitDesc& blasDesc,
 		const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS& bottomLevelInputs);
 
-	void waitForBLASBuild(ID3D12GraphicsCommandList4* commandList);
+	void waitForBLASBuild(ID3D12GraphicsCommandList7* commandList);
 
 	void buildTLAS(
 		ID3D12GraphicsCommandList4* commandList,

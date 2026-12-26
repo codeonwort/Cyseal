@@ -107,18 +107,23 @@ void D3DAccelerationStructure::buildBLAS(
 	}
 }
 
-void D3DAccelerationStructure::waitForBLASBuild(ID3D12GraphicsCommandList4* commandList)
+void D3DAccelerationStructure::waitForBLASBuild(ID3D12GraphicsCommandList7* commandList)
 {
 	CHECK(std::find(blasAlreadyBuiltArray.begin(), blasAlreadyBuiltArray.end(), false) == blasAlreadyBuiltArray.end());
 	CHECK(instanceDescMapPtrCurr == instanceDescMapPtrStart + totalBLASInstances * sizeof(D3D12_RAYTRACING_INSTANCE_DESC));
 
-	// UAV barrier for TLAS build
-	std::vector<CD3DX12_RESOURCE_BARRIER> blasWaitBarriers(totalBLASDescs);
-	for (uint32 i = 0; i < totalBLASDescs; ++i)
-	{
-		blasWaitBarriers[i] = CD3DX12_RESOURCE_BARRIER::UAV(blasResourceArray[i].Get());
-	}
-	commandList->ResourceBarrier(totalBLASDescs, blasWaitBarriers.data());
+	D3D12_GLOBAL_BARRIER globalBarrier{
+		.SyncBefore   = D3D12_BARRIER_SYNC_BUILD_RAYTRACING_ACCELERATION_STRUCTURE,
+		.SyncAfter    = D3D12_BARRIER_SYNC_BUILD_RAYTRACING_ACCELERATION_STRUCTURE,
+		.AccessBefore = D3D12_BARRIER_ACCESS_RAYTRACING_ACCELERATION_STRUCTURE_WRITE,
+		.AccessAfter  = D3D12_BARRIER_ACCESS_RAYTRACING_ACCELERATION_STRUCTURE_READ,
+	};
+	D3D12_BARRIER_GROUP group{
+		.Type            = D3D12_BARRIER_TYPE_GLOBAL,
+		.NumBarriers     = 1,
+		.pGlobalBarriers = &globalBarrier,
+	};
+	commandList->Barrier(1, &group);
 }
 
 void D3DAccelerationStructure::buildTLAS(

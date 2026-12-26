@@ -655,12 +655,20 @@ AccelerationStructure* D3DRenderCommandList::buildRaytracingAccelerationStructur
 	D3DAccelerationStructure* accelStruct = new(EMemoryTag::RHI) D3DAccelerationStructure(device);
 	accelStruct->initialize(totalBLASInstances, numBLASDesc);
 
+	std::vector<D3D12_RAYTRACING_GEOMETRY_DESC> d3d_geomDescArray;
+	size_t maxSize = 0;
+	for (uint32 blasIndex = 0; blasIndex < numBLASDesc; ++blasIndex)
+	{
+		size_t newSize = blasDescArray[blasIndex].geomDescs.size();
+		if (maxSize < newSize) maxSize = newSize;
+	}
+	d3d_geomDescArray.resize(maxSize);
+
 	for (uint32 blasIndex = 0; blasIndex < numBLASDesc; ++blasIndex)
 	{
 		const auto& geomDescArray = blasDescArray[blasIndex].geomDescs;
 		const uint32 numGeomDesc = (uint32)geomDescArray.size();
 
-		std::vector<D3D12_RAYTRACING_GEOMETRY_DESC> d3d_geomDescArray(numGeomDesc);
 		for (uint32 i = 0; i < numGeomDesc; ++i)
 		{
 			into_d3d::raytracingGeometryDesc(geomDescArray[i], d3d_geomDescArray[i]);
@@ -669,7 +677,7 @@ AccelerationStructure* D3DRenderCommandList::buildRaytracingAccelerationStructur
 		D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS bottomLevelInputs{};
 		bottomLevelInputs.Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL;
 		bottomLevelInputs.Flags = buildFlags;
-		bottomLevelInputs.NumDescs = (uint32)d3d_geomDescArray.size();
+		bottomLevelInputs.NumDescs = numGeomDesc;
 		bottomLevelInputs.DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY;
 		bottomLevelInputs.pGeometryDescs = d3d_geomDescArray.data();
 
