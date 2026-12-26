@@ -1,0 +1,1 @@
+This directory contains some resource files to run the applications in this repository. Resource files are usually downloaded via `Setup.ps1` but resources whose original download links are broken (e.g., Humus skybox textures) will be included here.
