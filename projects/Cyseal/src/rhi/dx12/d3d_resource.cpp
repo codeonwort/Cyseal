@@ -31,8 +31,6 @@ void D3DAccelerationStructure::initialize(uint32 numBLASInstances, uint32 numBLA
 	totalBLASInstances = numBLASInstances;
 	totalBLASDescs = numBLAS;
 	
-	blasScratchResourceArray.resize(totalBLASDescs);
-	blasResourceArray.resize(totalBLASDescs);
 	blasAlreadyBuiltArray.resize(totalBLASDescs, false);
 
 	allocateUploadBuffer(
@@ -50,6 +48,45 @@ void D3DAccelerationStructure::initialize(uint32 numBLASInstances, uint32 numBLA
 	srv->temp_markNoSourceHeap();
 }
 
+void D3DAccelerationStructure::prebuild(
+	uint32 numBLASDesc,
+	BLASInstanceInitDesc* blasDescArray,
+	D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS* bottomLevelInputsArray)
+{
+	ID3D12DeviceLatest* rawDevice = device->getRawDevice();
+
+	blasScratchOffset.resize(numBLASDesc);
+	blasResultOffset.resize(numBLASDesc);
+
+	D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO prebuildInfo{};
+	UINT64 currScratchOffset = 0;
+	UINT64 currResultOffset = 0;
+
+	for (uint32 blasIndex = 0; blasIndex < numBLASDesc; ++blasIndex)
+	{
+		rawDevice->GetRaytracingAccelerationStructurePrebuildInfo(&bottomLevelInputsArray[blasIndex], &prebuildInfo);
+		CHECK(prebuildInfo.ResultDataMaxSizeInBytes > 0);
+
+		blasScratchOffset[blasIndex] = currScratchOffset;
+		blasResultOffset[blasIndex] = currResultOffset;
+
+		currScratchOffset += prebuildInfo.ScratchDataSizeInBytes;
+		currResultOffset += prebuildInfo.ResultDataMaxSizeInBytes;
+	}
+
+	allocateUAVBuffer(
+		currScratchOffset,
+		&blasScratchResource,
+		D3D12_RESOURCE_STATE_COMMON,
+		L"AccelStruct_BLASScratchBuffer");
+
+	allocateUAVBuffer(
+		currResultOffset,
+		&blasResource,
+		D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE,
+		L"AccelStruct_BLAS_%u");
+}
+
 void D3DAccelerationStructure::buildBLAS(
 	ID3D12GraphicsCommandList4* commandList,
 	uint32 blasIndex,
@@ -65,25 +102,10 @@ void D3DAccelerationStructure::buildBLAS(
 	rawDevice->GetRaytracingAccelerationStructurePrebuildInfo(&bottomLevelInputs, &prebuildInfo);
 	CHECK(prebuildInfo.ResultDataMaxSizeInBytes > 0);
 
-	wchar_t debugName[256];
-	swprintf_s(debugName, L"AccelStruct_BLASScratchBuffer_%u", blasIndex);
-	allocateUAVBuffer(
-		prebuildInfo.ScratchDataSizeInBytes,
-		&blasScratchResourceArray[blasIndex],
-		D3D12_RESOURCE_STATE_COMMON,
-		debugName);
-
-	swprintf_s(debugName, L"AccelStruct_BLAS_%u", blasIndex);
-	allocateUAVBuffer(
-		prebuildInfo.ResultDataMaxSizeInBytes,
-		&blasResourceArray[blasIndex],
-		D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE,
-		debugName);
-
 	D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC blasBuildDesc{};
 	blasBuildDesc.Inputs = bottomLevelInputs;
-	blasBuildDesc.ScratchAccelerationStructureData = blasScratchResourceArray[blasIndex]->GetGPUVirtualAddress();
-	blasBuildDesc.DestAccelerationStructureData = blasResourceArray[blasIndex]->GetGPUVirtualAddress();
+	blasBuildDesc.ScratchAccelerationStructureData = blasScratchResource->GetGPUVirtualAddress() + blasScratchOffset[blasIndex];
+	blasBuildDesc.DestAccelerationStructureData = blasResource->GetGPUVirtualAddress() + blasResultOffset[blasIndex];
 
 	commandList->BuildRaytracingAccelerationStructure(&blasBuildDesc, 0, nullptr);
 	blasAlreadyBuiltArray[blasIndex] = true;
@@ -100,7 +122,7 @@ void D3DAccelerationStructure::buildBLAS(
 		instanceDesc.InstanceMask = 0xff;
 		instanceDesc.InstanceContributionToHitGroupIndex = blasIndex;
 		instanceDesc.Flags = D3D12_RAYTRACING_INSTANCE_FLAG_NONE;
-		instanceDesc.AccelerationStructure = blasResourceArray[blasIndex]->GetGPUVirtualAddress();
+		instanceDesc.AccelerationStructure = blasResource->GetGPUVirtualAddress() + blasResultOffset[blasIndex];
 
 		memcpy_s(instanceDescMapPtrCurr, sizeof(D3D12_RAYTRACING_INSTANCE_DESC), &instanceDesc, sizeof(D3D12_RAYTRACING_INSTANCE_DESC));
 		instanceDescMapPtrCurr += sizeof(D3D12_RAYTRACING_INSTANCE_DESC);

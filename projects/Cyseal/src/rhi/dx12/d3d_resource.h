@@ -50,6 +50,11 @@ public:
 
 	void initialize(uint32 totalBLASInstances, uint32 numBLAS);
 
+	void prebuild(
+		uint32 numBLASDesc,
+		BLASInstanceInitDesc* blasDescArray,
+		D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS* bottomLevelInputsArray);
+
 	void buildBLAS(
 		ID3D12GraphicsCommandList4* commandList,
 		uint32 blasIndex,
@@ -93,8 +98,10 @@ private:
 
 	uint32 totalBLASInstances = 0;
 	uint32 totalBLASDescs = 0;
-	std::vector<WRL::ComPtr<ID3D12Resource>> blasResourceArray;
-	std::vector<WRL::ComPtr<ID3D12Resource>> blasScratchResourceArray;
+	WRL::ComPtr<ID3D12Resource> blasResource;
+	WRL::ComPtr<ID3D12Resource> blasScratchResource;
+	std::vector<UINT64> blasScratchOffset;
+	std::vector<UINT64> blasResultOffset;
 	std::vector<bool> blasAlreadyBuiltArray;
 
 	D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAGS tlasBuildFlags = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_NONE;
