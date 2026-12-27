@@ -654,37 +654,53 @@ AccelerationStructure* D3DRenderCommandList::buildRaytracingAccelerationStructur
 
 	D3DAccelerationStructure* accelStruct = new(EMemoryTag::RHI) D3DAccelerationStructure(device);
 	accelStruct->initialize(totalBLASInstances, numBLASDesc);
+	
+	// Prebuild for BLAS
 
-	std::vector<D3D12_RAYTRACING_GEOMETRY_DESC> d3d_geomDescArray;
-	size_t maxSize = 0;
+	size_t totalGeomDescs = 0;
 	for (uint32 blasIndex = 0; blasIndex < numBLASDesc; ++blasIndex)
 	{
-		size_t newSize = blasDescArray[blasIndex].geomDescs.size();
-		if (maxSize < newSize) maxSize = newSize;
+		totalGeomDescs += blasDescArray[blasIndex].geomDescs.size();
 	}
-	d3d_geomDescArray.resize(maxSize);
 
+	std::vector<D3D12_RAYTRACING_GEOMETRY_DESC> d3d_geomDescArray(totalGeomDescs);
+	std::vector<D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS> bottomLevelInputsArray(numBLASDesc);
+
+	uint32 currGeomDescsStart = 0;
 	for (uint32 blasIndex = 0; blasIndex < numBLASDesc; ++blasIndex)
 	{
 		const auto& geomDescArray = blasDescArray[blasIndex].geomDescs;
-		const uint32 numGeomDesc = (uint32)geomDescArray.size();
+		const uint32 numGeomDescs = (uint32)geomDescArray.size();
 
-		for (uint32 i = 0; i < numGeomDesc; ++i)
+		for (uint32 i = 0; i < numGeomDescs; ++i)
 		{
-			into_d3d::raytracingGeometryDesc(geomDescArray[i], d3d_geomDescArray[i]);
+			into_d3d::raytracingGeometryDesc(geomDescArray[i], d3d_geomDescArray[currGeomDescsStart + i]);
 		}
 
 		D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS bottomLevelInputs{};
 		bottomLevelInputs.Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL;
 		bottomLevelInputs.Flags = buildFlags;
-		bottomLevelInputs.NumDescs = numGeomDesc;
+		bottomLevelInputs.NumDescs = numGeomDescs;
 		bottomLevelInputs.DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY;
-		bottomLevelInputs.pGeometryDescs = d3d_geomDescArray.data();
+		bottomLevelInputs.pGeometryDescs = &d3d_geomDescArray[currGeomDescsStart];
 
-		accelStruct->buildBLAS(commandList.Get(), blasIndex, blasDescArray[blasIndex], bottomLevelInputs);
+		bottomLevelInputsArray[blasIndex] = std::move(bottomLevelInputs);
+
+		currGeomDescsStart += numGeomDescs;
+	}
+
+	accelStruct->prebuild(numBLASDesc, blasDescArray, bottomLevelInputsArray.data());
+
+	// Build BLAS
+
+	for (uint32 blasIndex = 0; blasIndex < numBLASDesc; ++blasIndex)
+	{
+		accelStruct->buildBLAS(commandList.Get(), blasIndex, blasDescArray[blasIndex], bottomLevelInputsArray[blasIndex]);
 	}
 
 	accelStruct->waitForBLASBuild(commandList.Get());
+
+	// Build TLAS
 
 	accelStruct->buildTLAS(commandList.Get(), buildFlags);
 
