@@ -45,9 +45,9 @@ $zip_list = @(
 		'external/NVidiaSTBN'
 	),
 	@(
-		'https://github.com/RenderKit/oidn/releases/download/v2.3.2/oidn-2.3.2.x64.windows.zip',
+		'https://github.com/RenderKit/oidn/releases/download/v2.5.1/oidn-2.5.1.x64.windows.zip',
 		'external',
-		'IntelOpenImageDenoise.zip',
+		'IntelOpenImageDenoise_v2.5.1.zip',
 		'external/IntelOpenImageDenoise'
 	),
 	@(
@@ -205,5 +205,5 @@ Copy-Item -Path "$pwd/external/dxc/bin/x64/dxcompiler.dll" -Destination "$pwd/bi
 Copy-Item -Path "$pwd/external/dxc/bin/x64/dxcompiler.dll" -Destination "$pwd/bin/Release"
 Copy-Item -Path "$pwd/external/dxc/bin/x64/dxil.dll" -Destination "$pwd/bin/Debug"
 Copy-Item -Path "$pwd/external/dxc/bin/x64/dxil.dll" -Destination "$pwd/bin/Release"
-Copy-Item -Path "$pwd/external/IntelOpenImageDenoise/oidn-2.3.2.x64.windows/bin/*.dll" -Destination "$pwd/bin/Debug"
-Copy-Item -Path "$pwd/external/IntelOpenImageDenoise/oidn-2.3.2.x64.windows/bin/*.dll" -Destination "$pwd/bin/Release"
+Copy-Item -Path "$pwd/external/IntelOpenImageDenoise/oidn-2.5.1.x64.windows/bin/*.dll" -Destination "$pwd/bin/Debug"
+Copy-Item -Path "$pwd/external/IntelOpenImageDenoise/oidn-2.5.1.x64.windows/bin/*.dll" -Destination "$pwd/bin/Release"
