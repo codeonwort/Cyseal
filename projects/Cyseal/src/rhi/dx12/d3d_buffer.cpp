@@ -13,6 +13,8 @@ WRL::ComPtr<ID3D12Resource> createDefaultBuffer(D3DDevice* device, UINT64 byteSi
 	auto rawDevice = device->getRawDevice();
 
 	WRL::ComPtr<ID3D12Resource> defaultBuffer;
+	
+	// #wip: Need to set D3D12_HEAP_FLAG_SHARED
 
 	auto heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT);
 	auto bufferDesc = CD3DX12_RESOURCE_DESC::Buffer(byteSize);

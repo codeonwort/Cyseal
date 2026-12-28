@@ -1424,6 +1424,13 @@ void VulkanDevice::copyDescriptors(
 	CHECK_NO_ENTRY();
 }
 
+BufferSharedHandle* VulkanDevice::createSharedHandle(Buffer* buffer)
+{
+	// #wip: VulkanDevice::createSharedHandle
+	CHECK_NO_ENTRY();
+    return nullptr;
+}
+
 bool VulkanDevice::queryVideoMemory(VideoMemoryInfo* outInfo)
 {
 	// #todo-vulkan

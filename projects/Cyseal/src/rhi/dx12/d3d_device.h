@@ -108,6 +108,11 @@ public:
 		uint32 srcHeapDescriptorStartOffset) override;
 
 	// ------------------------------------------------------------------------
+	// Interop
+
+	virtual BufferSharedHandle* createSharedHandle(Buffer* buffer) override;
+
+	// ------------------------------------------------------------------------
 	// Getters
 
 	virtual uint32 getMultiSampleQuality(EMultiSampleLevel level) const override { return msaaQualityLevels[(uint32)level]; }

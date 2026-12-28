@@ -12,6 +12,7 @@
 #include "util/logging.h"
 
 class IDenoiserDevice;
+class BufferSharedHandle;
 class SwapChainImage;
 
 enum class ERenderDeviceRawAPI
@@ -203,6 +204,12 @@ public:
 		uint32 destHeapDescriptorStartOffset,
 		DescriptorHeap* srcHeap,
 		uint32 srcHeapDescriptorStartOffset) = 0;
+
+	// ------------------------------------------------------------------------
+	// Interop
+
+	/// <summary>Creates a handle for external access of a GPU buffer. (e.g., DX12/CUDA interop)</summary>
+	virtual BufferSharedHandle* createSharedHandle(Buffer* buffer) = 0;
 
 	// ------------------------------------------------------------------------
 	// Getters
