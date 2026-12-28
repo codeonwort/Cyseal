@@ -28,6 +28,17 @@ namespace RHI
 				.alignment   = 0,
 				.accessFlags = EBufferAccessFlags::SHARED,
 			};
+			if constexpr (graphicsAPI == ERenderDeviceRawAPI::Vulkan)
+			{
+				// EBufferAccessFlags::SHARED is not mapped to a flag in VkBufferUsageFlags,
+				// and Vulkan complains about zero flag. Just set a random flag.
+				// 
+				// vkGetPhysicalDeviceExternalBufferProperties(): pExternalBufferInfo->usage is zero.
+				// The Vulkan spec states: If the pNext chain does not include a VkBufferUsageFlags2CreateInfo structure,
+				// usage must not be 0 (https://vulkan.lunarg.com/doc/view/1.4.321.1/windows/antora/spec/latest/chapters/capabilities.html#VUID-VkPhysicalDeviceExternalBufferInfo-None-09500)
+				bufferParams.accessFlags |= EBufferAccessFlags::UAV;
+			}
+
 			Buffer* buffer1 = renderDevice->createBuffer(bufferParams);
 			Assert::IsTrue(buffer1 != nullptr, L"Buffer is null");
 

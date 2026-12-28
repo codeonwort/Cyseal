@@ -157,6 +157,7 @@ private:
 	void getRequiredExtensions(std::vector<const char*>& extensions);
 	bool isDeviceSuitable(VkPhysicalDevice physDevice, bool bSkipSwapchainSupport);
 	bool checkDeviceExtensionSupport(VkPhysicalDevice physDevice);
+	void checkDeviceOptionalExtensions(VkPhysicalDevice physDevice);
 	SwapChainSupportDetails querySwapChainSupport(VkPhysicalDevice physDevice);
 	VkSurfaceFormatKHR chooseSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR>& availableFormats);
 	VkPresentModeKHR chooseSwapPresentMode(const std::vector<VkPresentModeKHR>& availablePresentModes);
@@ -185,8 +186,14 @@ private:
 	VkDebugReportCallbackEXT    vkDebugCallback = VK_NULL_HANDLE;
 	bool                        enableDebugLayer = false;
 
+	struct OptionalVkExtensions
+	{
+		bool debugMarker;
+		bool externalMemoryWin32;
+	};
+	OptionalVkExtensions        optionalExtensions;
+
 	// #todo-vulkan: EXT - Debug marker
-	bool                              canEnableDebugMarker       = false;
 	PFN_vkCmdDebugMarkerBeginEXT      vkCmdDebugMarkerBegin      = VK_NULL_HANDLE;
 	PFN_vkCmdDebugMarkerEndEXT        vkCmdDebugMarkerEnd        = VK_NULL_HANDLE;
 	PFN_vkDebugMarkerSetObjectNameEXT vkDebugMarkerSetObjectName = VK_NULL_HANDLE;

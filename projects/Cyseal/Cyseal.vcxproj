@@ -148,6 +148,7 @@
     <ClInclude Include="src\rhi\denoiser_device_oidn2.h" />
     <ClInclude Include="src\rhi\dx12\d3d_resource_shared_handle.h" />
     <ClInclude Include="src\rhi\gpu_resource_shared_handle.h" />
+    <ClInclude Include="src\rhi\vulkan\vk_resource_shared_handle.h" />
     <ClInclude Include="src\util\texture_util.h" />
     <ClInclude Include="src\world\gpu_scene_allocators.h" />
     <ClInclude Include="src\world\material_asset.h" />
@@ -308,6 +309,7 @@
     <ClCompile Include="src\rhi\vulkan\vk_descriptor.cpp" />
     <ClCompile Include="src\rhi\vulkan\vk_pipeline_state.cpp" />
     <ClCompile Include="src\rhi\vulkan\vk_render_command.cpp" />
+    <ClCompile Include="src\rhi\vulkan\vk_resource_shared_handle.cpp" />
     <ClCompile Include="src\rhi\vulkan\vk_resource_view.cpp" />
     <ClCompile Include="src\rhi\vulkan\vk_texture.cpp" />
     <ClCompile Include="src\rhi\vulkan\vk_win32.cpp" />

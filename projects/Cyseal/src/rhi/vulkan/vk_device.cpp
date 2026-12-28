@@ -1,5 +1,10 @@
-#include "vk_device.h"
 #include "core/platform.h"
+#if PLATFORM_WINDOWS
+	// Need to define before including vulkan headers.
+	#define VK_USE_PLATFORM_WIN32_KHR
+#endif
+
+#include "vk_device.h"
 
 #if COMPILE_BACKEND_VULKAN
 
@@ -10,9 +15,9 @@
 #include "vk_shader.h"
 #include "vk_pipeline_state.h"
 #include "vk_descriptor.h"
+#include "vk_resource_shared_handle.h"
 #include "vk_utils.h"
 #include "vk_into.h"
-#include "core/platform.h"
 #include "core/assertion.h"
 #include "rhi/swap_chain.h"
 #include "rhi/global_descriptor_heaps.h"
@@ -146,25 +151,6 @@ VkResult CreateDebugReportCallbackEXT(
 	{
 		return VK_ERROR_EXTENSION_NOT_PRESENT;
 	}
-}
-
-// https://www.saschawillems.de/blog/2016/05/28/tutorial-on-using-vulkans-vk_ext_debug_marker-with-renderdoc/
-static bool checkVkDebugMarkerSupport(VkPhysicalDevice physDevice)
-{
-	uint32 extensionCount;
-	vkEnumerateDeviceExtensionProperties(physDevice, nullptr, &extensionCount, nullptr);
-	std::vector<VkExtensionProperties> availableExtensions(extensionCount);
-	vkEnumerateDeviceExtensionProperties(physDevice, nullptr, &extensionCount, availableExtensions.data());
-
-	for (const auto& extension : availableExtensions)
-	{
-		if (0 == strcmp(extension.extensionName, VK_EXT_DEBUG_MARKER_EXTENSION_NAME))
-		{
-			return true;
-		}
-	}
-
-	return false;
 }
 
 VkDevice getVkDevice()
@@ -303,10 +289,9 @@ void VulkanDevice::onInitialize(const RenderDeviceCreateParams& createParams)
 			}
 		}
 		CHECK(vkPhysicalDevice != VK_NULL_HANDLE);
-		
-		// This is true if the process was launched via a frame debugger (e.g., RenderDoc).
-		canEnableDebugMarker = checkVkDebugMarkerSupport(vkPhysicalDevice);
 
+		checkDeviceOptionalExtensions(vkPhysicalDevice);
+		
 		// Check physical device properties.
 		vkPhysicalDeviceProperties2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
 		vkPhysicalDeviceProperties2.pNext = nullptr;
@@ -344,9 +329,13 @@ void VulkanDevice::onInitialize(const RenderDeviceCreateParams& createParams)
 		std::vector<const char*> enabledExtensions(
 			REQUIRED_DEVICE_EXTENSIONS.begin(),
 			REQUIRED_DEVICE_EXTENSIONS.end());
-		if (canEnableDebugMarker)
+		if (optionalExtensions.debugMarker)
 		{
 			enabledExtensions.push_back(VK_EXT_DEBUG_MARKER_EXTENSION_NAME);
+		}
+		if (optionalExtensions.externalMemoryWin32)
+		{
+			enabledExtensions.push_back(VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME);
 		}
 
 		uint32 enabledLayerCount = 0;
@@ -399,7 +388,7 @@ void VulkanDevice::onInitialize(const RenderDeviceCreateParams& createParams)
 
 	// Get debug marker functions.
 	{
-		if (canEnableDebugMarker)
+		if (optionalExtensions.debugMarker)
 		{
 			vkCmdDebugMarkerBegin = (PFN_vkCmdDebugMarkerBeginEXT)vkGetDeviceProcAddr(vkDevice, "vkCmdDebugMarkerBeginEXT");
 			vkCmdDebugMarkerEnd = (PFN_vkCmdDebugMarkerEndEXT)vkGetDeviceProcAddr(vkDevice, "vkCmdDebugMarkerEndEXT");
@@ -413,7 +402,7 @@ void VulkanDevice::onInitialize(const RenderDeviceCreateParams& createParams)
 			}
 			else
 			{
-				canEnableDebugMarker = false;
+				optionalExtensions.debugMarker = false;
 				CYLOG(LogVulkan, Log, L"Can't enable extension: debug marker procedures not found");
 			}
 		}
@@ -1426,9 +1415,26 @@ void VulkanDevice::copyDescriptors(
 
 BufferSharedHandle* VulkanDevice::createSharedHandle(Buffer* buffer)
 {
-	// #wip: VulkanDevice::createSharedHandle
-	CHECK_NO_ENTRY();
-    return nullptr;
+	CHECK(ENUM_HAS_FLAG(buffer->getCreateParams().accessFlags, EBufferAccessFlags::SHARED));
+
+	HANDLE nativeHandle = NULL;
+
+#if PLATFORM_WINDOWS
+	VkMemoryGetWin32HandleInfoKHR getInfo{
+		.sType      = VK_STRUCTURE_TYPE_MEMORY_GET_WIN32_HANDLE_INFO_KHR,
+		.pNext      = nullptr,
+		.memory     = static_cast<VulkanBuffer*>(buffer)->internal_getVkDeviceMemory(),
+		.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT_KHR,
+	};
+	VkResult vkRet = vkGetMemoryWin32HandleKHR(vkDevice, &getInfo, &nativeHandle);
+	CHECK(vkRet == VK_SUCCESS);
+#else
+	#error Unhandled platform
+#endif
+
+	VulkanBufferSharedHandle* bufferHandle = new VulkanBufferSharedHandle;
+	bufferHandle->initialize(nativeHandle);
+	return bufferHandle;
 }
 
 bool VulkanDevice::queryVideoMemory(VideoMemoryInfo* outInfo)
@@ -1443,7 +1449,7 @@ void VulkanDevice::beginVkDebugMarker(
 	const char* debugName,
 	uint32 color /*= 0x000000*/)
 {
-	if (canEnableDebugMarker)
+	if (optionalExtensions.debugMarker)
 	{
 		float a = color != 0 ? 1.0f : 0.0f;
 		float r = (float)((color >> 16) & 0xff) / 255.0f;
@@ -1462,7 +1468,7 @@ void VulkanDevice::beginVkDebugMarker(
 
 void VulkanDevice::endVkDebugMarker(VkCommandBuffer& cmdBuffer)
 {
-	if (canEnableDebugMarker)
+	if (optionalExtensions.debugMarker)
 	{
 		vkCmdDebugMarkerEnd(cmdBuffer);
 	}
@@ -1473,7 +1479,7 @@ void VulkanDevice::setObjectDebugName(
 	uint64 objectHandle,
 	const char* debugName)
 {
-	if (canEnableDebugMarker)
+	if (optionalExtensions.debugMarker)
 	{
 		VkDebugMarkerObjectNameInfoEXT info{
 			.sType       = VK_STRUCTURE_TYPE_DEBUG_MARKER_OBJECT_NAME_INFO_EXT,
@@ -1570,6 +1576,28 @@ bool VulkanDevice::checkDeviceExtensionSupport(VkPhysicalDevice physDevice)
 		requiredExtensions.erase(extension.extensionName);
 	}
 	return requiredExtensions.empty();
+}
+
+void VulkanDevice::checkDeviceOptionalExtensions(VkPhysicalDevice physDevice)
+{
+	// https://www.saschawillems.de/blog/2016/05/28/tutorial-on-using-vulkans-vk_ext_debug_marker-with-renderdoc/
+	uint32 extensionCount;
+	vkEnumerateDeviceExtensionProperties(physDevice, nullptr, &extensionCount, nullptr);
+	std::vector<VkExtensionProperties> availableExtensions(extensionCount);
+	vkEnumerateDeviceExtensionProperties(physDevice, nullptr, &extensionCount, availableExtensions.data());
+
+	for (const auto& extension : availableExtensions)
+	{
+		if (0 == strcmp(extension.extensionName, VK_EXT_DEBUG_MARKER_EXTENSION_NAME))
+		{
+			// True if the process was launched via a frame debugger (e.g., RenderDoc).
+			optionalExtensions.debugMarker = true;
+		}
+		else if (0 == strcmp(extension.extensionName, VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME))
+		{
+			optionalExtensions.externalMemoryWin32 = true;
+		}
+	}
 }
 
 SwapChainSupportDetails VulkanDevice::querySwapChainSupport(VkPhysicalDevice physDevice)

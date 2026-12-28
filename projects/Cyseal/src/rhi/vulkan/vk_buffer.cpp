@@ -1,3 +1,9 @@
+#include "core/platform.h"
+#if PLATFORM_WINDOWS
+	// Need to define before including vulkan headers.
+	#define VK_USE_PLATFORM_WIN32_KHR
+#endif
+
 #include "vk_buffer.h"
 
 #if COMPILE_BACKEND_VULKAN
@@ -5,6 +11,7 @@
 #include "vk_device.h"
 #include "vk_utils.h"
 #include "vk_render_command.h"
+
 #include "rhi/buffer.h"
 #include "rhi/vertex_buffer_pool.h"
 #include "util/string_conversion.h"
@@ -13,15 +20,22 @@ static void createBufferUtil(
 	VkDevice vkDevice,
 	VkPhysicalDevice vkPhysicalDevice,
 	VkDeviceSize size,
+	VkBufferCreateFlags bufferCreateFlags,
 	VkBufferUsageFlags bufferUsageFlags,
 	VkMemoryPropertyFlags memoryProperties,
+	VkExternalMemoryHandleTypeFlags externalHandleTypes,
 	VkBuffer& outBuffer,
 	VkDeviceMemory& outBufferMemory)
 {
+	VkExternalMemoryBufferCreateInfo externalCreateInfo{
+		.sType       = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO,
+		.pNext       = nullptr,
+		.handleTypes = externalHandleTypes,
+	};
 	VkBufferCreateInfo createInfo{
 		.sType                 = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-		.pNext                 = nullptr,
-		.flags                 = (VkBufferCreateFlagBits)0,
+		.pNext                 = (externalHandleTypes == 0) ? nullptr : &externalCreateInfo,
+		.flags                 = bufferCreateFlags,
 		.size                  = size,
 		.usage                 = bufferUsageFlags,
 		.sharingMode           = VK_SHARING_MODE_EXCLUSIVE,
@@ -38,9 +52,14 @@ static void createBufferUtil(
 	uint32_t memoryTypeIndex = findMemoryType(
 		vkPhysicalDevice, memRequirements.memoryTypeBits, memoryProperties);
 
+	VkExportMemoryAllocateInfo exportAllocInfo{
+		.sType       = VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO,
+		.pNext       = nullptr,
+		.handleTypes = externalHandleTypes,
+	};
 	VkMemoryAllocateInfo allocInfo{
 		.sType           = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
-		.pNext           = nullptr,
+		.pNext           = (externalHandleTypes == 0) ? nullptr : &exportAllocInfo,
 		.allocationSize  = memRequirements.size,
 		.memoryTypeIndex = memoryTypeIndex,
 	};
@@ -66,8 +85,10 @@ static void updateDefaultBuffer(
 		vkDevice,
 		vkPhysicalDevice,
 		dataSizeInBytes,
+		(VkBufferCreateFlags)0,
 		VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
 		VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+		(VkExternalMemoryHandleTypeFlags)0,
 		uploadBuffer, uploadBufferMemory);
 
 	void* uploadMapPtr = nullptr;
@@ -110,6 +131,9 @@ void VulkanBuffer::onInitialize()
 	VkDevice vkDevice = device->getRaw();
 	VkPhysicalDevice vkPhysicalDevice = device->getVkPhysicalDevice();
 
+	VkBufferCreateFlags createFlags = 0;
+	VkExternalMemoryHandleTypeFlags externalHandleTypes = 0;
+
 	VkBufferUsageFlags usage = 0;
 	if (ENUM_HAS_FLAG(createParams.accessFlags, EBufferAccessFlags::COPY_SRC)) usage |= VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
 	if (ENUM_HAS_FLAG(createParams.accessFlags, EBufferAccessFlags::COPY_DST)) usage |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
@@ -119,14 +143,51 @@ void VulkanBuffer::onInitialize()
 	if (ENUM_HAS_FLAG(createParams.accessFlags, EBufferAccessFlags::SRV)) usage |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT; // Both SRV and UAV are SSBO in Vulkan
 	if (ENUM_HAS_FLAG(createParams.accessFlags, EBufferAccessFlags::UAV)) usage |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
 
+	if (ENUM_HAS_FLAG(createParams.accessFlags, EBufferAccessFlags::SHARED))
+	{
+		VkExternalMemoryHandleTypeFlags requiredHandleType = 0;
+#if PLATFORM_WINDOWS
+		requiredHandleType |= VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT;
+#else
+		#error Unhandled platform
+#endif
+		VkPhysicalDeviceExternalBufferInfo externalInfo{
+			.sType      = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_BUFFER_INFO,
+			.pNext      = nullptr,
+			.flags      = createFlags,
+			.usage      = usage,
+			.handleType = (VkExternalMemoryHandleTypeFlagBits)requiredHandleType,
+		};
+		VkExternalBufferProperties externalProps{
+			.sType = VK_STRUCTURE_TYPE_EXTERNAL_BUFFER_PROPERTIES,
+			.pNext = nullptr,
+			.externalMemoryProperties = {}, // Filled below
+		};
+		vkGetPhysicalDeviceExternalBufferProperties(vkPhysicalDevice, &externalInfo, &externalProps);
+
+		//VkExternalMemoryFeatureFlags features = externalProps.externalMemoryProperties.externalMemoryFeatures;
+		//bool bCanExport = (features & VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT) != 0;
+		//bool bCanImport = (features & VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT) != 0;
+		externalHandleTypes = externalProps.externalMemoryProperties.compatibleHandleTypes;
+		
+#if PLATFORM_WINDOWS
+		bool bAllowSharedHandle = (externalHandleTypes & VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT) != 0;
+#else
+		#error Unhandled platform
+#endif
+		CHECK(bAllowSharedHandle);
+	}
+
 	{
 		VkMemoryPropertyFlags memoryProps = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
 		createBufferUtil(
 			vkDevice,
 			vkPhysicalDevice,
 			(VkDeviceSize)createParams.sizeInBytes,
+			createFlags,
 			usage,
 			memoryProps,
+			externalHandleTypes,
 			vkBuffer, vkBufferMemory);
 	}
 	// Upload buffer
@@ -136,8 +197,10 @@ void VulkanBuffer::onInitialize()
 		VkMemoryPropertyFlags memoryProps = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
 		createBufferUtil(
 			vkDevice, vkPhysicalDevice, (VkDeviceSize)createParams.sizeInBytes,
+			(VkBufferCreateFlags)0,
 			VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
 			memoryProps,
+			(VkExternalMemoryHandleTypeFlags)0,
 			vkUploadBuffer, vkUploadMemory);
 	}
 	// Readback buffer
@@ -147,8 +210,10 @@ void VulkanBuffer::onInitialize()
 		VkMemoryPropertyFlags memoryProps = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
 		createBufferUtil(
 			vkDevice, vkPhysicalDevice, (VkDeviceSize)createParams.sizeInBytes,
+			(VkBufferCreateFlags)0,
 			VK_BUFFER_USAGE_TRANSFER_DST_BIT,
 			memoryProps,
+			(VkExternalMemoryHandleTypeFlags)0,
 			vkReadbackBuffer, vkReadbackMemory);
 	}
 }
