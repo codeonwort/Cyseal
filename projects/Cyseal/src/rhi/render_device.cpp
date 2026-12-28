@@ -4,6 +4,7 @@
 #include "swap_chain.h"
 
 #include "denoiser_device.h"
+#include "denoiser_device_oidn2.h"
 
 RenderDevice* gRenderDevice = nullptr;
 
@@ -48,7 +49,7 @@ void RenderDevice::shutdownDearImgui()
 
 void RenderDevice::initializeDenoiserDevice()
 {
-	denoiserDevice = new DenoiserDevice;
+	denoiserDevice = new DenoiserDeviceOIDN2; // #wip: Select denoiser impl
 	denoiserDevice->create();
 }
 

@@ -11,7 +11,7 @@
 #include "render_device_capabilities.h"
 #include "util/logging.h"
 
-class DenoiserDevice;
+class IDenoiserDevice;
 class SwapChainImage;
 
 enum class ERenderDeviceRawAPI
@@ -229,7 +229,7 @@ public:
 	inline ESamplerFeedbackTier getSamplerFeedbackTier() const { return samplerFeedbackTier; }
 	inline bool supportsEnhancedBarrier() const { return bSupportsEnhancedBarrier; }
 
-	inline DenoiserDevice* getDenoiserDevice() { return denoiserDevice; }
+	inline IDenoiserDevice* getDenoiserDevice() { return denoiserDevice; }
 
 	virtual uint32 getConstantBufferDataAlignment() const = 0;
 
@@ -250,7 +250,7 @@ protected:
 	// Plugin: DearImGui
 	DescriptorHeap*         imguiSRVHeap = nullptr;
 	// Plugin: Intel OpenImageDenoise
-	DenoiserDevice*         denoiserDevice = nullptr;
+	IDenoiserDevice*        denoiserDevice = nullptr;
 
 	// https://learn.microsoft.com/en-us/windows/win32/direct3d12/recording-command-lists-and-bundles
 	// Command allocators should hold memory for render commands while GPU is accessing them,

@@ -1154,7 +1154,7 @@ void SceneRenderer::recreateSceneTextures(uint32 sceneWidth, uint32 sceneHeight)
 		prevScaledRenderResolutionY = sceneHeight;
 	}
 
-	device->getDenoiserDevice()->recreateResources(sceneWidth, sceneHeight);
+	device->getDenoiserDevice()->recreateResources(sceneWidth, sceneHeight, sceneWidth, sceneHeight);
 
 	auto& cleanupList = this->deferredCleanupList;
 	auto cleanup = [&cleanupList](GPUResource* resource) {

@@ -42,9 +42,10 @@ void DenoiserPluginPass::initialize(RenderDevice* inDevice)
 	blitPassDescriptor.initialize(L"DenoiserPlugin_BlitPass", maxFramesInFlight, 0);
 }
 
+// #wip: Check both offline and realtime
 bool DenoiserPluginPass::isAvailable() const
 {
-	return device->getDenoiserDevice()->isValid();
+	return device->getDenoiserDevice()->isOfflineDenoisingAvailable();
 }
 
 void DenoiserPluginPass::blitTextures(RenderCommandList* commandList, const FrameInfo& frameInfo, const DenoiserPluginInput& passInput)
@@ -143,7 +144,7 @@ void DenoiserPluginPass::executeDenoiser(RenderCommandList* commandList, uint32 
 	CHECK(albedoReadbackHandle->bAvailable);
 	CHECK(normalReadbackHandle->bAvailable);
 
-	DenoiserDevice* denoiserDevice = device->getDenoiserDevice();
+	IDenoiserDevice* denoiserDevice = device->getDenoiserDevice();
 
 	const uint32 width = denoisedTexture->getCreateParams().width;
 	const uint32 height = denoisedTexture->getCreateParams().height;
@@ -156,8 +157,13 @@ void DenoiserPluginPass::executeDenoiser(RenderCommandList* commandList, uint32 
 	void* pAlbedoData = tightenTextureData(albedoReadbackHandle->readbackData, tightAlbedoData, tightRowPitch, dstRowPitch, height);
 	void* pNormalData = tightenTextureData(normalReadbackHandle->readbackData, tightNormalData, tightRowPitch, dstRowPitch, height);
 
-	std::vector<uint8> denoisedBuffer;
-	denoiserDevice->denoise(pColorData, pAlbedoData, pNormalData, dstWidth, dstHeight, denoisedBuffer);
+	IDenoiserDevice::OfflinePassInput denoiserInput{
+		.inputWidth = width, .inputHeight = height, .outputWidth = width, .outputHeight = height,
+		.noisyImage = pColorData, .albedoImage = pAlbedoData, .normalImage = pNormalData,
+	};
+	IDenoiserDevice::OfflinePassOutput denoiserOutput = denoiserDevice->denoiseOffline(denoiserInput);
+	CHECK(denoiserOutput.bIsValid);
+	std::vector<uint8>& denoisedBuffer = denoiserOutput.resultImage;
 
 	// Reset for future readback request.
 	colorReadbackHandle = nullptr;

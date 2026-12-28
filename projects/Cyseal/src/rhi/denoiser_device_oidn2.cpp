@@ -1,4 +1,4 @@
-#include "denoiser_device.h"
+#include "denoiser_device_oidn2.h"
 #include "rhi/texture.h"
 #include "core/platform.h"
 #include "util/logging.h"
@@ -16,7 +16,7 @@
 	#error Not supported yet
 #endif
 
-DEFINE_LOG_CATEGORY_STATIC(LogDenoiserDevice);
+DEFINE_LOG_CATEGORY_STATIC(LogOIDN2);
 
 static std::wstring getOIDNDeviceTypeString(OIDNDeviceType type)
 {
@@ -32,7 +32,7 @@ static std::wstring getOIDNDeviceTypeString(OIDNDeviceType type)
 	}
 }
 
-void DenoiserDevice::create()
+void DenoiserDeviceOIDN2::create()
 {
 	oidnDevice = oidnNewDevice(OIDN_DEVICE_TYPE_DEFAULT);
 	oidnCommitDevice(oidnDevice);
@@ -46,7 +46,7 @@ void DenoiserDevice::create()
 		int32 minorVer = oidnGetDeviceInt(oidnDevice, "versionMinor");
 		int32 patchVer = oidnGetDeviceInt(oidnDevice, "versionPatch");
 
-		CYLOG(LogDenoiserDevice, Log, TEXT("Intel OpenImageDenoise type=%s ver=%d.%d.%d"),
+		CYLOG(LogOIDN2, Log, TEXT("Intel OpenImageDenoise type=%s ver=%d.%d.%d"),
 			deviceTypeStr.c_str(), majorVer, minorVer, patchVer);
 
 		// OIDNFilter
@@ -59,7 +59,7 @@ void DenoiserDevice::create()
 	}
 }
 
-void DenoiserDevice::destroy()
+void DenoiserDeviceOIDN2::destroy()
 {
 	oidnReleaseFilter(oidnFilter);
 	if (oidnColorBuffer != nullptr) oidnReleaseBuffer(oidnColorBuffer);
@@ -74,14 +74,16 @@ void DenoiserDevice::destroy()
 	oidnDevice = nullptr;
 }
 
-void DenoiserDevice::recreateResources(uint32 imageWidth, uint32 imageHeight)
+void DenoiserDeviceOIDN2::recreateResources(uint32 inputWidth, uint32 inputHeight, uint32 outputWidth, uint32 outputHeight)
 {
-	if (width == imageWidth && height == imageHeight)
+	CHECK(inputWidth == outputWidth && inputHeight == outputHeight);
+
+	if (width == inputWidth && height == inputHeight)
 	{
 		return;
 	}
-	width = imageWidth;
-	height = imageHeight;
+	width = inputWidth;
+	height = inputHeight;
 
 	if (oidnColorBuffer != nullptr) oidnReleaseBuffer(oidnColorBuffer);
 	if (oidnAlbedoBuffer != nullptr) oidnReleaseBuffer(oidnAlbedoBuffer);
@@ -98,23 +100,32 @@ void DenoiserDevice::recreateResources(uint32 imageWidth, uint32 imageHeight)
 	checkNoDeviceError();
 }
 
-bool DenoiserDevice::denoise(void* noisy, void* albedo, void* normal, uint32 inputWidth, uint32 inputHeight, std::vector<uint8>& outResult)
+IDenoiserDevice::OfflinePassOutput DenoiserDeviceOIDN2::denoiseOffline(const IDenoiserDevice::OfflinePassInput& passInput)
 {
-	if (!isValid())
+	if (!isOfflineDenoisingAvailable())
 	{
-		return false;
+		return OfflinePassOutput::invalidOutput();
+	}
+
+	// Does not support different input/output resolutions.
+	if (passInput.inputWidth != passInput.outputWidth || passInput.inputHeight != passInput.outputHeight)
+	{
+		CYLOG(LogOIDN2, Error, L"Input size (%d, %d) is different than output size (%d, %d).",
+			passInput.inputWidth, passInput.inputHeight, passInput.outputWidth, passInput.outputHeight);
+		return OfflinePassOutput::invalidOutput();
 	}
 
 	// Currently does not support render resolution scale.
-	if (width != inputWidth || height != inputHeight)
+	if (width != passInput.inputWidth || height != passInput.inputHeight)
 	{
-		CYLOG(LogDenoiserDevice, Error, L"Input size (%d, %d) is different than internal resource size (%d, %d).", inputWidth, inputHeight, width, height);
-		return false;
+		CYLOG(LogOIDN2, Error, L"Input size (%d, %d) is different than internal resource size (%d, %d).",
+			passInput.inputWidth, passInput.inputHeight, width, height);
+		return OfflinePassOutput::invalidOutput();
 	}
 
-	oidnWriteBuffer(oidnColorBuffer, 0, oidnBufferSize, noisy);
-	oidnWriteBuffer(oidnAlbedoBuffer, 0, oidnBufferSize, albedo);
-	oidnWriteBuffer(oidnNormalBuffer, 0, oidnBufferSize, normal);
+	oidnWriteBuffer(oidnColorBuffer, 0, oidnBufferSize, passInput.noisyImage);
+	oidnWriteBuffer(oidnAlbedoBuffer, 0, oidnBufferSize, passInput.albedoImage);
+	oidnWriteBuffer(oidnNormalBuffer, 0, oidnBufferSize, passInput.normalImage);
 
 	CHECK(checkNoDeviceError());
 
@@ -128,23 +139,24 @@ bool DenoiserDevice::denoise(void* noisy, void* albedo, void* normal, uint32 inp
 
 	CHECK(checkNoDeviceError());
 
-	outResult.resize(oidnBufferSize);
-	oidnReadBuffer(oidnDenoisedBuffer, 0, oidnBufferSize, outResult.data());
+	OfflinePassOutput output{ true };
+	output.resultImage.resize(oidnBufferSize);
+	oidnReadBuffer(oidnDenoisedBuffer, 0, oidnBufferSize, output.resultImage.data());
 
-	return true;
+	return output;
 }
 
-bool DenoiserDevice::isValid() const
+bool DenoiserDeviceOIDN2::isOfflineDenoisingAvailable() const
 {
 	return oidnDevice != nullptr;
 }
 
-bool DenoiserDevice::checkNoDeviceError()
+bool DenoiserDeviceOIDN2::checkNoDeviceError()
 {
 	const char* oidnErr;
 	if (oidnGetDeviceError(oidnDevice, &oidnErr) != OIDN_ERROR_NONE)
 	{
-		CYLOG(LogDenoiserDevice, Error, L"oidn error: %S", oidnErr);
+		CYLOG(LogOIDN2, Error, L"oidn error: %S", oidnErr);
 		return false;
 	}
 	return true;
