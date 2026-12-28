@@ -26,12 +26,11 @@ namespace RHI
 			BufferCreateParams bufferParams{
 				.sizeInBytes = 1024 * sizeof(uint32),
 				.alignment   = 0,
-				.accessFlags = EBufferAccessFlags::UAV,
+				.accessFlags = EBufferAccessFlags::SHARED,
 			};
 			Buffer* buffer1 = renderDevice->createBuffer(bufferParams);
 			Assert::IsTrue(buffer1 != nullptr, L"Buffer is null");
 
-			// #wip: Need D3D12_HEAP_FLAG_SHARED. See d3d_buffer.cpp.
 			BufferSharedHandle* sharedHandle = renderDevice->createSharedHandle(buffer1);
 			Assert::IsTrue(sharedHandle != nullptr, L"SharedHandle is null");
 
@@ -47,7 +46,7 @@ namespace RHI
 	TEST_CLASS(TestBufferSharedHandleD3D12), TestBufferSharedHandleBase<ERenderDeviceRawAPI::DirectX12>
 	{
 	public:
-		TEST_METHOD(CreateSingleView)
+		TEST_METHOD(EnsureSharedHandle)
 		{
 			TestBufferSharedHandleBase::EnsureSharedHandle();
 		}
@@ -56,7 +55,7 @@ namespace RHI
 	TEST_CLASS(TestBufferSharedHandleVulkan), TestBufferSharedHandleBase<ERenderDeviceRawAPI::Vulkan>
 	{
 	public:
-		TEST_METHOD(CreateSingleView)
+		TEST_METHOD(EnsureSharedHandle)
 		{
 			TestBufferSharedHandleBase::EnsureSharedHandle();
 		}

@@ -8,23 +8,27 @@
 #include "core/assertion.h"
 #include <algorithm>
 
-WRL::ComPtr<ID3D12Resource> createDefaultBuffer(D3DDevice* device, UINT64 byteSize)
+// #todo-dx12: Don't create new heap per buffer everytime...
+WRL::ComPtr<ID3D12Resource> createDefaultBuffer(D3DDevice* device, UINT64 byteSize, EBufferAccessFlags usageFlags)
 {
 	auto rawDevice = device->getRawDevice();
 
 	WRL::ComPtr<ID3D12Resource> defaultBuffer;
 	
-	// #wip: Need to set D3D12_HEAP_FLAG_SHARED
+	D3D12_HEAP_FLAGS heapFlags = D3D12_HEAP_FLAG_NONE;
+	if (ENUM_HAS_FLAG(usageFlags, EBufferAccessFlags::SHARED)) heapFlags |= D3D12_HEAP_FLAG_SHARED;
 
 	auto heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT);
 	auto bufferDesc = CD3DX12_RESOURCE_DESC::Buffer(byteSize);
-	HR( rawDevice->CreateCommittedResource(
-			&heapProps,
-			D3D12_HEAP_FLAG_NONE,
-			&bufferDesc,
-			D3D12_RESOURCE_STATE_COMMON,
-			nullptr,
-			IID_PPV_ARGS(defaultBuffer.GetAddressOf())) );
+
+	HRESULT hret = rawDevice->CreateCommittedResource(
+		&heapProps,
+		heapFlags,
+		&bufferDesc,
+		D3D12_RESOURCE_STATE_COMMON,
+		nullptr,
+		IID_PPV_ARGS(defaultBuffer.GetAddressOf()));
+	HR(hret);
 
 	return defaultBuffer;
 }
@@ -92,7 +96,7 @@ void updateDefaultBuffer(
 
 void D3DVertexBuffer::initialize(uint32 sizeInBytes, EBufferAccessFlags usageFlags)
 {
-	defaultBuffer = createDefaultBuffer(device, sizeInBytes);
+	defaultBuffer = createDefaultBuffer(device, sizeInBytes, usageFlags);
 	offsetInDefaultBuffer = 0;
 
 	view.BufferLocation = defaultBuffer->GetGPUVirtualAddress();
@@ -140,7 +144,7 @@ void D3DIndexBuffer::initialize(uint32 sizeInBytes, EPixelFormat format, EBuffer
 	CHECK(format == EPixelFormat::R16_UINT || format == EPixelFormat::R32_UINT);
 
 	indexFormat = format;
-	defaultBuffer = createDefaultBuffer(device, sizeInBytes);
+	defaultBuffer = createDefaultBuffer(device, sizeInBytes, usageFlags);
 
 	view.BufferLocation = defaultBuffer->GetGPUVirtualAddress();
 	view.SizeInBytes = sizeInBytes;
@@ -223,9 +227,13 @@ void D3DBuffer::onInitialize()
 		D3D12_RESOURCE_FLAGS resourceFlags = into_d3d::bufferResourceFlags(createParams.accessFlags);
 		auto heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT);
 		auto bufferDesc = CD3DX12_RESOURCE_DESC::Buffer(createParams.sizeInBytes, resourceFlags, createParams.alignment);
+
+		D3D12_HEAP_FLAGS heapFlags = D3D12_HEAP_FLAG_NONE;
+		if (ENUM_HAS_FLAG(createParams.accessFlags, EBufferAccessFlags::SHARED)) heapFlags |= D3D12_HEAP_FLAG_SHARED;
+
 		HR(rawDevice->CreateCommittedResource(
 			&heapProps,
-			D3D12_HEAP_FLAG_NONE,
+			heapFlags,
 			&bufferDesc,
 			D3D12_RESOURCE_STATE_COMMON,
 			nullptr,

@@ -908,6 +908,8 @@ void D3DDevice::copyDescriptors(
 
 BufferSharedHandle* D3DDevice::createSharedHandle(Buffer* buffer)
 {
+	CHECK(ENUM_HAS_FLAG(buffer->getCreateParams().accessFlags, EBufferAccessFlags::SHARED));
+
 	ID3D12Resource* d3dResource = into_d3d::id3d12Resource(buffer);
 
 	HANDLE outHandle = NULL;
