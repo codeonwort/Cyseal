@@ -642,7 +642,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 				};
 				commandList->barrierAuto(0, nullptr, _countof(barriers2), barriers2, 0, nullptr);
 
-				denoiserPluginPass->executeDenoiser(commandList, sceneWidth, sceneHeight, RT_pathTracing.get());
+				denoiserPluginPass->executeOfflineDenoiser(commandList, sceneWidth, sceneHeight, RT_pathTracing.get());
 			}
 		}
 	}
