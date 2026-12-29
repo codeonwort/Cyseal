@@ -12,6 +12,8 @@ class BufferSharedHandle
 public:
 	virtual ~BufferSharedHandle() = default;
 
+	virtual void* getNativeHandle() = 0;
+
 private:
 	//
 };

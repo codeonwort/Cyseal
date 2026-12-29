@@ -7,6 +7,8 @@ public:
 
 	~VulkanBufferSharedHandle();
 
+	virtual void* getNativeHandle() override { return handle; }
+
 	void initialize(void* inHandle);
 
 private:

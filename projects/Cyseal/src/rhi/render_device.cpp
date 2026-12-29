@@ -50,7 +50,7 @@ void RenderDevice::shutdownDearImgui()
 void RenderDevice::initializeDenoiserDevice()
 {
 	denoiserDevice = new DenoiserDeviceOIDN2; // #wip: Select denoiser impl
-	denoiserDevice->create();
+	denoiserDevice->create(this);
 }
 
 uint32 RenderDevice::maxFramesInFlight() const

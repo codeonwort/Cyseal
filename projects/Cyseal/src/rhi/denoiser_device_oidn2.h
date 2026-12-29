@@ -8,20 +8,27 @@ class DenoiserDeviceOIDN2 : public IDenoiserDevice
 {
 
 public:
-	void create() override;
+	void create(RenderDevice* inRenderDevice) override;
 	void destroy() override;
 	
 	// Resize internal resources, if needed.
 	virtual void recreateResources(uint32 inputWidth, uint32 inputHeight, uint32 outputWidth, uint32 outputHeight) override;
 
+	IDenoiserDevice::OfflinePassOutput denoiseOffline(const IDenoiserDevice::OfflinePassInput& passInput) override;
+
+	IDenoiserDevice::RealtimePassOutput denoiseRealtime(RenderCommandList* commandList, const IDenoiserDevice::RealtimePassInput& passInput) override;
+
 	bool isOfflineDenoisingAvailable() const override;
 
-	IDenoiserDevice::OfflinePassOutput denoiseOffline(const IDenoiserDevice::OfflinePassInput& passInput) override;
+	bool isRealtimeDenoisingAvailable() const override;
 
 private:
 	bool checkNoDeviceError();
 
+	RenderDevice* renderDevice = nullptr;
+
 	OIDNDevice oidnDevice = nullptr;
+	OIDNDeviceType oidnDeviceType = (OIDNDeviceType)0;
 	OIDNFilter oidnFilter = nullptr;
 
 	uint32 width = 0;

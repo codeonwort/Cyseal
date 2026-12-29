@@ -9,6 +9,8 @@ public:
 
 	~D3DBufferSharedHandle();
 
+	virtual void* getNativeHandle() override { return handle; }
+
 	/// The argument should be a WIN32 HANDLE.
 	void initialize(void* inHandle);
 

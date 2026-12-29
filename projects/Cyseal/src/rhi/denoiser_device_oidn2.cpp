@@ -1,5 +1,8 @@
 #include "denoiser_device_oidn2.h"
-#include "rhi/texture.h"
+#include "rhi/buffer.h"
+#include "rhi/gpu_resource_shared_handle.h"
+#include "rhi/render_device.h"
+#include "rhi/render_command.h"
 #include "core/platform.h"
 #include "util/logging.h"
 
@@ -32,16 +35,18 @@ static std::wstring getOIDNDeviceTypeString(OIDNDeviceType type)
 	}
 }
 
-void DenoiserDeviceOIDN2::create()
+void DenoiserDeviceOIDN2::create(RenderDevice* inRenderDevice)
 {
+	renderDevice = inRenderDevice;
+
 	oidnDevice = oidnNewDevice(OIDN_DEVICE_TYPE_DEFAULT);
 	oidnCommitDevice(oidnDevice);
 
 	if (checkNoDeviceError())
 	{
 		// Device info
-		int32 deviceType = oidnGetDeviceInt(oidnDevice, "type");
-		std::wstring deviceTypeStr = getOIDNDeviceTypeString((OIDNDeviceType)deviceType);
+		oidnDeviceType = (OIDNDeviceType)oidnGetDeviceInt(oidnDevice, "type");
+		std::wstring deviceTypeStr = getOIDNDeviceTypeString(oidnDeviceType);
 		int32 majorVer = oidnGetDeviceInt(oidnDevice, "versionMajor");
 		int32 minorVer = oidnGetDeviceInt(oidnDevice, "versionMinor");
 		int32 patchVer = oidnGetDeviceInt(oidnDevice, "versionPatch");
@@ -146,9 +151,95 @@ IDenoiserDevice::OfflinePassOutput DenoiserDeviceOIDN2::denoiseOffline(const IDe
 	return output;
 }
 
+IDenoiserDevice::RealtimePassOutput DenoiserDeviceOIDN2::denoiseRealtime(RenderCommandList* commandList, const IDenoiserDevice::RealtimePassInput& passInput)
+{
+	if (!isRealtimeDenoisingAvailable())
+	{
+		return RealtimePassOutput::invalidOutput();
+	}
+
+	// Does not support different input/output resolutions.
+	if (passInput.inputWidth != passInput.outputWidth || passInput.inputHeight != passInput.outputHeight)
+	{
+		CYLOG(LogOIDN2, Error, L"Input size (%d, %d) is different than output size (%d, %d).",
+			passInput.inputWidth, passInput.inputHeight, passInput.outputWidth, passInput.outputHeight);
+		return RealtimePassOutput::invalidOutput();
+	}
+
+	// Currently does not support render resolution scale.
+	if (width != passInput.inputWidth || height != passInput.inputHeight)
+	{
+		CYLOG(LogOIDN2, Error, L"Input size (%d, %d) is different than internal resource size (%d, %d).",
+			passInput.inputWidth, passInput.inputHeight, width, height);
+		return RealtimePassOutput::invalidOutput();
+	}
+
+#if PLATFORM_WINDOWS
+	BufferSharedHandle* noisyHandle = renderDevice->createSharedHandle(passInput.noisyImage);
+	BufferSharedHandle* albedoHandle = renderDevice->createSharedHandle(passInput.albedoImage);
+	BufferSharedHandle* normalHandle = renderDevice->createSharedHandle(passInput.normalImage);
+	BufferSharedHandle* resultHandle = renderDevice->createSharedHandle(passInput.outResultImage);
+
+	OIDNExternalMemoryTypeFlags memoryFlags = OIDN_EXTERNAL_MEMORY_TYPE_FLAG_OPAQUE_WIN32;
+	OIDNBuffer oidnColorBufferRework = oidnNewSharedBufferFromWin32Handle(oidnDevice, memoryFlags, noisyHandle->getNativeHandle(), nullptr, passInput.noisyImage->getCreateParams().sizeInBytes);
+	OIDNBuffer oidnAlbedoBufferRework = oidnNewSharedBufferFromWin32Handle(oidnDevice, memoryFlags, albedoHandle->getNativeHandle(), nullptr, passInput.albedoImage->getCreateParams().sizeInBytes);
+	OIDNBuffer oidnNormalBufferRework = oidnNewSharedBufferFromWin32Handle(oidnDevice, memoryFlags, normalHandle->getNativeHandle(), nullptr, passInput.normalImage->getCreateParams().sizeInBytes);
+	OIDNBuffer oidnResultBufferRework = oidnNewSharedBufferFromWin32Handle(oidnDevice, memoryFlags, resultHandle->getNativeHandle(), nullptr, passInput.outResultImage->getCreateParams().sizeInBytes);
+
+	// #wip: OIDN Semaphore? From Intel doc:
+	//     When importing from a Win32 handle (oidnNewSharedSemaphoreFromWin32Handle),
+	//     ownership of the handle is not transferred to Open Image Denoise. The
+	//     application retains ownership and must release the handle using the appropriate
+	//     system call (e.g., CloseHandle for NT handle types) once it is
+	//     no longer needed. Because NT handles hold their own reference to the underlying
+	//     semaphore, the handle may be closed any time after a successful
+	//     import. Global share (KMT) handles, however, do not hold such a reference,
+	//     so the imported semaphore must be released before the underlying
+	//     semaphore is destroyed.
+	//OIDNExternalSemaphoreTypeFlags semaphoreFlags = OIDN_EXTERNAL_SEMAPHORE_TYPE_FLAG_OPAQUE_WIN32;
+	//OIDNSemaphore noisySem = oidnNewSharedSemaphoreFromWin32Handle(oidnDevice, semaphoreFlags, noisyHandle->getNativeHandle(), nullptr);
+	//OIDNSemaphore albedoSem = oidnNewSharedSemaphoreFromWin32Handle(oidnDevice, semaphoreFlags, albedoHandle->getNativeHandle(), nullptr);
+	//OIDNSemaphore normalSem = oidnNewSharedSemaphoreFromWin32Handle(oidnDevice, semaphoreFlags, normalHandle->getNativeHandle(), nullptr);
+	//OIDNSemaphore resultSem = oidnNewSharedSemaphoreFromWin32Handle(oidnDevice, semaphoreFlags, resultHandle->getNativeHandle(), nullptr);
+#else
+	#error Unhandled platform
+#endif
+
+	oidnSetFilterImage(oidnFilter, "color", oidnColorBufferRework, OIDN_FORMAT_FLOAT3, width, height, 0, oidnBufferPixelByteStride, 0);
+	oidnSetFilterImage(oidnFilter, "albedo", oidnAlbedoBufferRework, OIDN_FORMAT_FLOAT3, width, height, 0, oidnBufferPixelByteStride, 0);
+	oidnSetFilterImage(oidnFilter, "normal", oidnNormalBufferRework, OIDN_FORMAT_FLOAT3, width, height, 0, oidnBufferPixelByteStride, 0);
+	oidnSetFilterImage(oidnFilter, "output", oidnResultBufferRework, OIDN_FORMAT_FLOAT3, width, height, 0, oidnBufferPixelByteStride, 0);
+
+	oidnCommitFilter(oidnFilter);
+	oidnExecuteFilter(oidnFilter);
+
+	// #wip: Need to ensure that the result has been flushed and visible to render device.
+	// Is this the right way?
+	oidnSyncDevice(oidnDevice);
+
+	//oidnReleaseSemaphore(noisySem);
+	//oidnReleaseSemaphore(albedoSem);
+	//oidnReleaseSemaphore(normalSem);
+	//oidnReleaseSemaphore(resultSem);
+
+	commandList->enqueueDeferredDealloc(noisyHandle);
+	commandList->enqueueDeferredDealloc(albedoHandle);
+	commandList->enqueueDeferredDealloc(normalHandle);
+	commandList->enqueueDeferredDealloc(resultHandle);
+
+	return IDenoiserDevice::RealtimePassOutput{
+		.bIsValid = true,
+	};;
+}
+
 bool DenoiserDeviceOIDN2::isOfflineDenoisingAvailable() const
 {
 	return oidnDevice != nullptr;
+}
+
+bool DenoiserDeviceOIDN2::isRealtimeDenoisingAvailable() const
+{
+	return oidnDevice != nullptr && oidnDeviceType != OIDN_DEVICE_TYPE_CPU;
 }
 
 bool DenoiserDeviceOIDN2::checkNoDeviceError()
