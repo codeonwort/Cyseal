@@ -137,6 +137,7 @@ private:
 
 	UniquePtr<Texture>                     RT_sceneColor;
 	UniquePtr<ShaderResourceView>          sceneColorSRV;
+	UniquePtr<UnorderedAccessView>         sceneColorUAV;
 	UniquePtr<RenderTargetView>            sceneColorRTV;
 
 	TextureCreateParams                    sceneDepthDesc;

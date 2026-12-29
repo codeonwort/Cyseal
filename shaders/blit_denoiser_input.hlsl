@@ -16,13 +16,19 @@ Texture2D<GBUFFER0_DATATYPE>  inGBuffer0;
 Texture2D<GBUFFER1_DATATYPE>  inGBuffer1;
 Texture2D<GBUFFER2_DATATYPE>  inGBuffer2;
 
+// For gbuffersToTexturesCS
 RWTexture2D<float4>           outColorTexture;
 RWTexture2D<float4>           outAlbedoTexture;
 RWTexture2D<float4>           outNormalTexture;
 
+// For gbuffersToBuffersCS
 RWStructuredBuffer<float4>    outColorBuffer;
 RWStructuredBuffer<float4>    outAlbedoBuffer;
 RWStructuredBuffer<float4>    outNormalBuffer;
+
+// For bufferToTextureCS
+StructuredBuffer<float4>      inResultBuffer;
+RWTexture2D<float4>           outResultTexture;
 
 // ------------------------------------------------------------------------
 // Compute shader
@@ -64,5 +70,20 @@ void gbuffersToBuffersCS(uint2 tid : SV_DispatchThreadID)
 		outColorBuffer[linearIx] = float4(inSceneColor.Load(int3(tid, 0)).rgb, 1);
 		outAlbedoBuffer[linearIx] = float4(gbufferData.albedo, 1);
 		outNormalBuffer[linearIx] = float4(gbufferData.normalWS, 1);
+	}
+}
+
+[numthreads(8, 8, 1)]
+void bufferToTextureCS(uint2 tid : SV_DispatchThreadID)
+{
+	uint width = (pushConstants.packedWidthHeight >> 16) & 0xFFFF;
+	uint height = pushConstants.packedWidthHeight & 0xFFFF;
+
+	if (tid.x < width && tid.y < height)
+	{
+		uint linearIx = tid.y * width + tid.x;
+        float4 data = inResultBuffer.Load(linearIx);
+		
+		outResultTexture[tid] = float4(data.rgb, 1);
 	}
 }

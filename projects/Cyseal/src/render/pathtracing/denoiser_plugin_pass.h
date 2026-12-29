@@ -38,6 +38,7 @@ private:
 	void resizeBuffers(RenderCommandList* commandList, uint32 newWidth, uint32 newHeight);
 
 	void gbuffersToBuffers(RenderCommandList* commandList, const FrameInfo& frameInfo, const DenoiserPluginInput& passInput);
+	void resultBufferToTexture(RenderCommandList* commandList, const FrameInfo& frameInfo, const DenoiserPluginInput& passInput);
 
 private:
 	RenderDevice*                      device = nullptr;
@@ -65,6 +66,9 @@ private:
 	UniquePtr<ComputePipelineState>    toBuffersPipeline;
 	VolatileDescriptorHelper           toBuffersPassDescriptor;
 
+	UniquePtr<ComputePipelineState>    resolveResultPipeline;
+	VolatileDescriptorHelper           resolveResultPassDescriptor;
+
 	UniquePtr<Buffer>                  tempColorBuffer;
 	UniquePtr<Buffer>                  tempAlbedoBuffer;
 	UniquePtr<Buffer>                  tempNormalBuffer;
@@ -73,5 +77,6 @@ private:
 	UniquePtr<UnorderedAccessView>     tempColorBufferUAV;
 	UniquePtr<UnorderedAccessView>     tempAlbedoBufferUAV;
 	UniquePtr<UnorderedAccessView>     tempNormalBufferUAV;
+	UniquePtr<ShaderResourceView>      tempResultBufferSRV;
 	UniquePtr<UnorderedAccessView>     tempResultBufferUAV;
 };

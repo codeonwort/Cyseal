@@ -64,7 +64,4 @@ public:
 	virtual bool isOfflineDenoisingAvailable() const = 0;
 
 	virtual bool isRealtimeDenoisingAvailable() const = 0;
-	
-	// #wip: isRealtimeDenoisingAvailable()
-	//virtual bool isRealtimeDenoisingAvailable() const = 0;
 };
