@@ -25,21 +25,33 @@ void DenoiserPluginPass::initialize(RenderDevice* inDevice)
 		return;
 	}
 
-	// Shader
-	{
-		ShaderStage* blitShader = device->createShader(EShaderStage::COMPUTE_SHADER, "BlitDenoiserInputCS");
-		blitShader->declarePushConstants({ { "pushConstants", 1} });
-		blitShader->loadFromFile(L"blit_denoiser_input.hlsl", "mainCS");
+	const uint32 maxFramesInFlight = device->maxFramesInFlight();
+	extractPassDescriptor.initialize(L"DenoiserPlugin_ExtractGBuffers", maxFramesInFlight, 0);
 
-		blitPipelineState = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
-			ComputePipelineDesc{ .cs = blitShader, .nodeMask = 0 }
+	// Shaders
+	{
+		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "BlitDenoiserInput_ExtractGBuffersCS");
+		shader->declarePushConstants({ { "pushConstants", 1} });
+		shader->loadFromFile(L"blit_denoiser_input.hlsl", "extractGBuffersCS");
+
+		extractPipeline = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
+			ComputePipelineDesc{ .cs = shader, .nodeMask = 0 }
 		));
 
-		delete blitShader;
+		delete shader;
 	}
-
-	const uint32 maxFramesInFlight = device->maxFramesInFlight();
-	blitPassDescriptor.initialize(L"DenoiserPlugin_BlitPass", maxFramesInFlight, 0);
+	// #wip: Implement this
+	//{
+	//	ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "BlitDenoiserInput_TextureToBufferCS");
+	//	shader->declarePushConstants({ { "pushConstants", 1} });
+	//	shader->loadFromFile(L"blit_denoiser_input.hlsl", "textureToBufferCS");
+	//
+	//	extractPipeline = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
+	//		ComputePipelineDesc{ .cs = shader, .nodeMask = 0 }
+	//	));
+	//
+	//	delete shader;
+	//}
 }
 
 // #wip: Check both offline and realtime
@@ -48,7 +60,7 @@ bool DenoiserPluginPass::isAvailable() const
 	return device->getDenoiserDevice()->isOfflineDenoisingAvailable();
 }
 
-void DenoiserPluginPass::blitTextures(RenderCommandList* commandList, const FrameInfo& frameInfo, const DenoiserPluginInput& passInput)
+void DenoiserPluginPass::extractGBuffers(RenderCommandList* commandList, const FrameInfo& frameInfo, const DenoiserPluginInput& passInput)
 {
 	const uint32 width = passInput.imageWidth;
 	const uint32 height = passInput.imageHeight;
@@ -86,10 +98,10 @@ void DenoiserPluginPass::blitTextures(RenderCommandList* commandList, const Fram
 	SPT.rwTexture("outNormal", normalUAV.get());
 
 	uint32 requiredVolatiles = SPT.totalDescriptors();
-	DescriptorHeap* descriptorHeap = blitPassDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles);
+	DescriptorHeap* descriptorHeap = extractPassDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles);
 
-	commandList->setComputePipelineState(blitPipelineState.get());
-	commandList->bindComputeShaderParameters(blitPipelineState.get(), &SPT, descriptorHeap);
+	commandList->setComputePipelineState(extractPipeline.get());
+	commandList->bindComputeShaderParameters(extractPipeline.get(), &SPT, descriptorHeap);
 
 	const uint32 dispatchX = (width + 7) / 8, dispatchY = (height + 7) / 8;
 	commandList->dispatchCompute(dispatchX, dispatchY, 1);

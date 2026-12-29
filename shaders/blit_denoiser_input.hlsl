@@ -23,7 +23,7 @@ RWTexture2D<float4>           outNormal;
 // Compute shader
 
 [numthreads(8, 8, 1)]
-void mainCS(uint2 tid : SV_DispatchThreadID)
+void extractGBuffersCS(uint2 tid : SV_DispatchThreadID)
 {
     uint width = (pushConstants.packedWidthHeight >> 16) & 0xFFFF;
     uint height = pushConstants.packedWidthHeight & 0xFFFF;
