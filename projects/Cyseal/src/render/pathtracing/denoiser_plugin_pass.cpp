@@ -26,15 +26,15 @@ void DenoiserPluginPass::initialize(RenderDevice* inDevice)
 	}
 
 	const uint32 maxFramesInFlight = device->maxFramesInFlight();
-	extractPassDescriptor.initialize(L"DenoiserPlugin_ExtractGBuffers", maxFramesInFlight, 0);
+	toTexturesPassDescriptor.initialize(L"DenoiserPlugin_GBuffersToTextures", maxFramesInFlight, 0);
 
 	// Shaders
 	{
-		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "BlitDenoiserInput_ExtractGBuffersCS");
+		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "BlitDenoiserInput_GBuffersToTexturesCS");
 		shader->declarePushConstants({ { "pushConstants", 1} });
-		shader->loadFromFile(L"blit_denoiser_input.hlsl", "extractGBuffersCS");
+		shader->loadFromFile(L"blit_denoiser_input.hlsl", "gbuffersToTexturesCS");
 
-		extractPipeline = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
+		toTexturesPipeline = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
 			ComputePipelineDesc{ .cs = shader, .nodeMask = 0 }
 		));
 
@@ -46,7 +46,7 @@ void DenoiserPluginPass::initialize(RenderDevice* inDevice)
 	//	shader->declarePushConstants({ { "pushConstants", 1} });
 	//	shader->loadFromFile(L"blit_denoiser_input.hlsl", "textureToBufferCS");
 	//
-	//	extractPipeline = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
+	//	toTexturesPipeline = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
 	//		ComputePipelineDesc{ .cs = shader, .nodeMask = 0 }
 	//	));
 	//
@@ -60,7 +60,7 @@ bool DenoiserPluginPass::isAvailable() const
 	return device->getDenoiserDevice()->isOfflineDenoisingAvailable();
 }
 
-void DenoiserPluginPass::extractGBuffers(RenderCommandList* commandList, const FrameInfo& frameInfo, const DenoiserPluginInput& passInput)
+void DenoiserPluginPass::gbuffersToTextures(RenderCommandList* commandList, const FrameInfo& frameInfo, const DenoiserPluginInput& passInput)
 {
 	const uint32 width = passInput.imageWidth;
 	const uint32 height = passInput.imageHeight;
@@ -69,23 +69,12 @@ void DenoiserPluginPass::extractGBuffers(RenderCommandList* commandList, const F
 
 	resizeTextures(width, height);
 
-	{
-		TextureBarrierAuto barriers[] = {
-			{
-				EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, EBarrierLayout::UnorderedAccess,
-				colorTexture.get(), BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None
-			},
-			{
-				EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, EBarrierLayout::UnorderedAccess,
-				albedoTexture.get(), BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None
-			},
-			{
-				EBarrierSync::COMPUTE_SHADING, EBarrierAccess::UNORDERED_ACCESS, EBarrierLayout::UnorderedAccess,
-				normalTexture.get(), BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None
-			},
-		};
-		commandList->barrierAuto(0, nullptr, _countof(barriers), barriers, 0, nullptr);
-	}
+	TextureBarrierAuto textureBarriers[] = {
+		TextureBarrierAuto::toUnorderedAccess(colorTexture.get(), EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(albedoTexture.get(), EBarrierSync::COMPUTE_SHADING),
+		TextureBarrierAuto::toUnorderedAccess(normalTexture.get(), EBarrierSync::COMPUTE_SHADING),
+	};
+	commandList->barrierAuto(0, nullptr, _countof(textureBarriers), textureBarriers, 0, nullptr);
 
 	ShaderParameterTable SPT{};
 	SPT.pushConstant("pushConstants", packedWidthHeight);
@@ -98,10 +87,10 @@ void DenoiserPluginPass::extractGBuffers(RenderCommandList* commandList, const F
 	SPT.rwTexture("outNormal", normalUAV.get());
 
 	uint32 requiredVolatiles = SPT.totalDescriptors();
-	DescriptorHeap* descriptorHeap = extractPassDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles);
+	DescriptorHeap* descriptorHeap = toTexturesPassDescriptor.resizeDescriptorHeap(frameInfo, requiredVolatiles);
 
-	commandList->setComputePipelineState(extractPipeline.get());
-	commandList->bindComputeShaderParameters(extractPipeline.get(), &SPT, descriptorHeap);
+	commandList->setComputePipelineState(toTexturesPipeline.get());
+	commandList->bindComputeShaderParameters(toTexturesPipeline.get(), &SPT, descriptorHeap);
 
 	const uint32 dispatchX = (width + 7) / 8, dispatchY = (height + 7) / 8;
 	commandList->dispatchCompute(dispatchX, dispatchY, 1);
@@ -240,4 +229,9 @@ void DenoiserPluginPass::resizeTextures(uint32 newWidth, uint32 newHeight)
 		albedoUAV = UniquePtr<UnorderedAccessView>(device->createUAV(albedoTexture.get(), uavDesc));
 		normalUAV = UniquePtr<UnorderedAccessView>(device->createUAV(normalTexture.get(), uavDesc));
 	}
+}
+
+void DenoiserPluginPass::resizeBuffers(uint32 newWidth, uint32 newHeight)
+{
+	// #wip: resizeBuffers
 }

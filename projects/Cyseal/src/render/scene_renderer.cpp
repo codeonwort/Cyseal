@@ -622,7 +622,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 					.sceneColorSRV = pathTracingSRV.get(),
 					.gbufferSRVs   = { currentGBufferSRV0, currentGBufferSRV1, currentGBufferSRV2 },
 				};
-				denoiserPluginPass->extractGBuffers(commandList, frameInfo, passInput);
+				denoiserPluginPass->gbuffersToTextures(commandList, frameInfo, passInput);
 			}
 			{
 				SCOPED_DRAW_EVENT(commandList, FlushCommandQueue);
