@@ -213,9 +213,13 @@ IDenoiserDevice::RealtimePassOutput DenoiserDeviceOIDN2::denoiseRealtime(RenderC
 	oidnCommitFilter(oidnFilter);
 	oidnExecuteFilter(oidnFilter);
 
-	// #wip: Need to ensure that the result has been flushed and visible to render device.
-	// Is this the right way?
+	// #wip: Flush OIDN after denoising. Let's try async.
 	oidnSyncDevice(oidnDevice);
+
+	oidnReleaseBuffer(oidnColorBufferRework);
+	oidnReleaseBuffer(oidnAlbedoBufferRework);
+	oidnReleaseBuffer(oidnNormalBufferRework);
+	oidnReleaseBuffer(oidnResultBufferRework);
 
 	//oidnReleaseSemaphore(noisySem);
 	//oidnReleaseSemaphore(albedoSem);

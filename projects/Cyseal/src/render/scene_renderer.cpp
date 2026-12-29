@@ -653,7 +653,10 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			}
 			else
 			{
-				// #wip: RealtimeDenoising mode exceptions in OIDN? Try oidnSetDeviceErrorFunction.
+				// #wip: Flush GPU before OIDN work. Use semaphore or fence to avoid it.
+				immediateFlushCommandQueue(commandQueue, commandAllocator, commandList);
+				resetCommandList(commandAllocator, commandList);
+
 				// GPU denoising
 				denoiserPluginPass->executeRealtimeDenoiser(commandList, frameInfo, passInput);
 			}
