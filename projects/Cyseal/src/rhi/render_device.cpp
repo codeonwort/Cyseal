@@ -49,7 +49,8 @@ void RenderDevice::shutdownDearImgui()
 
 void RenderDevice::initializeDenoiserDevice()
 {
-	denoiserDevice = new DenoiserDeviceOIDN2; // #wip: Select denoiser impl
+	// #todo-oidn2: Select denoiser impl when I integrate OIDN3.
+	denoiserDevice = new DenoiserDeviceOIDN2;
 	denoiserDevice->create(this);
 }
 

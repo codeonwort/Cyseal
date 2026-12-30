@@ -650,7 +650,11 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 			}
 			else
 			{
-				// #wip: Flush GPU before OIDN work. Use semaphore or fence to avoid it.
+				denoiserPluginPass->preprocessRealtimeDenoiser(commandList, frameInfo, passInput);
+
+				// #todo-oidn: Currently flush GPU before denoising work so that OIDN input resources are finalized.
+				// To avoid flush, need to abstract ID3D12Fence and export it to OIDN semaphore.
+				// Keywords: oidnNewSharedSemaphoreFromWin32Handle, OIDN_EXTERNAL_SEMAPHORE_TYPE_FLAG_D3D12_FENCE, oidnSignalSemaphoresAsync
 				immediateFlushCommandQueue(commandQueue, commandAllocator, commandList);
 				resetCommandList(commandAllocator, commandList);
 

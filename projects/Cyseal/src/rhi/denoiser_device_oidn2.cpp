@@ -179,22 +179,6 @@ IDenoiserDevice::RealtimePassOutput DenoiserDeviceOIDN2::denoiseRealtime(RenderC
 	OIDNBuffer oidnAlbedoBufferRework = oidnNewSharedBufferFromWin32Handle(oidnDevice, memoryFlags, albedoHandle->getNativeHandle(), nullptr, passInput.albedoImage->getCreateParams().sizeInBytes);
 	OIDNBuffer oidnNormalBufferRework = oidnNewSharedBufferFromWin32Handle(oidnDevice, memoryFlags, normalHandle->getNativeHandle(), nullptr, passInput.normalImage->getCreateParams().sizeInBytes);
 	OIDNBuffer oidnResultBufferRework = oidnNewSharedBufferFromWin32Handle(oidnDevice, memoryFlags, resultHandle->getNativeHandle(), nullptr, passInput.outResultImage->getCreateParams().sizeInBytes);
-
-	// #wip: OIDN Semaphore? From Intel doc:
-	//     When importing from a Win32 handle (oidnNewSharedSemaphoreFromWin32Handle),
-	//     ownership of the handle is not transferred to Open Image Denoise. The
-	//     application retains ownership and must release the handle using the appropriate
-	//     system call (e.g., CloseHandle for NT handle types) once it is
-	//     no longer needed. Because NT handles hold their own reference to the underlying
-	//     semaphore, the handle may be closed any time after a successful
-	//     import. Global share (KMT) handles, however, do not hold such a reference,
-	//     so the imported semaphore must be released before the underlying
-	//     semaphore is destroyed.
-	//OIDNExternalSemaphoreTypeFlags semaphoreFlags = OIDN_EXTERNAL_SEMAPHORE_TYPE_FLAG_OPAQUE_WIN32;
-	//OIDNSemaphore noisySem = oidnNewSharedSemaphoreFromWin32Handle(oidnDevice, semaphoreFlags, noisyHandle->getNativeHandle(), nullptr);
-	//OIDNSemaphore albedoSem = oidnNewSharedSemaphoreFromWin32Handle(oidnDevice, semaphoreFlags, albedoHandle->getNativeHandle(), nullptr);
-	//OIDNSemaphore normalSem = oidnNewSharedSemaphoreFromWin32Handle(oidnDevice, semaphoreFlags, normalHandle->getNativeHandle(), nullptr);
-	//OIDNSemaphore resultSem = oidnNewSharedSemaphoreFromWin32Handle(oidnDevice, semaphoreFlags, resultHandle->getNativeHandle(), nullptr);
 #else
 	#error Unhandled platform
 #endif
@@ -207,18 +191,13 @@ IDenoiserDevice::RealtimePassOutput DenoiserDeviceOIDN2::denoiseRealtime(RenderC
 	oidnCommitFilter(oidnFilter);
 	oidnExecuteFilter(oidnFilter);
 
-	// #wip: Flush OIDN after denoising. Let's try async.
+	// #todo-oidn: Currently flush OIDN work after denoising. See relevant comment in scene_renderer.cpp.
 	oidnSyncDevice(oidnDevice);
 
 	oidnReleaseBuffer(oidnColorBufferRework);
 	oidnReleaseBuffer(oidnAlbedoBufferRework);
 	oidnReleaseBuffer(oidnNormalBufferRework);
 	oidnReleaseBuffer(oidnResultBufferRework);
-
-	//oidnReleaseSemaphore(noisySem);
-	//oidnReleaseSemaphore(albedoSem);
-	//oidnReleaseSemaphore(normalSem);
-	//oidnReleaseSemaphore(resultSem);
 
 	commandList->enqueueDeferredDealloc(noisyHandle);
 	commandList->enqueueDeferredDealloc(albedoHandle);

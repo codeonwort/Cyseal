@@ -202,12 +202,17 @@ void DenoiserPluginPass::executeOfflineDenoiser(RenderCommandList* commandList, 
 	commandList->copyTexture2D(denoisedTexture.get(), dst);
 }
 
-void DenoiserPluginPass::executeRealtimeDenoiser(RenderCommandList* commandList, const FrameInfo& frameInfo, const DenoiserPluginInput& passInput)
+void DenoiserPluginPass::preprocessRealtimeDenoiser(RenderCommandList* commandList, const FrameInfo& frameInfo, const DenoiserPluginInput& passInput)
 {
-	SCOPED_DRAW_EVENT(commandList, RealtimeDenoiser);
+	SCOPED_DRAW_EVENT(commandList, PreprocessRealtimeDenoiser);
 
 	resizeBuffers(commandList, passInput.imageWidth, passInput.imageHeight);
 	gbuffersToBuffers(commandList, frameInfo, passInput);
+}
+
+void DenoiserPluginPass::executeRealtimeDenoiser(RenderCommandList* commandList, const FrameInfo& frameInfo, const DenoiserPluginInput& passInput)
+{
+	SCOPED_DRAW_EVENT(commandList, RealtimeDenoiser);
 
 	IDenoiserDevice* denoiserDevice = device->getDenoiserDevice();
 
