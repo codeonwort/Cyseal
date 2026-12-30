@@ -351,8 +351,7 @@ public:
 
 	inline bool renderToBackbuffer() const { return finalRenderTarget == nullptr; }
 
-	// #todo-oidn: It seems OIDN does not support denoising subregion of oidn buffers.
-	// I can resize oidn buffers whenever render scale changes, but using CPU version of OIDN for realtime purpose is not gonna work well anyway,
-	// so let's disable render scale for path tracing, for now. Let's remove this limitation when I do serious work on denoiser.
+	// #todo-pathtracing: Support resolution scaling.
+	// #todo-oidn: Looks like OIDN can denoise subregion of an image. (oidnSetFilterImage)
 	inline bool resolutionScaleAvailable() const { return pathTracing == EPathTracingMode::Disabled; }
 };

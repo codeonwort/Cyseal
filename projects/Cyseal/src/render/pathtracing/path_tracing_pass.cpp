@@ -147,7 +147,7 @@ void PathTracingPass::renderPathTracing(RenderCommandList* commandList, const Fr
 			finalMergeParams.inputTexture1 = finalTextures[1].get();
 			finalMergeParams.inputUAV1     = finalUAVs[1].get();
 		}
-	
+		
 		executeFinalMerge(commandList, frameInfo, passInput, finalMergeParams);
 	}
 }

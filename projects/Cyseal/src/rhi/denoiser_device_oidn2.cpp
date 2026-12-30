@@ -6,12 +6,6 @@
 #include "core/platform.h"
 #include "util/logging.h"
 
-// #todo-oidn: Note about GPU version
-// - To create shared buffers between RHI and OIDN, we need to know which OS and graphics API are used.
-//   DenoiserDevice will need to be subclassed for each RHI backend.
-// - GPU version will still require command lists to be flushed, so I see no benefit here.
-//   Maybe I'll need to read the source code of OIDN and convert the denoising kernel to compute shader.
-
 #if PLATFORM_WINDOWS
 	// #todo-oidn: oidn is not Windows-only but I'm downloading Windows pre-built binaries.
 	#pragma comment(lib, "OpenImageDenoise.lib")

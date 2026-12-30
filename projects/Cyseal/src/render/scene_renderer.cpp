@@ -621,10 +621,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 					SCOPED_DRAW_EVENT(commandList, BlitDenoiserInput);
 
 					TextureBarrierAuto barriers1[] = {
-						{
-							EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, EBarrierLayout::ShaderResource,
-							RT_pathTracing.get(), BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None
-						}
+						TextureBarrierAuto::toShaderResource(RT_pathTracing.get(), EBarrierSync::COMPUTE_SHADING),
 					};
 					commandList->barrierAuto(0, nullptr, _countof(barriers1), barriers1, 0, nullptr);
 
