@@ -141,6 +141,8 @@ public:
 
 	virtual void bindRaytracingShaderParameters(RaytracingPipelineStateObject* pipelineState, const ShaderParameterTable* parameters, DescriptorHeap* descriptorHeap, DescriptorIndexTracker* tracker, DescriptorHeap* samplerHeap) override;
 
+	virtual void updateRaytracingRootConstants(RaytracingPipelineStateObject* pipelineState, const ShaderParameterTable* parameters) override;
+
 	virtual void dispatchRays(const DispatchRaysDesc& dispatchDesc) override;
 
 	// ------------------------------------------------------------------------

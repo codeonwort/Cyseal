@@ -649,6 +649,12 @@ void VulkanRenderCommandList::bindRaytracingShaderParameters(RaytracingPipelineS
 	CHECK_NO_ENTRY();
 }
 
+void VulkanRenderCommandList::updateRaytracingRootConstants(RaytracingPipelineStateObject* pipelineState, const ShaderParameterTable* parameters)
+{
+	// #todo-vulkan: updateRaytracingRootConstants
+	CHECK_NO_ENTRY();
+}
+
 void VulkanRenderCommandList::dispatchRays(const DispatchRaysDesc& dispatchDesc)
 {
 	// #todo-vulkan

@@ -812,6 +812,29 @@ void D3DRenderCommandList::bindRaytracingShaderParameters(
 	if (tracker != nullptr) tracker->lastIndex = descriptorIx;
 }
 
+void D3DRenderCommandList::updateRaytracingRootConstants(RaytracingPipelineStateObject* pipelineState, const ShaderParameterTable* inParameters)
+{
+	D3DRaytracingPipelineStateObject* d3dPipelineState = static_cast<D3DRaytracingPipelineStateObject*>(pipelineState);
+
+	for (const auto& inParam : inParameters->_pushConstants)
+	{
+		const D3DShaderParameter* param = d3dPipelineState->findGlobalShaderParameter(inParam.name);
+		if (param == nullptr)
+		{
+			reportUndeclaredShaderParameter(inParam.name.c_str());
+			continue;
+		}
+		if (inParam.values.size() == 1)
+		{
+			commandList->SetComputeRoot32BitConstant(param->rootParameterIndex, inParam.values[0], inParam.destOffsetIn32BitValues);
+		}
+		else
+		{
+			commandList->SetComputeRoot32BitConstants(param->rootParameterIndex, (UINT)inParam.values.size(), inParam.values.data(), inParam.destOffsetIn32BitValues);
+		}
+	}
+}
+
 void D3DRenderCommandList::dispatchRays(const DispatchRaysDesc& inDesc)
 {
 	D3D12_DISPATCH_RAYS_DESC desc{};

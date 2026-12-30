@@ -162,7 +162,7 @@ public:
 	virtual void bindComputeShaderParameters(PipelineState* pipelineState, const ShaderParameterTable* parameters, DescriptorHeap* descriptorHeap, DescriptorIndexTracker* tracker = nullptr) = 0;
 
 	// Given a compute PSO is already bound, only update root constants for fast path.
-	// - pipelineState must have been bound with bindGraphicsShaderParameters().
+	// - pipelineState must have been bound with bindComputeShaderParameters().
 	// - parameters may contain only root constants. Other types of parameters are ignored.
 	virtual void updateComputeRootConstants(ComputePipelineState* pipelineState, const ShaderParameterTable* parameters) = 0;
 
@@ -182,6 +182,11 @@ public:
 	// descriptorHeap         : For CBVs, SRVs, and UAVs.
 	// (optional) samplerHeap : For samplers. If not exist, static samplers will be used.
 	virtual void bindRaytracingShaderParameters(RaytracingPipelineStateObject* pipelineState, const ShaderParameterTable* parameters, DescriptorHeap* descriptorHeap, DescriptorIndexTracker* tracker = nullptr, DescriptorHeap* samplerHeap = nullptr) = 0;
+
+	/// Given a raytracing PSO is already bound, only update root constants for fast path.
+	/// - pipelineState must have been bound with bindRaytracingShaderParameters().
+	/// - parameters may contain only root constants. Other types of parameters are ignored.
+	virtual void updateRaytracingRootConstants(RaytracingPipelineStateObject* pipelineState, const ShaderParameterTable* parameters) = 0;
 
 	virtual void dispatchRays(const DispatchRaysDesc& dispatchDesc) = 0;
 
