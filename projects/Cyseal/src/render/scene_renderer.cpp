@@ -578,6 +578,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 				.mode                   = renderOptions.pathTracing.mode,
 				.kernel                 = renderOptions.pathTracing.kernel,
 				.randomSeed             = renderOptions.pathTracing.randomSeed,
+				.samplesPerPixel        = renderOptions.pathTracing.spp,
 				.bCameraHasMoved        = renderOptions.pathTracing.bCameraHasMoved,
 				.sceneWidth             = sceneWidth,
 				.sceneHeight            = sceneHeight,

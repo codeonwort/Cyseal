@@ -198,10 +198,12 @@ void PathTracingPass::executeMegaKernel(RenderCommandList* commandList, const Fr
 	{
 		.scene              = passInput.scene,
 		.gpuScene           = passInput.gpuScene,
+		.clearResourcePass  = passInput.clearResourcePass,
 		.raytracingScene    = passInput.raytracingScene,
 		.sceneWidth         = passInput.sceneWidth,
 		.sceneHeight        = passInput.sceneHeight,
 		.randomSeed         = passInput.randomSeed,
+		.samplesPerPixel    = passInput.samplesPerPixel,
 		.sceneUniformBuffer = passInput.sceneUniformBuffer,
 		.sceneDepthSRV      = passInput.sceneDepthSRV,
 		.skyboxSRV          = passInput.skyboxSRV,

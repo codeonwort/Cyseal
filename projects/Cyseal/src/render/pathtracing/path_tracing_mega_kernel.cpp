@@ -1,5 +1,6 @@
 #include "path_tracing_mega_kernel.h"
 #include "render/gpu_scene.h"
+#include "render/util/clear_resource_pass.h"
 #include "world/scene_proxy.h"
 #include "rhi/render_device.h"
 #include "rhi/render_command.h"
@@ -14,6 +15,7 @@
 #define PATH_TRACING_HIT_GROUP_CB             "g_hitGroupCB"
 #define RANDOM_SEQUENCE_LENGTH                (64 * 64)
 #define MAX_FRAMES_IN_FLIGHT                  2
+#define MAX_SAMPLES_PER_PIXEL                 16
 
 DEFINE_LOG_CATEGORY_STATIC(LogPathTracingMegaKernel);
 
@@ -92,7 +94,7 @@ void PathTracingMegaKernel::initialize(RenderDevice* inDevice)
 		ShaderStage* anyHitShader = device->createShader(EShaderStage::RT_ANYHIT_SHADER, "PathTracing_MegaKernel_AnyHit");
 		ShaderStage* closestHitShader = device->createShader(EShaderStage::RT_CLOSESTHIT_SHADER, "PathTracing_MegaKernel_ClosestHit");
 		ShaderStage* missShader = device->createShader(EShaderStage::RT_MISS_SHADER, "PathTracing_MegaKernel_Miss");
-		raygenShader->declarePushConstants();
+		raygenShader->declarePushConstants({ {"pushConstants", 2} });
 		anyHitShader->declarePushConstants({ {PATH_TRACING_HIT_GROUP_CB, 1} });
 		closestHitShader->declarePushConstants({ {PATH_TRACING_HIT_GROUP_CB, 1} });
 		missShader->declarePushConstants();
@@ -209,14 +211,23 @@ void PathTracingMegaKernel::executeKernel(RenderCommandList* commandList, const 
 		resizeHitGroupShaderTable(currFrame, passInput.scene);
 	}
 
+	// Lighting will be accumulated to the textures, so clear them first.
+	ClearResourcePass::ClearValue clearValue = ClearResourcePass::float4ClearValue(0.0f, 0.0f, 0.0f, 0.0f);
+	passInput.clearResourcePass->enqueueClear(passInput.raytracingTextures[0], passInput.raytracingUAVs[0], clearValue);
+	passInput.clearResourcePass->enqueueClear(passInput.raytracingTextures[1], passInput.raytracingUAVs[1], clearValue);
+	passInput.clearResourcePass->executeClears(commandList, frameInfo);
+
 	TextureBarrierAuto textureBarriers[] = {
 		TextureBarrierAuto::toUnorderedAccess(passInput.raytracingTextures[0], EBarrierSync::COMPUTE_SHADING),
 		TextureBarrierAuto::toUnorderedAccess(passInput.raytracingTextures[1], EBarrierSync::COMPUTE_SHADING),
 	};
 	commandList->barrierAuto(0, nullptr, _countof(textureBarriers), textureBarriers, 0, nullptr);
 
+	const uint32 spp = (uint32)std::clamp(passInput.samplesPerPixel, 1, MAX_SAMPLES_PER_PIXEL);
+
 	// Bind global shader parameters.
 	ShaderParameterTable SPT{};
+	SPT.pushConstants("pushConstants", { 0, spp });
 	SPT.constantBuffer("sceneUniform", passInput.sceneUniformBuffer);
 	SPT.constantBuffer("passUniform", uniformCBV);
 	SPT.accelerationStructure("rtScene", passInput.raytracingScene->getSRV());
@@ -238,15 +249,27 @@ void PathTracingMegaKernel::executeKernel(RenderCommandList* commandList, const 
 	commandList->setRaytracingPipelineState(raytracingPipeline.get());
 	commandList->bindRaytracingShaderParameters(raytracingPipeline.get(), &SPT, volatileHeap);
 	
-	DispatchRaysDesc dispatchDesc{
-		.raygenShaderTable = raygenShaderTable.get(),
-		.missShaderTable   = missShaderTable.get(),
-		.hitGroupTable     = hitGroupShaderTable.at(currFrame),
-		.width             = passInput.sceneWidth,
-		.height            = passInput.sceneHeight,
-		.depth             = 1,
-	};
-	commandList->dispatchRays(dispatchDesc);
+	for (uint32 i = 0; i < spp; ++i)
+	{
+		SPT.pushConstants("pushConstants", { i, spp });
+		commandList->updateRaytracingRootConstants(raytracingPipeline.get(), &SPT);
+
+		DispatchRaysDesc dispatchDesc{
+			.raygenShaderTable = raygenShaderTable.get(),
+			.missShaderTable   = missShaderTable.get(),
+			.hitGroupTable     = hitGroupShaderTable.at(currFrame),
+			.width             = passInput.sceneWidth,
+			.height            = passInput.sceneHeight,
+			.depth             = 1,
+		};
+		commandList->dispatchRays(dispatchDesc);
+
+		GlobalBarrier globalBarrier{
+			EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING, EBarrierSync::RAYTRACING | EBarrierSync::COMPUTE_SHADING,
+			EBarrierAccess::UNORDERED_ACCESS, EBarrierAccess::UNORDERED_ACCESS,
+		};
+		commandList->barrier(0, nullptr, 0, nullptr, 1, &globalBarrier);
+	}
 }
 
 void PathTracingMegaKernel::resizeHitGroupShaderTable(uint32 resourceIndex, const SceneProxy* scene)
