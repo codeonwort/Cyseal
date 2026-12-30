@@ -133,7 +133,7 @@ protected:
 		rendererOptions.rayTracedShadows = ERayTracedShadowsMode::Disabled;
 		rendererOptions.indirectDiffuse.mode = EIndirectDiffuseMode::Disabled;
 		rendererOptions.indirectSpecular = EIndirectSpecularMode::Disabled;
-		rendererOptions.pathTracing = EPathTracingMode::Disabled;
+		rendererOptions.pathTracing.mode = EPathTracingMode::Disabled;
 		rendererOptions.bEnableDepthPrepass = true;
 		rendererOptions.bEnableVisibilityBuffer = true;
 		rendererOptions.bEnableGPUCulling = true;

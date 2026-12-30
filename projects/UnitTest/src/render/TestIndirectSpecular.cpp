@@ -134,7 +134,7 @@ protected:
 		rendererOptions.indirectDiffuse.mode = EIndirectDiffuseMode::Disabled;
 		rendererOptions.indirectSpecular = bForceMirror ? EIndirectSpecularMode::ForceMirror : EIndirectSpecularMode::BRDF;
 		if (frameCounter == 0) rendererOptions.indirectSpecularRandomSeed = 5982;
-		rendererOptions.pathTracing = EPathTracingMode::Disabled;
+		rendererOptions.pathTracing.mode = EPathTracingMode::Disabled;
 		if (bNeedReadback)
 		{
 			rendererOptions.bufferVisualization = bSpecularOnly ? EBufferVisualizationMode::IndirectSpecular : EBufferVisualizationMode::None;

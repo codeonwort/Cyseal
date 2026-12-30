@@ -127,7 +127,7 @@ protected:
 		rendererOptions.rayTracedShadows = ERayTracedShadowsMode::Disabled;
 		rendererOptions.indirectDiffuse.mode = EIndirectDiffuseMode::Disabled;
 		rendererOptions.indirectSpecular = EIndirectSpecularMode::Disabled;
-		rendererOptions.pathTracing = EPathTracingMode::Disabled;
+		rendererOptions.pathTracing.mode = EPathTracingMode::Disabled;
 		if (bNeedReadback)
 		{
 			rendererOptions.bEnableDepthPrepass = configHandle.getBoolValue(configIxPrepass).first;

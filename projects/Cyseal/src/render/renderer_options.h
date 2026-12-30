@@ -325,11 +325,14 @@ struct RendererOptions
 	uint32                     indirectSpecularRandomSeed = 0;
 
 	// Path tracing
-	EPathTracingMode           pathTracing = EPathTracingMode::Disabled;
-	uint32                     pathTracingRandomSeed = 0;
-	bool                       bCameraHasMoved = false;
-	EPathTracingDenoiserState  pathTracingDenoiserState = EPathTracingDenoiserState::WaitForFrameAccumulation;
-	EPathTracingKernel         pathTracingKernel = EPathTracingKernel::MegaKernel;
+	struct PathTracing
+	{
+		EPathTracingMode           mode = EPathTracingMode::Disabled;
+		uint32                     randomSeed = 0;
+		bool                       bCameraHasMoved = false;
+		EPathTracingDenoiserState  denoiserState = EPathTracingDenoiserState::WaitForFrameAccumulation;
+		EPathTracingKernel         kernel = EPathTracingKernel::MegaKernel;
+	} pathTracing;
 
 	// Render target
 	class Texture*             finalRenderTarget = nullptr; // If specified, render the result to it. If null, render to backbuffer.
@@ -345,7 +348,7 @@ public:
 		bool bShadows = rayTracedShadows != ERayTracedShadowsMode::Disabled;
 		bool bIndirectDiffuse = indirectDiffuse.mode != EIndirectDiffuseMode::Disabled;
 		bool bIndirectSpecular = indirectSpecular != EIndirectSpecularMode::Disabled;
-		bool bPathTracing = pathTracing != EPathTracingMode::Disabled;
+		bool bPathTracing = pathTracing.mode != EPathTracingMode::Disabled;
 		return bShadows || bIndirectDiffuse || bIndirectSpecular || bPathTracing;
 	}
 
@@ -353,5 +356,5 @@ public:
 
 	// #todo-pathtracing: Support resolution scaling.
 	// #todo-oidn: Looks like OIDN can denoise subregion of an image. (oidnSetFilterImage)
-	inline bool resolutionScaleAvailable() const { return pathTracing == EPathTracingMode::Disabled; }
+	inline bool resolutionScaleAvailable() const { return pathTracing.mode == EPathTracingMode::Disabled; }
 };

@@ -202,44 +202,44 @@ void TestApplication::onTick(float deltaSeconds)
 			camera.moveUp(moveY * deltaSeconds * CAMERA_SPEED_UP);
 			camera.moveRight(moveX * deltaSeconds * CAMERA_SPEED_RIGHT);
 		}
-		appState.rendererOptions.bCameraHasMoved = bCameraHasMoved;
+		appState.rendererOptions.pathTracing.bCameraHasMoved = bCameraHasMoved;
 
 		const uint32 PATH_TRACING_MAX_FRAMES = (uint32)appState.pathTracingMaxFrames;
 
-		if (appState.rendererOptions.pathTracing == EPathTracingMode::Disabled)
+		if (appState.rendererOptions.pathTracing.mode == EPathTracingMode::Disabled)
 		{
 			appState.pathTracingNumFrames = 0;
-			appState.rendererOptions.pathTracingDenoiserState = EPathTracingDenoiserState::WaitForFrameAccumulation;
+			appState.rendererOptions.pathTracing.denoiserState = EPathTracingDenoiserState::WaitForFrameAccumulation;
 		}
-		else if (appState.rendererOptions.pathTracing == EPathTracingMode::Offline)
+		else if (appState.rendererOptions.pathTracing.mode == EPathTracingMode::Offline)
 		{
 			if (bCameraHasMoved)
 			{
 				appState.pathTracingNumFrames = 0;
-				appState.rendererOptions.pathTracingDenoiserState = EPathTracingDenoiserState::WaitForFrameAccumulation;
+				appState.rendererOptions.pathTracing.denoiserState = EPathTracingDenoiserState::WaitForFrameAccumulation;
 			}
 			else
 			{
 				appState.pathTracingNumFrames += 1;
 				if (appState.pathTracingNumFrames == PATH_TRACING_MAX_FRAMES)
 				{
-					appState.rendererOptions.pathTracingDenoiserState = EPathTracingDenoiserState::DenoiseNow;
+					appState.rendererOptions.pathTracing.denoiserState = EPathTracingDenoiserState::DenoiseNow;
 				}
 				else if (appState.pathTracingNumFrames > PATH_TRACING_MAX_FRAMES)
 				{
-					appState.rendererOptions.pathTracingDenoiserState = EPathTracingDenoiserState::KeepDenoisingResult;
+					appState.rendererOptions.pathTracing.denoiserState = EPathTracingDenoiserState::KeepDenoisingResult;
 				}
 			}
 		}
-		else if (appState.rendererOptions.pathTracing == EPathTracingMode::RealtimeReconstruction)
+		else if (appState.rendererOptions.pathTracing.mode == EPathTracingMode::RealtimeReconstruction)
 		{
 			appState.pathTracingNumFrames = (std::min)(appState.pathTracingNumFrames + 1, PATH_TRACING_MAX_FRAMES);
-			appState.rendererOptions.pathTracingDenoiserState = EPathTracingDenoiserState::WaitForFrameAccumulation;
+			appState.rendererOptions.pathTracing.denoiserState = EPathTracingDenoiserState::WaitForFrameAccumulation;
 		}
-		else if (appState.rendererOptions.pathTracing == EPathTracingMode::RealtimeDenoising)
+		else if (appState.rendererOptions.pathTracing.mode == EPathTracingMode::RealtimeDenoising)
 		{
 			appState.pathTracingNumFrames = (std::min)(appState.pathTracingNumFrames + 1, PATH_TRACING_MAX_FRAMES);
-			appState.rendererOptions.pathTracingDenoiserState = EPathTracingDenoiserState::DenoiseNow;
+			appState.rendererOptions.pathTracing.denoiserState = EPathTracingDenoiserState::DenoiseNow;
 		}
 		else
 		{
@@ -340,12 +340,12 @@ void TestApplication::onTick(float deltaSeconds)
 					setFPSLimit(appState.maxFrameRate);
 				}
 				ImGui::Checkbox("Force VSync", &appState.rendererOptions.bForceVSync);
-				if (appState.rendererOptions.pathTracing != EPathTracingMode::Disabled)
+				if (appState.rendererOptions.pathTracing.mode != EPathTracingMode::Disabled)
 				{
 					ImGui::BeginDisabled();
 				}
 				ImGui::Checkbox("Generate frames", &appState.rendererOptions.bGenerateFrame);
-				if (appState.rendererOptions.pathTracing != EPathTracingMode::Disabled)
+				if (appState.rendererOptions.pathTracing.mode != EPathTracingMode::Disabled)
 				{
 					ImGui::EndDisabled();
 				}
@@ -448,14 +448,14 @@ void TestApplication::onTick(float deltaSeconds)
 			}
 			// Run this part regardless of the section's visibility.
 			{
-				appState.rendererOptions.pathTracing = (EPathTracingMode)appState.selectedPathTracingMode;
-				appState.rendererOptions.pathTracingKernel = (EPathTracingKernel)appState.selectedPathTracingKernel;
+				appState.rendererOptions.pathTracing.mode = (EPathTracingMode)appState.selectedPathTracingMode;
+				appState.rendererOptions.pathTracing.kernel = (EPathTracingKernel)appState.selectedPathTracingKernel;
 				appState.pathTracingMaxFrames = (std::max)(appState.pathTracingMaxFrames, 1);
 				if (pathTracingModeOld != appState.selectedPathTracingMode || pathTracingMaxFramesOld != appState.pathTracingMaxFrames)
 				{
 					appState.pathTracingNumFrames = 0;
-					appState.rendererOptions.pathTracingDenoiserState = EPathTracingDenoiserState::WaitForFrameAccumulation;
-					appState.rendererOptions.bCameraHasMoved = true;
+					appState.rendererOptions.pathTracing.denoiserState = EPathTracingDenoiserState::WaitForFrameAccumulation;
+					appState.rendererOptions.pathTracing.bCameraHasMoved = true;
 				}
 			}
 			if (bShowPathTracingSection)

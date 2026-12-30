@@ -126,7 +126,7 @@ void World1::onTick(float deltaSeconds)
 	pbrtInstancedMeshesToDelete.clear();
 
 	// Animate meshes.
-	if (appState->rendererOptions.pathTracing == EPathTracingMode::Disabled)
+	if (appState->rendererOptions.pathTracing.mode == EPathTracingMode::Disabled)
 	{
 		static float elapsed = 0.0f;
 		elapsed += deltaSeconds;

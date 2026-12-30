@@ -124,7 +124,7 @@ protected:
 		rendererOptions.rayTracedShadows = ERayTracedShadowsMode::HardShadows;
 		rendererOptions.indirectDiffuse.mode = EIndirectDiffuseMode::Disabled;
 		rendererOptions.indirectSpecular = EIndirectSpecularMode::Disabled;
-		rendererOptions.pathTracing = EPathTracingMode::Disabled;
+		rendererOptions.pathTracing.mode = EPathTracingMode::Disabled;
 		if (bNeedReadback)
 		{
 			const bool debugVis = configHandle.getBoolValue(configIxDebugVis).first;
