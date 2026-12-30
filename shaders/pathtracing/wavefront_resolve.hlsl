@@ -5,6 +5,7 @@ struct PushConstants
 {
 	uint imageWidth;
 	uint imageHeight;
+	uint samplesPerPixel;
 };
 
 [[vk::push_constant]]
@@ -41,7 +42,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 	if (x < pushConstants.imageWidth && y < pushConstants.imageHeight)
 	{
 		// #todo-pathtracing: Sometimes NaN...
-		rwRaytracingTexture0[coord] = max(0, lightingBuffer0.Load(tid.x));
-		rwRaytracingTexture1[coord] = max(0, lightingBuffer1.Load(tid.x));
+		rwRaytracingTexture0[coord] = max(0, lightingBuffer0.Load(tid.x)) / float(pushConstants.samplesPerPixel);
+		rwRaytracingTexture1[coord] = max(0, lightingBuffer1.Load(tid.x)) / float(pushConstants.samplesPerPixel);
 	}
 }

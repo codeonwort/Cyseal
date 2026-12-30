@@ -228,6 +228,7 @@ PathTracingWavefrontKernel::PassOutput PathTracingPass::executeWavefrontKernel(R
 		.renderTargetWidth      = passInput.sceneWidth,
 		.renderTargetHeight     = passInput.sceneHeight,
 		.randomSeed             = passInput.randomSeed,
+		.samplesPerPixel        = passInput.samplesPerPixel,
 		.sceneUniformBuffer     = passInput.sceneUniformBuffer,
 		.sceneDepthSRV          = passInput.sceneDepthSRV,
 		.skyboxSRV              = passInput.skyboxSRV,

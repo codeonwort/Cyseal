@@ -21,6 +21,11 @@
 	#error EVAL_MATERIAL_ID is undefined
 #endif
 
+struct PushConstants
+{
+	uint sppIndex;
+};
+
 struct PassUniform
 {
 	float4 randFloats0[RANDOM_SEQUENCE_LENGTH / 4];
@@ -28,6 +33,9 @@ struct PassUniform
 	uint   renderTargetWidth;
 	uint   renderTargetHeight;
 };
+
+[[vk::push_constant]]
+ConstantBuffer<PushConstants>                   pushConstants;
 
 ConstantBuffer<PassUniform>                     passUniform;
 #if WAVEFRONT_SOA
@@ -59,7 +67,7 @@ SamplerState albedoSampler : register(s0, space0);
 // ---------------------------------------------------------
 // Shader stages
 
-float2 getRandoms(uint2 texel, uint bounce)
+float2 getRandoms(uint2 texel, uint bounce, uint sppIndex)
 {
 	uint first = texel.x + passUniform.renderTargetWidth * texel.y;
 	
@@ -67,8 +75,8 @@ float2 getRandoms(uint2 texel, uint bounce)
 	// Try to randomize it.
 	first = first + (first & 0x3F) * (texel.x * 13 + texel.y + 19);
 	
-	uint seq0 = (first + bounce) % RANDOM_SEQUENCE_LENGTH;
-	uint seq1 = (first + bounce) % RANDOM_SEQUENCE_LENGTH;
+	uint seq0 = (first + bounce + (first & 0x3F) * sppIndex) % RANDOM_SEQUENCE_LENGTH;
+	uint seq1 = (first + bounce + (first & 0x3F) * sppIndex) % RANDOM_SEQUENCE_LENGTH;
 	float rand0 = passUniform.randFloats0[seq0 / 4][seq0 % 4];
 	float rand1 = passUniform.randFloats1[seq1 / 4][seq1 % 4];
 	return float2(rand0, rand1);
@@ -135,7 +143,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 #if EVAL_MATERIAL_ID == MATERIAL_ID_DEFAULT_LIT
 	material = evaluateMaterial_1(materialInput);
 	float3 normalWS = applyNormalMap(normalLS, tangentLS, material.normalMap, transform.localToWorld);
-	float2 randoms = getRandoms(imageCoord, currentPathLength);
+	float2 randoms = getRandoms(imageCoord, currentPathLength, pushConstants.sppIndex);
 	
 	brdfOutput = hwrt::evaluateDefaultLit(
 		inRayDir, normalWS, material.albedo, material.roughness, material.metalMask, randoms);
@@ -151,7 +159,7 @@ void mainCS(uint3 tid : SV_DispatchThreadID)
 #elif EVAL_MATERIAL_ID == MATERIAL_ID_TEMP_COMPLEX
 	material = evaluateMaterial_3(materialInput);
 	float3 normalWS = applyNormalMap(normalLS, tangentLS, material.normalMap, transform.localToWorld);
-	float2 randoms = getRandoms(imageCoord, currentPathLength);
+	float2 randoms = getRandoms(imageCoord, currentPathLength, pushConstants.sppIndex);
 	
 	brdfOutput = hwrt::evaluateDefaultLit(
 		inRayDir, normalWS, material.albedo, material.roughness, material.metalMask, randoms);

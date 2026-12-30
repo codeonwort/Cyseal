@@ -15,7 +15,8 @@
 // Path length 2 : (camera origin -> surface A -> surface B) or (camera origin -> surface A -> light source X)
 // Path length 3 : (camera origin -> surface A -> surface B -> surface C) or (camera origin -> surface A -> surface B -> lihgt source Y) or ...
 #define WAVEFRONT_MAX_PATH_LENGTH        6
-#define EXECUTE_INDIRECT_RAYS_PER_FRAME  24
+#define MAX_SAMPLES_PER_PIXEL            16
+#define EXECUTE_INDIRECT_RAYS_PER_FRAME  (24 * MAX_SAMPLES_PER_PIXEL)
 
 // #todo-wavefront: Rather slow due to stream compaction cost? So InterlockedAdd was not the bottleneck?
 #define EXTENSION_PATH_STREAM_COMPACTION 0
@@ -236,6 +237,8 @@ static StaticSamplerDesc getLinearSamplerDesc()
 	};
 }
 
+static uint32 clampSPP(int32 spp) { return (uint32)std::clamp(spp, 1, MAX_SAMPLES_PER_PIXEL); }
+
 PathTracingWavefrontKernel::PathPoolResources::~PathPoolResources()
 {
 	for (uint32 i = 0; i < arrayLength; ++i)
@@ -268,24 +271,31 @@ PathTracingWavefrontKernel::PassOutput PathTracingWavefrontKernel::executeKernel
 
 	resetWavefrontResources(commandList, frameInfo, passInput);
 
-	// Generate new paths and put them to the path pool.
-	executeNewPathKernel(commandList, frameInfo, passInput);
-
-	for (uint32 wavefrontDepth = 0; wavefrontDepth < WAVEFRONT_MAX_PATH_LENGTH; ++wavefrontDepth)
+	for (uint32 sppIndex = 0; sppIndex < (uint32)passInput.samplesPerPixel; ++sppIndex)
 	{
-		SCOPED_DRAW_EVENT(commandList, Iteration);
+		SCOPED_DRAW_EVENT(commandList, SppIteration);
 
-		// Perform raytracing to find intersections and put the paths into escaped path pool or next path pool.
-		executeIntersectClosestKernel(commandList, frameInfo, passInput, wavefrontDepth);
+		resetWavefrontCounters(commandList, frameInfo, passInput);
 
-		// On the intersection points, evaluate materials to generate new rays.
-		executeEvalMaterialKernel(commandList, frameInfo, passInput, wavefrontDepth);
+		// Generate new paths and put them to the path pool.
+		executeNewPathKernel(commandList, frameInfo, passInput, sppIndex);
 
-		// Perform raytracing to find visible lights and accumulate lighting.
-		executeExtensionRayKernel(commandList, frameInfo, passInput, wavefrontDepth);
+		for (uint32 wavefrontDepth = 0; wavefrontDepth < WAVEFRONT_MAX_PATH_LENGTH; ++wavefrontDepth)
+		{
+			SCOPED_DRAW_EVENT(commandList, Iteration);
 
-		currentPathPoolIndex = (currentPathPoolIndex == 0) ? 1 : 0;
-		nextPathPoolIndex = (nextPathPoolIndex == 0) ? 1 : 0;
+			// Perform raytracing to find intersections and put the paths into escaped path pool or next path pool.
+			executeIntersectClosestKernel(commandList, frameInfo, passInput, wavefrontDepth, sppIndex);
+
+			// On the intersection points, evaluate materials to generate new rays.
+			executeEvalMaterialKernel(commandList, frameInfo, passInput, wavefrontDepth, sppIndex);
+
+			// Perform raytracing to find visible lights and accumulate lighting.
+			executeExtensionRayKernel(commandList, frameInfo, passInput, wavefrontDepth, sppIndex);
+
+			currentPathPoolIndex = (currentPathPoolIndex == 0) ? 1 : 0;
+			nextPathPoolIndex = (nextPathPoolIndex == 0) ? 1 : 0;
+		}
 	}
 
 	// Write final lighting buffers to raytracingTextures.
@@ -410,7 +420,7 @@ void PathTracingWavefrontKernel::initializePipelines()
 		evalMaterialPassDescriptors[i].initialize(L"PathTracing_Wavefront_EvalMaterial", MAX_FRAMES_IN_FLIGHT, cbvSize);
 
 		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "PathTracing_Wavefront_EvalMaterialCS");
-		shader->declarePushConstants();
+		shader->declarePushConstants({ {"pushConstants", 1} });
 		shader->loadFromFile(L"pathtracing/wavefront_eval_material.hlsl", "mainCS", { EVAL_MATERIAL_ID, STREAM_COMPACTION, DEFINE_WAVEFRONT_SOA });
 
 		std::vector<StaticSamplerDesc> staticSamplers = { getAlbedoSamplerDesc() };
@@ -492,7 +502,7 @@ void PathTracingWavefrontKernel::initializePipelines()
 		resolvePassDescriptor.initialize(L"PathTracing_Wavefront_Resolve", MAX_FRAMES_IN_FLIGHT, 0);
 
 		ShaderStage* shader = device->createShader(EShaderStage::COMPUTE_SHADER, "PathTracing_Wavefront_Resolve");
-		shader->declarePushConstants({ {"pushConstants", 2} });
+		shader->declarePushConstants({ {"pushConstants", 3} });
 		shader->loadFromFile(L"pathtracing/wavefront_resolve.hlsl", "mainCS");
 
 		resolvePipeline = UniquePtr<ComputePipelineState>(device->createComputePipelineState(
@@ -805,35 +815,8 @@ void PathTracingWavefrontKernel::resetWavefrontResources(RenderCommandList* comm
 		passInput.clearResourcePass->executeClears(commandList, frameInfo);
 	}
 
-	// Path pools
-	{
-		const auto counterClearValue = ClearResourcePass::uint4ClearValue(0, 0, 0, 0);
-		passInput.clearResourcePass->enqueueClear(pathPools.counterBuffers.at(currentPathPoolIndex), pathPools.counterBufferUAVs.at(currentPathPoolIndex), counterClearValue);
-		passInput.clearResourcePass->enqueueClear(pathPools.counterBuffers.at(nextPathPoolIndex), pathPools.counterBufferUAVs.at(nextPathPoolIndex), counterClearValue);
-		for (uint32 i = 0; i < extensionPathPools.arrayLength; ++i)
-		{
-			passInput.clearResourcePass->enqueueClear(extensionPathPools.counterBuffers.at(i), extensionPathPools.counterBufferUAVs.at(i), counterClearValue);
-		}
-#if WAVEFRONT_SOA
-		for (uint32 i = 0; i < evalMaterialPools_SoA0.arrayLength; ++i)
-		{
-			passInput.clearResourcePass->enqueueClear(evalMaterialPools_SoA0.counterBuffers.at(i), evalMaterialPools_SoA0.counterBufferUAVs.at(i), counterClearValue);
-		}
-#else
-		for (uint32 i = 0; i < evalMaterialPools.arrayLength; ++i)
-		{
-			passInput.clearResourcePass->enqueueClear(evalMaterialPools.counterBuffers.at(i), evalMaterialPools.counterBufferUAVs.at(i), counterClearValue);
-		}
-#endif
-#if EXTENSION_PATH_STREAM_COMPACTION
-		// It's enough to clear only once. Old paths will stay in the buffer at each iteration, but stream compaction shader can filter out them.
-		const auto bufferClearValue = ClearResourcePass::uint4ClearValue(0, 0, 0, 0);
-		passInput.clearResourcePass->enqueueClear(extensionPathPools.buffers.at(0), extensionPathPools.bufferUAVs.at(0), bufferClearValue);
-#endif
-		passInput.clearResourcePass->executeClears(commandList, frameInfo);
-	}
-
 	// DescriptorIndexTracker
+	newPathPassDescriptorTracker.reset();
 	intersectClosestPassDescriptorTracker.reset();
 	for (uint32 i = 0; i < _countof(evalMaterialPassDescriptorTrackers); ++i)
 	{
@@ -843,7 +826,37 @@ void PathTracingWavefrontKernel::resetWavefrontResources(RenderCommandList* comm
 	streamCompactionPassDescriptorTracker.reset();
 }
 
-void PathTracingWavefrontKernel::executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput)
+void PathTracingWavefrontKernel::resetWavefrontCounters(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput)
+{
+	SCOPED_DRAW_EVENT(commandList, ResetWavefrontCounters);
+
+	const auto counterClearValue = ClearResourcePass::uint4ClearValue(0, 0, 0, 0);
+	passInput.clearResourcePass->enqueueClear(pathPools.counterBuffers.at(currentPathPoolIndex), pathPools.counterBufferUAVs.at(currentPathPoolIndex), counterClearValue);
+	passInput.clearResourcePass->enqueueClear(pathPools.counterBuffers.at(nextPathPoolIndex), pathPools.counterBufferUAVs.at(nextPathPoolIndex), counterClearValue);
+	for (uint32 i = 0; i < extensionPathPools.arrayLength; ++i)
+	{
+		passInput.clearResourcePass->enqueueClear(extensionPathPools.counterBuffers.at(i), extensionPathPools.counterBufferUAVs.at(i), counterClearValue);
+	}
+#if WAVEFRONT_SOA
+	for (uint32 i = 0; i < evalMaterialPools_SoA0.arrayLength; ++i)
+	{
+		passInput.clearResourcePass->enqueueClear(evalMaterialPools_SoA0.counterBuffers.at(i), evalMaterialPools_SoA0.counterBufferUAVs.at(i), counterClearValue);
+	}
+#else
+	for (uint32 i = 0; i < evalMaterialPools.arrayLength; ++i)
+	{
+		passInput.clearResourcePass->enqueueClear(evalMaterialPools.counterBuffers.at(i), evalMaterialPools.counterBufferUAVs.at(i), counterClearValue);
+	}
+#endif
+#if EXTENSION_PATH_STREAM_COMPACTION
+	// It's enough to clear only once. Old paths will stay in the buffer at each iteration, but stream compaction shader can filter out them.
+	const auto bufferClearValue = ClearResourcePass::uint4ClearValue(0, 0, 0, 0);
+	passInput.clearResourcePass->enqueueClear(extensionPathPools.buffers.at(0), extensionPathPools.bufferUAVs.at(0), bufferClearValue);
+#endif
+	passInput.clearResourcePass->executeClears(commandList, frameInfo);
+}
+
+void PathTracingWavefrontKernel::executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 sppIndex)
 {
 	SCOPED_DRAW_EVENT(commandList, NewPathKernel);
 
@@ -876,25 +889,30 @@ void PathTracingWavefrontKernel::executeNewPathKernel(RenderCommandList* command
 	SPT.rwStructuredBuffer("rwPathPoolBuffer", pathPools.bufferUAVs.at(currentPathPoolIndex));
 	SPT.rwStructuredBuffer("rwPathPoolCounterBuffer", pathPools.counterBufferUAVs.at(currentPathPoolIndex));
 
-	DescriptorHeap* volatileHeap = newPathPassDescriptor.resizeDescriptorHeap(currFrame, SPT.totalDescriptors());
+	if (sppIndex == 0)
+	{
+		uint32 requiredVolatiles = MAX_SAMPLES_PER_PIXEL * SPT.totalDescriptors();
+		newPathPassDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);
+	}
+	DescriptorHeap* volatileHeap = newPathPassDescriptor.getDescriptorHeap(currFrame);
 	ComputePipelineState* pipelineState = newPathKernelPipeline.get();
 
 	commandList->setComputePipelineState(pipelineState);
-	commandList->bindComputeShaderParameters(pipelineState, &SPT, volatileHeap);
+	commandList->bindComputeShaderParameters(pipelineState, &SPT, volatileHeap, &newPathPassDescriptorTracker);
 
 	uint32 dispatchX = (passInput.renderTargetWidth + 7) / 8;
 	uint32 dispatchY = (passInput.renderTargetHeight + 7) / 8;
 	commandList->dispatchCompute(dispatchX, dispatchY, 1);
 }
 
-void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth)
+void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth, uint32 sppIndex)
 {
 	SCOPED_DRAW_EVENT(commandList, IntersectClosestKernel);
 
 	const uint32 currFrame = frameInfo.frameID % 2;
 	const uint32 prevFrame = (frameInfo.frameID + 1) % 2;
 
-	if (wavefrontDepth == 0 && (passInput.scene->bRebuildGPUScene || intersectClosestHitGroupShaderTable[currFrame] == nullptr))
+	if (wavefrontDepth == 0 && sppIndex == 0 && (passInput.scene->bRebuildGPUScene || intersectClosestHitGroupShaderTable[currFrame] == nullptr))
 	{
 		const uint32 totalRecords = passInput.scene->totalMeshSectionsLOD0;
 		intersectClosestTotalHitGroupShaderRecord[currFrame] = totalRecords;
@@ -1050,9 +1068,9 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 #endif
 
 		// Resize volatile heaps if needed.
-		if (wavefrontDepth == 0)
+		if (wavefrontDepth == 0 && sppIndex == 0)
 		{
-			uint32 requiredVolatiles = WAVEFRONT_MAX_PATH_LENGTH * SPT.totalDescriptors();
+			uint32 requiredVolatiles = WAVEFRONT_MAX_PATH_LENGTH * MAX_SAMPLES_PER_PIXEL * SPT.totalDescriptors();
 			intersectClosestPassDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);
 		}
 		DescriptorHeap* volatileHeap = intersectClosestPassDescriptor.getDescriptorHeap(currFrame);
@@ -1072,7 +1090,7 @@ void PathTracingWavefrontKernel::executeIntersectClosestKernel(RenderCommandList
 	}
 }
 
-void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth)
+void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth, uint32 sppIndex)
 {
 	SCOPED_DRAW_EVENT(commandList, EvalMaterialKernel);
 
@@ -1087,7 +1105,7 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 
 	// Share the first CBV for all material IDs.
 	ConstantBufferView* uniformCBV = evalMaterialPassDescriptors[0].getUniformCBV(currFrame);
-	if (wavefrontDepth == 0)
+	if (wavefrontDepth == 0 && sppIndex == 0)
 	{
 		// Heap alloc due to randFloats0 and randFloats1 (too big for stack)
 		EvalMaterial::PassUniform* uboData = new EvalMaterial::PassUniform;
@@ -1156,6 +1174,7 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 #endif
 
 		ShaderParameterTable SPT{};
+		SPT.pushConstant("pushConstants", sppIndex);
 		SPT.constantBuffer("passUniform", uniformCBV);
 #if WAVEFRONT_SOA
 		SPT.structuredBuffer("evalMaterialPoolBuffer_SoA0", evalMaterialPools_SoA0.bufferSRVs.at(i));
@@ -1180,9 +1199,9 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 		SPT.rwStructuredBuffer("rwLightingBuffer1", lightingBufferUAVs[1].get());
 		SPT.texture("bindlessTextures", gpuSceneDesc.srvHeap, 0, gpuSceneDesc.srvCount);
 
-		if (wavefrontDepth == 0)
+		if (wavefrontDepth == 0 && sppIndex == 0)
 		{
-			uint32 requiredDescriptors = WAVEFRONT_MAX_PATH_LENGTH * SPT.totalDescriptors();
+			uint32 requiredDescriptors = WAVEFRONT_MAX_PATH_LENGTH * MAX_SAMPLES_PER_PIXEL * SPT.totalDescriptors();
 			evalMaterialPassDescriptors[i].resizeDescriptorHeap(currFrame, requiredDescriptors);
 		}
 		DescriptorHeap* volatileHeap = evalMaterialPassDescriptors[i].getDescriptorHeap(currFrame);
@@ -1201,7 +1220,7 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 	}
 }
 
-void PathTracingWavefrontKernel::executeExtensionRayKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth)
+void PathTracingWavefrontKernel::executeExtensionRayKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth, uint32 sppIndex)
 {
 	SCOPED_DRAW_EVENT(commandList, ExtensionRayKernel);
 
@@ -1215,7 +1234,7 @@ void PathTracingWavefrontKernel::executeExtensionRayKernel(RenderCommandList* co
 	const uint32 kCompactIndex = 0;
 #endif
 
-	if (passInput.scene->bRebuildGPUScene || extensionRayHitGroupShaderTable[currFrame] == nullptr)
+	if (wavefrontDepth == 0 && sppIndex == 0 && (passInput.scene->bRebuildGPUScene || extensionRayHitGroupShaderTable[currFrame] == nullptr))
 	{
 		const uint32 totalRecords = passInput.scene->totalMeshSectionsLOD0;
 		extensionRayTotalHitGroupShaderRecord[currFrame] = totalRecords;
@@ -1266,9 +1285,9 @@ void PathTracingWavefrontKernel::executeExtensionRayKernel(RenderCommandList* co
 		SPT.rwStructuredBuffer("rwCompactBuffer", extensionPathPools.bufferUAVs[kCompactIndex]);
 		SPT.rwStructuredBuffer("rwCompactCounterBuffer", extensionPathPools.counterBufferUAVs[kCompactIndex]);
 
-		if (wavefrontDepth == 0)
+		if (wavefrontDepth == 0 && sppIndex == 0)
 		{
-			uint32 requiredVolatiles = WAVEFRONT_MAX_PATH_LENGTH * SPT.totalDescriptors();
+			uint32 requiredVolatiles = WAVEFRONT_MAX_PATH_LENGTH * MAX_SAMPLES_PER_PIXEL * SPT.totalDescriptors();
 			streamCompactionPassDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);
 		}
 		DescriptorHeap* volatileHeap = streamCompactionPassDescriptor.getDescriptorHeap(currFrame);
@@ -1354,9 +1373,9 @@ void PathTracingWavefrontKernel::executeExtensionRayKernel(RenderCommandList* co
 		SPT.rwStructuredBuffer("rwLightingBuffer1", lightingBufferUAVs[1].get());
 
 		// Resize volatile heaps if needed.
-		if (wavefrontDepth == 0)
+		if (wavefrontDepth == 0 && sppIndex == 0)
 		{
-			uint32 requiredVolatiles = WAVEFRONT_MAX_PATH_LENGTH * SPT.totalDescriptors();
+			uint32 requiredVolatiles = WAVEFRONT_MAX_PATH_LENGTH * MAX_SAMPLES_PER_PIXEL * SPT.totalDescriptors();
 			extensionRayPassDescriptor.resizeDescriptorHeap(currFrame, requiredVolatiles);
 		}
 		DescriptorHeap* volatileHeap = extensionRayPassDescriptor.getDescriptorHeap(currFrame);
@@ -1395,7 +1414,7 @@ void PathTracingWavefrontKernel::executeResolveKernel(RenderCommandList* command
 	commandList->barrierAuto((uint32)bufferBarriers.size(), bufferBarriers.data(), _countof(textureBarriers), textureBarriers, 0, nullptr);
 
 	ShaderParameterTable SPT{};
-	SPT.pushConstants("pushConstants", { passInput.renderTargetWidth, passInput.renderTargetHeight });
+	SPT.pushConstants("pushConstants", { passInput.renderTargetWidth, passInput.renderTargetHeight, clampSPP(passInput.samplesPerPixel) });
 	SPT.structuredBuffer("lightingBuffer0", lightingBufferSRVs[0].get());
 	SPT.structuredBuffer("lightingBuffer1", lightingBufferSRVs[1].get());
 	SPT.rwTexture("rwRaytracingTexture0", passInput.raytracingUAVs[0]);
