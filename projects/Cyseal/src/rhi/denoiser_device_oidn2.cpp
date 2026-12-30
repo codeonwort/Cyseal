@@ -175,18 +175,18 @@ IDenoiserDevice::RealtimePassOutput DenoiserDeviceOIDN2::denoiseRealtime(RenderC
 	BufferSharedHandle* resultHandle = renderDevice->createSharedHandle(passInput.outResultImage);
 
 	OIDNExternalMemoryTypeFlags memoryFlags = OIDN_EXTERNAL_MEMORY_TYPE_FLAG_OPAQUE_WIN32;
-	OIDNBuffer oidnColorBufferRework = oidnNewSharedBufferFromWin32Handle(oidnDevice, memoryFlags, noisyHandle->getNativeHandle(), nullptr, passInput.noisyImage->getCreateParams().sizeInBytes);
-	OIDNBuffer oidnAlbedoBufferRework = oidnNewSharedBufferFromWin32Handle(oidnDevice, memoryFlags, albedoHandle->getNativeHandle(), nullptr, passInput.albedoImage->getCreateParams().sizeInBytes);
-	OIDNBuffer oidnNormalBufferRework = oidnNewSharedBufferFromWin32Handle(oidnDevice, memoryFlags, normalHandle->getNativeHandle(), nullptr, passInput.normalImage->getCreateParams().sizeInBytes);
-	OIDNBuffer oidnResultBufferRework = oidnNewSharedBufferFromWin32Handle(oidnDevice, memoryFlags, resultHandle->getNativeHandle(), nullptr, passInput.outResultImage->getCreateParams().sizeInBytes);
+	OIDNBuffer oidnColorBuffer = oidnNewSharedBufferFromWin32Handle(oidnDevice, memoryFlags, noisyHandle->getNativeHandle(), nullptr, passInput.noisyImage->getCreateParams().sizeInBytes);
+	OIDNBuffer oidnAlbedoBuffer = oidnNewSharedBufferFromWin32Handle(oidnDevice, memoryFlags, albedoHandle->getNativeHandle(), nullptr, passInput.albedoImage->getCreateParams().sizeInBytes);
+	OIDNBuffer oidnNormalBuffer = oidnNewSharedBufferFromWin32Handle(oidnDevice, memoryFlags, normalHandle->getNativeHandle(), nullptr, passInput.normalImage->getCreateParams().sizeInBytes);
+	OIDNBuffer oidnResultBuffer = oidnNewSharedBufferFromWin32Handle(oidnDevice, memoryFlags, resultHandle->getNativeHandle(), nullptr, passInput.outResultImage->getCreateParams().sizeInBytes);
 #else
 	#error Unhandled platform
 #endif
 
-	oidnSetFilterImage(oidnFilter, "color", oidnColorBufferRework, OIDN_FORMAT_FLOAT3, width, height, 0, oidnBufferPixelByteStride, 0);
-	oidnSetFilterImage(oidnFilter, "albedo", oidnAlbedoBufferRework, OIDN_FORMAT_FLOAT3, width, height, 0, oidnBufferPixelByteStride, 0);
-	oidnSetFilterImage(oidnFilter, "normal", oidnNormalBufferRework, OIDN_FORMAT_FLOAT3, width, height, 0, oidnBufferPixelByteStride, 0);
-	oidnSetFilterImage(oidnFilter, "output", oidnResultBufferRework, OIDN_FORMAT_FLOAT3, width, height, 0, oidnBufferPixelByteStride, 0);
+	oidnSetFilterImage(oidnFilter, "color", oidnColorBuffer, OIDN_FORMAT_FLOAT3, width, height, 0, oidnBufferPixelByteStride, 0);
+	oidnSetFilterImage(oidnFilter, "albedo", oidnAlbedoBuffer, OIDN_FORMAT_FLOAT3, width, height, 0, oidnBufferPixelByteStride, 0);
+	oidnSetFilterImage(oidnFilter, "normal", oidnNormalBuffer, OIDN_FORMAT_FLOAT3, width, height, 0, oidnBufferPixelByteStride, 0);
+	oidnSetFilterImage(oidnFilter, "output", oidnResultBuffer, OIDN_FORMAT_FLOAT3, width, height, 0, oidnBufferPixelByteStride, 0);
 
 	oidnCommitFilter(oidnFilter);
 	oidnExecuteFilter(oidnFilter);
@@ -194,10 +194,10 @@ IDenoiserDevice::RealtimePassOutput DenoiserDeviceOIDN2::denoiseRealtime(RenderC
 	// #todo-oidn: Currently flush OIDN work after denoising. See relevant comment in scene_renderer.cpp.
 	oidnSyncDevice(oidnDevice);
 
-	oidnReleaseBuffer(oidnColorBufferRework);
-	oidnReleaseBuffer(oidnAlbedoBufferRework);
-	oidnReleaseBuffer(oidnNormalBufferRework);
-	oidnReleaseBuffer(oidnResultBufferRework);
+	oidnReleaseBuffer(oidnColorBuffer);
+	oidnReleaseBuffer(oidnAlbedoBuffer);
+	oidnReleaseBuffer(oidnNormalBuffer);
+	oidnReleaseBuffer(oidnResultBuffer);
 
 	commandList->enqueueDeferredDealloc(noisyHandle);
 	commandList->enqueueDeferredDealloc(albedoHandle);
