@@ -4,6 +4,7 @@
 #include "d3d_shader.h"
 #include "d3d_render_command.h"
 #include "d3d_resource_view.h"
+#include "d3d_resource_shared_handle.h"
 #include "d3d_pipeline_state.h"
 #include "d3d_into.h"
 #include "rhi/global_descriptor_heaps.h"
@@ -903,6 +904,27 @@ void D3DDevice::copyDescriptors(
 	srcHandle.ptr += descSize * srcHeapDescriptorStartOffset;
 
 	device->CopyDescriptorsSimple(numDescriptors, destHandle, srcHandle, into_d3d::descriptorHeapType(dstType));
+}
+
+BufferSharedHandle* D3DDevice::createSharedHandle(Buffer* buffer)
+{
+	CHECK(ENUM_HAS_FLAG(buffer->getCreateParams().accessFlags, EBufferAccessFlags::SHARED));
+
+	ID3D12Resource* d3dResource = into_d3d::id3d12Resource(buffer);
+
+	HANDLE outHandle = NULL;
+
+	HRESULT hret = device->CreateSharedHandle(
+		d3dResource,
+		NULL, // const SECURITY_ATTRIBUTES *pAttributes
+		GENERIC_ALL,
+		NULL, // LPCWSTR Name
+		&outHandle);
+	HR(hret);
+
+	D3DBufferSharedHandle* bufferHandle = new D3DBufferSharedHandle;
+	bufferHandle->initialize(outHandle);
+	return bufferHandle;
 }
 
 bool D3DDevice::queryVideoMemory(VideoMemoryInfo* outInfo)

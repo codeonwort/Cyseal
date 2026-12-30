@@ -147,7 +147,7 @@ void PathTracingPass::renderPathTracing(RenderCommandList* commandList, const Fr
 			finalMergeParams.inputTexture1 = finalTextures[1].get();
 			finalMergeParams.inputUAV1     = finalUAVs[1].get();
 		}
-	
+		
 		executeFinalMerge(commandList, frameInfo, passInput, finalMergeParams);
 	}
 }
@@ -269,7 +269,7 @@ void PathTracingPass::executeTemporalReconstruction(RenderCommandList* commandLi
 		.screenSize         = { historyWidth, historyHeight },
 		.invScreenSize      = { 1.0f / (float)historyWidth, 1.0f / (float)historyHeight },
 		.bInvalidateHistory = passInput.bCameraHasMoved && passInput.mode == EPathTracingMode::Offline,
-		.bLimitHistory      = passInput.mode == EPathTracingMode::Realtime,
+		.bLimitHistory      = (passInput.mode == EPathTracingMode::RealtimeReconstruction) || (passInput.mode == EPathTracingMode::RealtimeDenoising),
 	};
 	auto uniformCBV = temporalPassDescriptor.getUniformCBV(currFrame);
 	uniformCBV->writeToGPU(commandList, &uboData, sizeof(TemporalPassUniform));

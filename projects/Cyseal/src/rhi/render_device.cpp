@@ -4,6 +4,7 @@
 #include "swap_chain.h"
 
 #include "denoiser_device.h"
+#include "denoiser_device_oidn2.h"
 
 RenderDevice* gRenderDevice = nullptr;
 
@@ -48,8 +49,9 @@ void RenderDevice::shutdownDearImgui()
 
 void RenderDevice::initializeDenoiserDevice()
 {
-	denoiserDevice = new DenoiserDevice;
-	denoiserDevice->create();
+	// #todo-oidn2: Select denoiser impl when I integrate OIDN3.
+	denoiserDevice = new DenoiserDeviceOIDN2;
+	denoiserDevice->create(this);
 }
 
 uint32 RenderDevice::maxFramesInFlight() const

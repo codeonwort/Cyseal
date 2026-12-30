@@ -231,7 +231,7 @@ void TestApplication::onTick(float deltaSeconds)
 				}
 			}
 		}
-		else if (appState.rendererOptions.pathTracing == EPathTracingMode::Realtime)
+		else if (appState.rendererOptions.pathTracing == EPathTracingMode::RealtimeReconstruction)
 		{
 			appState.pathTracingNumFrames = (std::min)(appState.pathTracingNumFrames + 1, PATH_TRACING_MAX_FRAMES);
 			appState.rendererOptions.pathTracingDenoiserState = EPathTracingDenoiserState::WaitForFrameAccumulation;

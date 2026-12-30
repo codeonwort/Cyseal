@@ -23,6 +23,7 @@ enum class EBufferAccessFlags : uint32
 	UAV           = 1 << 6, // Can be bound as UAV
 	CPU_WRITE     = 1 << 7, // If set, COPY_DST flag is automatically set.
 	CPU_READBACK  = 1 << 8, // If set, COPY_SRC flag is automatically set.
+	SHARED        = 1 << 9, // BufferSharedHandle can be created from this buffer.
 };
 ENUM_CLASS_FLAGS(EBufferAccessFlags);
 

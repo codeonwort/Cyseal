@@ -605,44 +605,61 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 
 		if (bRenderPathTracing && runDenoiserNow)
 		{
+			DenoiserPluginInput passInput{
+				.imageWidth       = sceneWidth,
+				.imageHeight      = sceneHeight,
+				.sceneColorSRV    = pathTracingSRV.get(),
+				.gbufferSRVs      = { currentGBufferSRV0, currentGBufferSRV1, currentGBufferSRV2 },
+				.outputTexture    = RT_sceneColor.get(), // Only used for RealtimeDenoising mode.
+				.outputTextureUAV = sceneColorUAV.get(),
+			};
+
+			if (renderOptions.pathTracing == EPathTracingMode::Offline)
 			{
-				SCOPED_DRAW_EVENT(commandList, BlitDenoiserInput);
+				// CPU denoising
+				{
+					SCOPED_DRAW_EVENT(commandList, BlitDenoiserInput);
 
-				TextureBarrierAuto barriers1[] = {
-					{
-						EBarrierSync::COMPUTE_SHADING, EBarrierAccess::SHADER_RESOURCE, EBarrierLayout::ShaderResource,
-						RT_pathTracing.get(), BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None
-					}
-				};
-				commandList->barrierAuto(0, nullptr, _countof(barriers1), barriers1, 0, nullptr);
+					TextureBarrierAuto barriers1[] = {
+						TextureBarrierAuto::toShaderResource(RT_pathTracing.get(), EBarrierSync::COMPUTE_SHADING),
+					};
+					commandList->barrierAuto(0, nullptr, _countof(barriers1), barriers1, 0, nullptr);
 
-				DenoiserPluginInput passInput{
-					.imageWidth    = sceneWidth,
-					.imageHeight   = sceneHeight,
-					.sceneColorSRV = pathTracingSRV.get(),
-					.gbufferSRVs   = { currentGBufferSRV0, currentGBufferSRV1, currentGBufferSRV2 },
-				};
-				denoiserPluginPass->blitTextures(commandList, frameInfo, passInput);
+					denoiserPluginPass->gbuffersToTextures(commandList, frameInfo, passInput);
+				}
+				{
+					SCOPED_DRAW_EVENT(commandList, FlushCommandQueue);
+
+					// Flush GPU to readback input textures.
+					immediateFlushCommandQueue(commandQueue, commandAllocator, commandList);
+					resetCommandList(commandAllocator, commandList);
+				}
+				{
+					SCOPED_DRAW_EVENT(commandList, ExecuteDenoiser);
+
+					TextureBarrierAuto barriers2[] = {
+						{
+							EBarrierSync::COPY, EBarrierAccess::COPY_DEST, EBarrierLayout::CopyDest,
+							RT_pathTracing.get(), BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None
+						}
+					};
+					commandList->barrierAuto(0, nullptr, _countof(barriers2), barriers2, 0, nullptr);
+
+					denoiserPluginPass->executeOfflineDenoiser(commandList, sceneWidth, sceneHeight, RT_pathTracing.get());
+				}
 			}
+			else
 			{
-				SCOPED_DRAW_EVENT(commandList, FlushCommandQueue);
+				denoiserPluginPass->preprocessRealtimeDenoiser(commandList, frameInfo, passInput);
 
-				// Flush GPU to readback input textures.
+				// #todo-oidn: Currently flush GPU before denoising work so that OIDN input resources are finalized.
+				// To avoid flush, need to abstract ID3D12Fence and export it to OIDN semaphore.
+				// Keywords: oidnNewSharedSemaphoreFromWin32Handle, OIDN_EXTERNAL_SEMAPHORE_TYPE_FLAG_D3D12_FENCE, oidnSignalSemaphoresAsync
 				immediateFlushCommandQueue(commandQueue, commandAllocator, commandList);
 				resetCommandList(commandAllocator, commandList);
-			}
-			{
-				SCOPED_DRAW_EVENT(commandList, ExecuteDenoiser);
 
-				TextureBarrierAuto barriers2[] = {
-					{
-						EBarrierSync::COPY, EBarrierAccess::COPY_DEST, EBarrierLayout::CopyDest,
-						RT_pathTracing.get(), BarrierSubresourceRange::allMips(), ETextureBarrierFlags::None
-					}
-				};
-				commandList->barrierAuto(0, nullptr, _countof(barriers2), barriers2, 0, nullptr);
-
-				denoiserPluginPass->executeDenoiser(commandList, sceneWidth, sceneHeight, RT_pathTracing.get());
+				// GPU denoising
+				denoiserPluginPass->executeRealtimeDenoiser(commandList, frameInfo, passInput);
 			}
 		}
 	}
@@ -834,7 +851,8 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 		};
 		commandList->barrierAuto(0, nullptr, _countof(barriers), barriers, 0, nullptr);
 
-		auto alternateSceneColorSRV = bRenderPathTracing ? pathTracingSRV.get() : sceneColorSRV.get();
+		auto alternateSceneColorSRV = (bRenderPathTracing && renderOptions.pathTracing != EPathTracingMode::RealtimeDenoising)
+			? pathTracingSRV.get() : sceneColorSRV.get();
 
 		ToneMappingInput passInput{
 			.renderTarget        = RT_finalSceneColor.get(),
@@ -1154,7 +1172,7 @@ void SceneRenderer::recreateSceneTextures(uint32 sceneWidth, uint32 sceneHeight)
 		prevScaledRenderResolutionY = sceneHeight;
 	}
 
-	device->getDenoiserDevice()->recreateResources(sceneWidth, sceneHeight);
+	device->getDenoiserDevice()->recreateResources(sceneWidth, sceneHeight, sceneWidth, sceneHeight);
 
 	auto& cleanupList = this->deferredCleanupList;
 	auto cleanup = [&cleanupList](GPUResource* resource) {
@@ -1267,7 +1285,7 @@ void SceneRenderer::recreateSceneTextures(uint32 sceneWidth, uint32 sceneHeight)
 	RT_sceneColor = UniquePtr<Texture>(device->createTexture(
 		TextureCreateParams::texture2D(
 			PF_sceneColor,
-			ETextureAccessFlags::RTV | ETextureAccessFlags::SRV,
+			ETextureAccessFlags::RTV | ETextureAccessFlags::SRV | ETextureAccessFlags::UAV,
 			sceneWidth, sceneHeight, 1, 1, 0)));
 	RT_sceneColor->setDebugName(L"RT_SceneColor");
 
@@ -1280,6 +1298,16 @@ void SceneRenderer::recreateSceneTextures(uint32 sceneWidth, uint32 sceneHeight)
 				.mipLevels       = RT_sceneColor->getCreateParams().mipLevels,
 				.planeSlice      = 0,
 				.minLODClamp     = 0.0f,
+			},
+		}
+	));
+	sceneColorUAV = UniquePtr<UnorderedAccessView>(device->createUAV(RT_sceneColor.get(),
+		UnorderedAccessViewDesc{
+			.format         = RT_sceneColor->getCreateParams().format,
+			.viewDimension  = EUAVDimension::Texture2D,
+			.texture2D      = Texture2DUAVDesc{
+				.mipSlice   = 0,
+				.planeSlice = 0,
 			},
 		}
 	));

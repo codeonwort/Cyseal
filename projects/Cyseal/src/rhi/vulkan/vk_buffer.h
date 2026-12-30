@@ -24,6 +24,7 @@ public:
 	virtual void setDebugName(const wchar_t* inDebugName) override;
 
 	void internal_finalizeReadbackBuffer();
+	inline VkDeviceMemory internal_getVkDeviceMemory() const { return vkBufferMemory; }
 
 protected:
 	virtual void onInitialize() override;
