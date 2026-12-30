@@ -443,6 +443,8 @@ void TestApplication::onTick(float deltaSeconds)
 					ImGui::TableNextRow();
 					ImGui::TableNextColumn(); ImGui::Text("Max Frames");
 					ImGui::TableNextColumn(); ImGui::InputInt("##Path Tracing Max Frames", &appState.pathTracingMaxFrames);
+					ImGui::TableNextColumn(); ImGui::Text("Samples Per Pixel");
+					ImGui::TableNextColumn(); ImGui::SliderInt("##Path Tracing SPP", &appState.rendererOptions.pathTracing.spp, 1, 16);
 					ImGui::EndTable();
 				}
 			}
