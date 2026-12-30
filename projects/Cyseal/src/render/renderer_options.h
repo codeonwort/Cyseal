@@ -110,10 +110,10 @@ enum EIndirectSpecularDebugMode : uint32
 
 enum class EPathTracingMode : uint32
 {
-	Disabled          = 0,
-	Offline           = 1,
-	Realtime          = 2,
-	RealtimeDenoising = 3,
+	Disabled               = 0,
+	Offline                = 1,
+	RealtimeReconstruction = 2,
+	RealtimeDenoising      = 3,
 
 	Count
 };
@@ -262,7 +262,7 @@ inline const char** getPathTracingModeNames()
 	{
 		"Disabled",
 		"Offline",
-		"Realtime",
+		"RealtimeReconstruction",
 		"RealtimeDenoising",
 	};
 	static_assert(_countof(strings) == (int)EPathTracingMode::Count);
