@@ -13,6 +13,7 @@ struct AppState
 	int32 displayScale                      = 100;
 	int32 renderResolutionScale             = 100;
 	float maxFrameRate                      = 120.0f;
+	// Options that are cannot bound to rendererOptions's fields directly.
 	int32 selectedIndirectDrawMode          = (int32)EIndirectDrawMode::PopulateOnGPU;
 	int32 selectedBufferVisualizationMode   = (int32)EBufferVisualizationMode::None;
 	int32 selectedGBufferDebugMode          = (int32)EGBufferDebugMode::MaterialId;

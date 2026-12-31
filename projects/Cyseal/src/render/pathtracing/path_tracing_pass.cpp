@@ -128,9 +128,13 @@ void PathTracingPass::renderPathTracing(RenderCommandList* commandList, const Fr
 
 	if (bDebugOutputFromRaytracingKernel == false)
 	{
+		// Prev history could be thrown away by passInput.bSkipReprojection.
 		executeTemporalReconstruction(commandList, frameInfo, passInput);
 
-		if (passInput.mode == EPathTracingMode::Offline || passInput.mode == EPathTracingMode::RealtimeDenoising)
+		const bool bSkipSpatial = (passInput.mode == EPathTracingMode::Offline || passInput.mode == EPathTracingMode::RealtimeDenoising)
+			|| (passInput.mode == EPathTracingMode::RealtimeReconstruction && passInput.bSkipReconstruction);
+
+		if (bSkipSpatial)
 		{
 			// Skip spatial filter and use the result of temporal reconstruction.
 			finalMergeParams.inputTexture0 = directColorHistory.getTexture(currFrame);

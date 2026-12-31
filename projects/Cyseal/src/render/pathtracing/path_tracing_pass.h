@@ -31,6 +31,7 @@ struct PathTracingInput
 
 	bool                       bCameraHasMoved;
 	bool                       bSkipReprojection;
+	bool                       bSkipReconstruction;
 	uint32                     sceneWidth;
 	uint32                     sceneHeight;
 
