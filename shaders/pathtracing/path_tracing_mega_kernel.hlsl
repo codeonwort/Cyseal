@@ -36,6 +36,12 @@
 #define RANDOM_SEQUENCE_HEIGHT    64
 #define RANDOM_SEQUENCE_LENGTH    (RANDOM_SEQUENCE_WIDTH * RANDOM_SEQUENCE_HEIGHT)
 
+struct PushConstants
+{
+	uint sppIndex;
+	uint totalSpp;
+};
+
 struct PassUniform
 {
 	float4      randFloats0[RANDOM_SEQUENCE_LENGTH / 4];
@@ -52,8 +58,11 @@ struct HitGroupPushConstants
 // ---------------------------------------------------------
 // Global root signature
 
-ConstantBuffer<SceneUniform>        sceneUniform         : register(b0, space0);
-ConstantBuffer<PassUniform>         passUniform          : register(b1, space0);
+[[vk::root_constant]]
+ConstantBuffer<PushConstants>       pushConstants        : register(b0, space0);
+
+ConstantBuffer<SceneUniform>        sceneUniform         : register(b1, space0);
+ConstantBuffer<PassUniform>         passUniform          : register(b2, space0);
 RaytracingAccelerationStructure     rtScene              : register(t0, space0);
 ByteAddressBuffer                   gIndexBuffer         : register(t1, space0);
 ByteAddressBuffer                   gVertexBuffer        : register(t2, space0);
@@ -160,7 +169,7 @@ float2 getScreenUV(uint2 texel)
 	return (float2(texel) + float2(0.5, 0.5)) / getScreenResolution();
 }
 
-float2 getRandoms(uint2 texel, uint bounce)
+float2 getRandoms(uint2 texel, uint bounce, uint sppIndex)
 {
 	uint first = texel.x + passUniform.renderTargetWidth * texel.y;
 	
@@ -168,8 +177,8 @@ float2 getRandoms(uint2 texel, uint bounce)
 	// Try to randomize it.
 	first = first + (first & 0x3F) * (texel.x * 13 + texel.y + 19);
 	
-	uint seq0 = (first + bounce) % RANDOM_SEQUENCE_LENGTH;
-	uint seq1 = (first + bounce) % RANDOM_SEQUENCE_LENGTH;
+	uint seq0 = (first + bounce + (first & 0x3F) * sppIndex) % RANDOM_SEQUENCE_LENGTH;
+	uint seq1 = (first + bounce + (first & 0x3F) * sppIndex) % RANDOM_SEQUENCE_LENGTH;
 	float rand0 = passUniform.randFloats0[seq0 / 4][seq0 % 4];
 	float rand1 = passUniform.randFloats1[seq1 / 4][seq1 % 4];
 	return float2(rand0, rand1);
@@ -237,7 +246,7 @@ float3 traceLightSources(float3 rayOrigin, float3 surfaceNormal)
 // ---------------------------------------------------------
 // Shader stages
 
-TracingResult traceIncomingRadiance(uint2 targetTexel, float3 cameraRayOrigin, float3 cameraRayDir)
+TracingResult traceIncomingRadiance(uint2 targetTexel, float3 cameraRayOrigin, float3 cameraRayDir, uint sppIndex)
 {
 	TracingResult tracingResult = createTracingResult();
 	
@@ -290,7 +299,7 @@ TracingResult traceIncomingRadiance(uint2 targetTexel, float3 cameraRayOrigin, f
 #if TRACE_MODE == TRACE_FULL_GI
 		if (materialID == MATERIAL_ID_DEFAULT_LIT || materialID == MATERIAL_ID_TEMP_COMPLEX)
 		{
-			float2 randoms = getRandoms(targetTexel, pathLen);
+			float2 randoms = getRandoms(targetTexel, pathLen, sppIndex);
 			
 			brdfOutput = hwrt::evaluateDefaultLit(
 				currentRay.Direction, surfaceNormal,
@@ -315,7 +324,7 @@ TracingResult traceIncomingRadiance(uint2 targetTexel, float3 cameraRayOrigin, f
 
 #else
 		// Diffuse term only
-		float2 randoms = getRandoms(targetTexel, pathLen);
+		float2 randoms = getRandoms(targetTexel, pathLen, sppIndex);
 		float3 scatteredDir = cosineWeightedHemisphereSample(randoms.x, randoms.y);
 		
 		TangentFrame frame = computeTangentFrame(surfaceNormal);
@@ -362,7 +371,7 @@ TracingResult traceIncomingRadiance(uint2 targetTexel, float3 cameraRayOrigin, f
 	return tracingResult;
 }
 
-float traceAmbientOcclusion(uint2 targetTexel, float3 cameraRayOrigin, float3 cameraRayDir)
+float traceAmbientOcclusion(uint2 targetTexel, float3 cameraRayOrigin, float3 cameraRayDir, uint sppIndex)
 {
 	RayPayload cameraRayPayload = createRayPayload();
 	RayDesc cameraRay;
@@ -405,7 +414,7 @@ float traceAmbientOcclusion(uint2 targetTexel, float3 cameraRayOrigin, float3 ca
 		float3 surfacePosition = currentRayPayload.hitTime * currentRayDesc.Direction + currentRayDesc.Origin;
 		surfacePosition += SURFACE_NORMAL_OFFSET * surfaceNormal; // Slightly push toward N
 
-		float2 randoms = getRandoms(targetTexel, pathLen);
+		float2 randoms = getRandoms(targetTexel, pathLen, sppIndex);
 		float theta = randoms.x * 2.0 * PI;
 		float phi = randoms.y * PI;
 		float3 aoRayDir = float3(cos(phi) * cos(theta), sin(phi) * cos(theta), sin(theta));
@@ -463,15 +472,30 @@ void MainRaygen()
 	float linearDepth = getLinearDepth(screenUV, sceneDepth, sceneUniform.projInvMatrix);
 
 #if TRACE_MODE == TRACE_AMBIENT_OCCLUSION
-	float ambientOcclusion = traceAmbientOcclusion(texel, cameraRayOrigin, cameraRayDir);
-	float3 Li = ambientOcclusion.xxx;
+	float ambientOcclusion = traceAmbientOcclusion(texel, cameraRayOrigin, cameraRayDir, pushConstants.sppIndex);
+	float3 Li = ambientOcclusion.xxx / float(passUniform.samplesPerPixel);
 	
-	rwRaytracingTexture0[texel] = float4(Li, 1.0);
+	float3 Li_accum = rwRaytracingTexture0[texel];
+	Li_accum += Li;
+	if (pushConstants.totalSpp > 1 && pushConstants.totalSpp == pushConstants.sppIndex + 1)
+	{
+	   Li_accum /= float(pushConstants.totalSpp);
+	}
+	rwRaytracingTexture0[texel] = float4(Li_accum, 1.0);
 #elif (TRACE_MODE == TRACE_DIFFUSE_GI || TRACE_MODE == TRACE_FULL_GI)
-	TracingResult tracingResult = traceIncomingRadiance(texel, cameraRayOrigin, cameraRayDir);
+	TracingResult tracingResult = traceIncomingRadiance(texel, cameraRayOrigin, cameraRayDir, pushConstants.sppIndex);
+	float3 directLighting_accum = rwRaytracingTexture0[texel];
+	float3 indirectLighting_accum = rwRaytracingTexture1[texel];
+	directLighting_accum += tracingResult.directLighting;
+	indirectLighting_accum += tracingResult.indirectLighting;
+	if (pushConstants.totalSpp > 1 && pushConstants.totalSpp == pushConstants.sppIndex + 1)
+	{
+	   	directLighting_accum *= 1 / float(pushConstants.totalSpp);
+		indirectLighting_accum *= 1 / float(pushConstants.totalSpp);
+	}
 	
-	rwRaytracingTexture0[texel] = float4(tracingResult.directLighting, 1.0);
-	rwRaytracingTexture1[texel] = float4(tracingResult.indirectLighting, 1.0);
+	rwRaytracingTexture0[texel] = float4(directLighting_accum, 1.0);
+	rwRaytracingTexture1[texel] = float4(indirectLighting_accum, 1.0);
 #endif
 }
 

@@ -129,7 +129,7 @@ protected:
 		rendererOptions.indirectDiffuse.mode = bUseSTBN ? EIndirectDiffuseMode::STBNSampled : EIndirectDiffuseMode::RandomSampled;
 		if (frameCounter == 0) rendererOptions.indirectDiffuse.randomSeed = 25123;
 		rendererOptions.indirectSpecular = EIndirectSpecularMode::Disabled;
-		rendererOptions.pathTracing = EPathTracingMode::Disabled;
+		rendererOptions.pathTracing.mode = EPathTracingMode::Disabled;
 		if (bNeedReadback)
 		{
 			rendererOptions.bufferVisualization = bDiffuseOnly ? EBufferVisualizationMode::IndirectDiffuse : EBufferVisualizationMode::None;

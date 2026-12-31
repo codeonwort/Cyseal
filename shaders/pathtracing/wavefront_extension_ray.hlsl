@@ -101,13 +101,14 @@ void MainRaygen()
 	if (hitPayload.objectID == OBJECT_ID_NONE)
 	{
 		float NdotW = max(0.0, dot(sceneUniform.sunDirection.xyz, -extensionRayPath.surfaceNormalWS));
-		inRadiance += NdotW * sceneUniform.sunIlluminance;
+		inRadiance += NdotW * sceneUniform.sunIlluminance.xyz;
 	}
 	
 	// ---------------------------------------------------------
 	// Accumulate incoming radiance.
 	
-	inRadiance *= extensionRayPath.modulation;
+	// #todo-wavefront: modulation is sometimes nan?
+	inRadiance *= max(0, extensionRayPath.modulation);
 	
 	if (extensionRayPath.pathLength <= 1)
 	{

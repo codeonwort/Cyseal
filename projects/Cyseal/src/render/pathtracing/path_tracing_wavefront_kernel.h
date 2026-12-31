@@ -28,6 +28,7 @@ public:
 		uint32                     renderTargetWidth;
 		uint32                     renderTargetHeight;
 		uint32                     randomSeed;
+		int32                      samplesPerPixel;
 		// Input resources
 		ConstantBufferView*        sceneUniformBuffer;
 		ShaderResourceView*        sceneDepthSRV;
@@ -71,10 +72,11 @@ private:
 	void resizePathPoolResources(RenderCommandList* commandList, PathPoolResources* resources, uint32 itemSize, uint32 arrayLength, uint32 maxPathCount, const wchar_t* bufferDebugName, const wchar_t* counterBufferDebugName);
 	void resizeLightingBuffers(RenderCommandList* commandList, uint32 width, uint32 height);
 	void resetWavefrontResources(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
-	void executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
-	void executeIntersectClosestKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth);
-	void executeEvalMaterialKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth);
-	void executeExtensionRayKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth);
+	void resetWavefrontCounters(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
+	void executeNewPathKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 sppIndex);
+	void executeIntersectClosestKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth, uint32 sppIndex);
+	void executeEvalMaterialKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth, uint32 sppIndex);
+	void executeExtensionRayKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 wavefrontDepth, uint32 sppIndex);
 	void executeResolveKernel(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput);
 	void executeDebugVisualization(RenderCommandList* commandList, const FrameInfo& frameInfo, const PassInput& passInput, uint32 debugMode);
 
@@ -107,6 +109,7 @@ private:
 
 	UniquePtr<ComputePipelineState>          newPathKernelPipeline;
 	VolatileDescriptorHelper                 newPathPassDescriptor;
+	DescriptorIndexTracker                   newPathPassDescriptorTracker;
 
 	// IntersectClosest kernel
 

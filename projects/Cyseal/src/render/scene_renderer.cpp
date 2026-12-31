@@ -244,7 +244,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 	const bool bRenderVisibilityBuffer = renderOptions.bEnableVisibilityBuffer;
 
 	const bool bSupportsRaytracing = (device->getRaytracingTier() != ERaytracingTier::NotSupported);
-	const bool bRenderPathTracing = bSupportsRaytracing && (renderOptions.pathTracing != EPathTracingMode::Disabled);
+	const bool bRenderPathTracing = bSupportsRaytracing && (renderOptions.pathTracing.mode != EPathTracingMode::Disabled);
 	
 	const bool bRenderRayTracedShadows = bSupportsRaytracing
 		&& renderOptions.rayTracedShadows != ERayTracedShadowsMode::Disabled
@@ -568,17 +568,18 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 		};
 		commandList->barrierAuto(0, nullptr, _countof(barriersBefore), barriersBefore, 0, nullptr);
 
-		const bool keepDenoisingResult = renderOptions.pathTracingDenoiserState == EPathTracingDenoiserState::KeepDenoisingResult;
+		const bool keepDenoisingResult = renderOptions.pathTracing.denoiserState == EPathTracingDenoiserState::KeepDenoisingResult;
 
 		if (bRenderPathTracing && !keepDenoisingResult)
 		{
 			PathTracingInput passInput{
 				.scene                  = scene,
 				.camera                 = camera,
-				.mode                   = renderOptions.pathTracing,
-				.kernel                 = renderOptions.pathTracingKernel,
-				.randomSeed             = renderOptions.pathTracingRandomSeed,
-				.bCameraHasMoved        = renderOptions.bCameraHasMoved,
+				.mode                   = renderOptions.pathTracing.mode,
+				.kernel                 = renderOptions.pathTracing.kernel,
+				.randomSeed             = renderOptions.pathTracing.randomSeed,
+				.samplesPerPixel        = renderOptions.pathTracing.spp,
+				.bCameraHasMoved        = renderOptions.pathTracing.bCameraHasMoved,
 				.sceneWidth             = sceneWidth,
 				.sceneHeight            = sceneHeight,
 				.gpuScene               = gpuScene,
@@ -601,7 +602,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 	}
 	// Path Tracing Denoising
 	{
-		const bool runDenoiserNow = renderOptions.pathTracingDenoiserState == EPathTracingDenoiserState::DenoiseNow;
+		const bool runDenoiserNow = renderOptions.pathTracing.denoiserState == EPathTracingDenoiserState::DenoiseNow;
 
 		if (bRenderPathTracing && runDenoiserNow)
 		{
@@ -614,7 +615,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 				.outputTextureUAV = sceneColorUAV.get(),
 			};
 
-			if (renderOptions.pathTracing == EPathTracingMode::Offline)
+			if (renderOptions.pathTracing.mode == EPathTracingMode::Offline)
 			{
 				// CPU denoising
 				{
@@ -851,7 +852,7 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 		};
 		commandList->barrierAuto(0, nullptr, _countof(barriers), barriers, 0, nullptr);
 
-		auto alternateSceneColorSRV = (bRenderPathTracing && renderOptions.pathTracing != EPathTracingMode::RealtimeDenoising)
+		auto alternateSceneColorSRV = (bRenderPathTracing && renderOptions.pathTracing.mode != EPathTracingMode::RealtimeDenoising)
 			? pathTracingSRV.get() : sceneColorSRV.get();
 
 		ToneMappingInput passInput{

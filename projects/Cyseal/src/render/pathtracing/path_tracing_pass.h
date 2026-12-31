@@ -27,6 +27,7 @@ struct PathTracingInput
 	EPathTracingMode           mode;
 	EPathTracingKernel         kernel;
 	uint32                     randomSeed;
+	int32                      samplesPerPixel;
 
 	bool                       bCameraHasMoved;
 	uint32                     sceneWidth;

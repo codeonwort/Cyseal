@@ -13,10 +13,12 @@ public:
 	{
 		const SceneProxy*          scene;
 		class GPUScene*            gpuScene;
+		class ClearResourcePass*   clearResourcePass;
 		AccelerationStructure*     raytracingScene;
 		uint32                     sceneWidth;
 		uint32                     sceneHeight;
 		uint32                     randomSeed;
+		int32                      samplesPerPixel;
 		// Input resources
 		ConstantBufferView*        sceneUniformBuffer;
 		ShaderResourceView*        sceneDepthSRV;

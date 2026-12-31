@@ -148,9 +148,9 @@ protected:
 		rendererOptions.rayTracedShadows = ERayTracedShadowsMode::Disabled;
 		rendererOptions.indirectDiffuse.mode = EIndirectDiffuseMode::Disabled;
 		rendererOptions.indirectSpecular = EIndirectSpecularMode::Disabled;
-		rendererOptions.pathTracing = EPathTracingMode::Offline;
-		if (frameCounter == 0) rendererOptions.pathTracingRandomSeed = 1234;
-		rendererOptions.pathTracingDenoiserState = bNeedReadback
+		rendererOptions.pathTracing.mode = EPathTracingMode::Offline;
+		if (frameCounter == 0) rendererOptions.pathTracing.randomSeed = 1234;
+		rendererOptions.pathTracing.denoiserState = bNeedReadback
 			? EPathTracingDenoiserState::DenoiseNow
 			: EPathTracingDenoiserState::WaitForFrameAccumulation;
 
