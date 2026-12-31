@@ -442,6 +442,10 @@ void TestApplication::onTick(float deltaSeconds)
 					ImGui::TableNextColumn(); ImGui::Combo("##Path Tracing Kernel", &appState.selectedPathTracingKernel, getPathTracingKernelNames(), (int32)EPathTracingKernel::Count);
 					ImGui::TableNextRow();
 					ImGui::TableNextColumn(); ImGui::Text("Max Frames");
+					if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+					{
+						ImGui::SetTooltip("Offline mode only; the number of frames to accumulate before denoising.");
+					}
 					ImGui::TableNextColumn(); ImGui::InputInt("##Path Tracing Max Frames", &appState.pathTracingMaxFrames);
 					ImGui::TableNextColumn(); ImGui::Text("Samples Per Pixel");
 					ImGui::TableNextColumn(); ImGui::SliderInt("##Path Tracing SPP", &appState.rendererOptions.pathTracing.spp, 1, 16);
