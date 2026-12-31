@@ -23,7 +23,6 @@
 
 DEFINE_LOG_CATEGORY_STATIC(LogPathTracingWavefrontKernel);
 
-// #todo-wavefront: Must optimize struct sizes. (3840 * 2160 * 80 byte) = 632.81 MiB !!!
 namespace Common
 {
 	// Should match with the definition in wavefront_common.hlsl
@@ -37,6 +36,7 @@ namespace Common
 		uint32    imageCoordLinearIndex;
 	};
 
+	// #todo-wavefront: Must optimize struct sizes. (3840 * 2160 * 80 byte) = 632.81 MiB !!!
 	// Should match with the definition in wavefront_common.hlsl
 	struct SurfaceHitInfo
 	{
@@ -869,6 +869,7 @@ void PathTracingWavefrontKernel::executeNewPathKernel(RenderCommandList* command
 	}
 
 	ConstantBufferView* uniformCBV = newPathPassDescriptor.getUniformCBV(currFrame);
+	if (sppIndex == 0)
 	{
 		NewPath::PassUniform uboData{
 			.renderTargetWidth  = passInput.renderTargetWidth,
@@ -1173,6 +1174,9 @@ void PathTracingWavefrontKernel::executeEvalMaterialKernel(RenderCommandList* co
 			commandList, frameInfo, evalMaterialPools.counterBuffers.at(i), evalMaterialPools.counterBufferSRVs.at(i), kNumThreads);
 #endif
 
+		// #todo-rhi: Caching SPT? This is too costly when running in a loop.
+		// Caching just SPT instance myself is a bit meaningless because bindComputeShaderParameters() still need to copy descriptors.
+		// I need a way to only rebind root parameters, given descriptor copy is already done.
 		ShaderParameterTable SPT{};
 		SPT.pushConstant("pushConstants", sppIndex);
 		SPT.constantBuffer("passUniform", uniformCBV);
