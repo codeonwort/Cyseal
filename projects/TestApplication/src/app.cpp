@@ -451,6 +451,10 @@ void TestApplication::onTick(float deltaSeconds)
 					ImGui::TableNextColumn(); ImGui::Text("Skip Temporal Reprojection");
 					if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Realtime modes only; disable temporal reprojection.");
 					ImGui::TableNextColumn(); ImGui::Checkbox("##Path Tracing Skip Reprojection", &appState.rendererOptions.pathTracing.bDisableReprojection);
+					ImGui::TableNextRow();
+					ImGui::TableNextColumn(); ImGui::Text("Random Seed");
+					if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Only effective if greater than zero. Fix the random seeed for generating ray directions.");
+					ImGui::TableNextColumn(); ImGui::InputInt("##Path Tracing Random Seed", &appState.pathTracingRandomSeed);
 					ImGui::EndTable();
 				}
 			}
@@ -458,6 +462,7 @@ void TestApplication::onTick(float deltaSeconds)
 			{
 				appState.rendererOptions.pathTracing.mode = (EPathTracingMode)appState.selectedPathTracingMode;
 				appState.rendererOptions.pathTracing.kernel = (EPathTracingKernel)appState.selectedPathTracingKernel;
+				appState.rendererOptions.pathTracing.randomSeed = appState.pathTracingRandomSeed > 0 ? (uint32)appState.pathTracingRandomSeed : 0;
 				appState.pathTracingMaxFrames = (std::max)(appState.pathTracingMaxFrames, 1);
 				if (pathTracingModeOld != appState.selectedPathTracingMode || pathTracingMaxFramesOld != appState.pathTracingMaxFrames)
 				{

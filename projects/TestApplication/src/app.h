@@ -26,6 +26,7 @@ struct AppState
 	int32 selectedPathTracingKernel         = 0;
 	uint32 pathTracingNumFrames             = 0;
 	int32 pathTracingMaxFrames              = 64;
+	int32 pathTracingRandomSeed             = 0;
 	// World management
 	int32 currentWorldIndex                 = 0; // EWorldIndex
 };
