@@ -327,12 +327,14 @@ struct RendererOptions
 	// Path tracing
 	struct PathTracing
 	{
-		EPathTracingMode           mode            = EPathTracingMode::Disabled;
-		uint32                     randomSeed      = 0;
-		bool                       bCameraHasMoved = false;
-		EPathTracingDenoiserState  denoiserState   = EPathTracingDenoiserState::WaitForFrameAccumulation;
-		EPathTracingKernel         kernel          = EPathTracingKernel::MegaKernel;
-		int32                      spp             = 1;
+		EPathTracingMode           mode                   = EPathTracingMode::Disabled;
+		uint32                     randomSeed             = 0;
+		bool                       bCameraHasMoved        = false;
+		EPathTracingDenoiserState  denoiserState          = EPathTracingDenoiserState::WaitForFrameAccumulation;
+		EPathTracingKernel         kernel                 = EPathTracingKernel::MegaKernel;
+		int32                      spp                    = 1;
+		bool                       bDisableReprojection   = false;
+		bool                       bDisableReconstruction = false;
 	} pathTracing;
 
 	// Render target

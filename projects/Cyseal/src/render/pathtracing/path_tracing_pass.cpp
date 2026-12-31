@@ -128,9 +128,13 @@ void PathTracingPass::renderPathTracing(RenderCommandList* commandList, const Fr
 
 	if (bDebugOutputFromRaytracingKernel == false)
 	{
+		// Prev history could be thrown away by passInput.bSkipReprojection.
 		executeTemporalReconstruction(commandList, frameInfo, passInput);
 
-		if (passInput.mode == EPathTracingMode::Offline || passInput.mode == EPathTracingMode::RealtimeDenoising)
+		const bool bSkipSpatial = (passInput.mode == EPathTracingMode::Offline || passInput.mode == EPathTracingMode::RealtimeDenoising)
+			|| (passInput.mode == EPathTracingMode::RealtimeReconstruction && passInput.bSkipReconstruction);
+
+		if (bSkipSpatial)
 		{
 			// Skip spatial filter and use the result of temporal reconstruction.
 			finalMergeParams.inputTexture0 = directColorHistory.getTexture(currFrame);
@@ -271,7 +275,7 @@ void PathTracingPass::executeTemporalReconstruction(RenderCommandList* commandLi
 	TemporalPassUniform uboData{
 		.screenSize         = { historyWidth, historyHeight },
 		.invScreenSize      = { 1.0f / (float)historyWidth, 1.0f / (float)historyHeight },
-		.bInvalidateHistory = passInput.bCameraHasMoved && passInput.mode == EPathTracingMode::Offline,
+		.bInvalidateHistory = (passInput.bCameraHasMoved && passInput.mode == EPathTracingMode::Offline) || (passInput.bSkipReprojection && passInput.mode != EPathTracingMode::Offline),
 		.bLimitHistory      = (passInput.mode == EPathTracingMode::RealtimeReconstruction) || (passInput.mode == EPathTracingMode::RealtimeDenoising),
 	};
 	auto uniformCBV = temporalPassDescriptor.getUniformCBV(currFrame);

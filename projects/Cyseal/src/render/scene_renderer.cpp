@@ -580,6 +580,8 @@ void SceneRenderer::render(const SceneProxy* scene, const Camera* camera, const 
 				.randomSeed             = renderOptions.pathTracing.randomSeed,
 				.samplesPerPixel        = renderOptions.pathTracing.spp,
 				.bCameraHasMoved        = renderOptions.pathTracing.bCameraHasMoved,
+				.bSkipReprojection      = renderOptions.pathTracing.bDisableReprojection,
+				.bSkipReconstruction    = renderOptions.pathTracing.bDisableReconstruction,
 				.sceneWidth             = sceneWidth,
 				.sceneHeight            = sceneHeight,
 				.gpuScene               = gpuScene,
