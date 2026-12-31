@@ -125,8 +125,6 @@ void World1::onTick(float deltaSeconds)
 	pbrtMeshesToDelete.clear();
 	pbrtInstancedMeshesToDelete.clear();
 
-	//appState->rendererOptions.pathTracing.randomSeed = 1323;
-
 	// Animate meshes.
 	if (appState->rendererOptions.pathTracing.mode == EPathTracingMode::Disabled)
 	{
