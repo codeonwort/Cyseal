@@ -271,7 +271,7 @@ void PathTracingPass::executeTemporalReconstruction(RenderCommandList* commandLi
 	TemporalPassUniform uboData{
 		.screenSize         = { historyWidth, historyHeight },
 		.invScreenSize      = { 1.0f / (float)historyWidth, 1.0f / (float)historyHeight },
-		.bInvalidateHistory = passInput.bCameraHasMoved && passInput.mode == EPathTracingMode::Offline,
+		.bInvalidateHistory = (passInput.bCameraHasMoved && passInput.mode == EPathTracingMode::Offline) || (passInput.bSkipReprojection && passInput.mode != EPathTracingMode::Offline),
 		.bLimitHistory      = (passInput.mode == EPathTracingMode::RealtimeReconstruction) || (passInput.mode == EPathTracingMode::RealtimeDenoising),
 	};
 	auto uniformCBV = temporalPassDescriptor.getUniformCBV(currFrame);
