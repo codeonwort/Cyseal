@@ -1,3 +1,4 @@
+[[vk::image_format("rgba8")]]
 RWTexture2D<float4> rwTexture;
 
 [numthreads(8, 8, 1)]

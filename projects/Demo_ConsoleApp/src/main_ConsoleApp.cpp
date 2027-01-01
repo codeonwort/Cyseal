@@ -9,8 +9,8 @@
 #include "loader/image_loader.h"
 #include "util/resource_finder.h"
 #include "util/logging.h"
+#include "util/string_conversion.h"
 
-#define GRAPHICS_API          ERenderDeviceRawAPI::Vulkan
 #define ENABLE_DEBUG_LAYER    true
 #define ATTACH_GPU_DEBUGGER   false
 
@@ -28,6 +28,35 @@ protected:
 		// #todo-application: How to gracefully manage virtual paths?
 		ResourceFinder::get().addBaseDirectory(APP_SHADERS_DIR);
 
+		ERenderDeviceRawAPI graphicsAPI = ERenderDeviceRawAPI::DirectX12;
+		std::string selectedBackend;
+		if (argc < 2)
+		{
+			std::cout << "Program argument was not given. Input d3d or vk to select the backend" << std::endl;
+			std::cout << "> " << std::flush;
+			std::cin >> selectedBackend;
+		}
+		else
+		{
+			wstr_to_str(argv[1], selectedBackend);
+			std::cout << "Program argument " << selectedBackend << " was selected as graphics API" << std::endl;
+		}
+		if (selectedBackend == "d3d")
+		{
+			graphicsAPI = ERenderDeviceRawAPI::DirectX12;
+			std::cout << "Run with D3D12" << std::endl;
+		}
+		else if (selectedBackend == "vk")
+		{
+			graphicsAPI = ERenderDeviceRawAPI::Vulkan;
+			std::cout << "Run with Vulkan" << std::endl;
+		}
+		else
+		{
+			graphicsAPI = ERenderDeviceRawAPI::DirectX12;
+			std::cout << "Wrong backend. Default to D3D12" << std::endl;
+		}
+
 		// ----------------------------------------------------------------
 		// Create render device.
 
@@ -35,7 +64,7 @@ protected:
 
         RenderDeviceCreateParams createParams{
 			.swapChainParams     = SwapChainCreateParams::noSwapChain(),
-			.rawAPI              = GRAPHICS_API,
+			.rawAPI              = graphicsAPI,
 			.raytracingTier      = ERaytracingTier::MaxTier,
 			.vrsTier             = EVariableShadingRateTier::MaxTier,
 			.meshShaderTier      = EMeshShaderTier::MaxTier,
@@ -44,7 +73,11 @@ protected:
 			.bAttachGPUDebugger  = ATTACH_GPU_DEBUGGER,
 		};
 
-		RenderDevice* renderDevice = new D3DDevice;
+		RenderDevice* renderDevice = nullptr;
+		if (graphicsAPI == ERenderDeviceRawAPI::DirectX12) renderDevice = new D3DDevice;
+		else if (graphicsAPI == ERenderDeviceRawAPI::Vulkan) renderDevice = new VulkanDevice;
+		else CHECK_NO_ENTRY();
+
 		renderDevice->initialize(createParams);
 		gRenderDevice = renderDevice;
 
@@ -139,7 +172,9 @@ protected:
 			renderDevice->flushCommandQueue();
 			CHECK(readbackHandle->bAvailable);
 
-			saveRgba8uiImage(L"ConsoleAppOutput.png", (uint8*)readbackHandle->readbackData, texWidth, texHeight);
+			const wchar_t* outputName = (graphicsAPI == ERenderDeviceRawAPI::DirectX12)
+				? L"ConsoleAppOutput_d3d12.png" : L"ConsoleAppOutput_vk.png";
+			saveRgba8uiImage(outputName, (uint8*)readbackHandle->readbackData, texWidth, texHeight);
 
 			// Cleanup.
 

@@ -5,7 +5,7 @@ A toy rendering engine to experiment with DX12 and Vulkan.
 # Environment
 
 * Graphics API: DirectX 12
-  * Vulkan is work in progress, but does not run at all.
+  * Vulkan is work in progress, but it can run only basic compute shaders. (see Demo_ConsoleApp)
 * Language: C++20
 * OS: Windows 11
 * IDE: Visual Studio 2022
