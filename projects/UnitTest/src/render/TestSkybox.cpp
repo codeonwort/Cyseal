@@ -207,6 +207,10 @@ namespace Render
 
 			uint32 numDiff = render_test::compareRefImageToRgba8ui(L"TestSkybox/ref.png", actualImage.data.data());
 			render_test::saveRgba8uiImage(L"TestSkybox/actual.png", actualImage.data.data(), actualImage.width, actualImage.height);
+			if (numDiff != 0)
+			{
+				render_test::diffAndSaveRgba8uiImage(L"TestSkybox/ref.png", L"TestSkybox/actual.png", actualImage.data.data(), actualImage.width, actualImage.height);
+			}
 			Assert::AreEqual(0u, numDiff);
 		}
 	};
