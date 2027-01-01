@@ -1234,133 +1234,13 @@ void VulkanDevice::createSRVArray(uint32 numViews, ShaderResourceView** outViews
 	vkUpdateDescriptorSets(vkDevice, (uint32)writeSets.size(), writeSets.data(), 0, nullptr);
 }
 
-void VulkanDevice::createUAVArray(uint32 numViews, UnorderedAccessView** outViews, DescriptorHeap* descriptorHeap, GPUResource** inGpuResources, const UnorderedAccessViewDesc* inCreateParams)
+void VulkanDevice::createUAVArray(uint32 numViews, UnorderedAccessView** outViews, DescriptorHeap* inDescriptorHeap, GPUResource** inGpuResources, const UnorderedAccessViewDesc* inCreateParams)
 {
-	VulkanDescriptorPool* pool = static_cast<VulkanDescriptorPool*>(descriptorHeap);
-	VkDescriptorSet vkDescSet = pool->getVkDescriptorSetGlobal();
-	// In Vulkan backend, only persistent heaps are allowed for writing descriptors.
-	// Volatile views must copy descriptors from persistent heaps.
-	CHECK(pool->getCreateParams().purpose == EDescriptorHeapPurpose::Persistent);
-	CHECK(vkDescSet != VK_NULL_HANDLE);
-
-	// Precompute total counts to prevent resizing of std::vector.
-	uint32 numBuffers = 0, numTextures = 0;
-	for (uint32 i = 0; i < numViews; ++i)
-	{
-		EUAVDimension dim = inCreateParams[i].viewDimension;
-		if (dim == EUAVDimension::Buffer) numBuffers += 1;
-		else if (dim == EUAVDimension::Texture2D) numTextures += 1;
-		else CHECK_NO_ENTRY();
-	}
-
-	std::vector<VkDescriptorBufferInfo> bufferInfoArray;
-	std::vector<VkDescriptorImageInfo> imageInfoArray;
-	std::vector<VkWriteDescriptorSet> writeSets;
-	bufferInfoArray.reserve(numBuffers);
-	imageInfoArray.reserve(numTextures);
-	writeSets.reserve(numViews);
-
-	const uint32 descriptorStartIndex = descriptorHeap->allocateDescriptorIndexChunk(numViews);
-
-	for (uint32 i = 0; i < numViews; ++i)
-	{
-		const UnorderedAccessViewDesc& createParams = inCreateParams[i];
-		GPUResource* gpuResource = inGpuResources[i];
-
-		if (createParams.viewDimension == EUAVDimension::Buffer)
-		{
-			const uint32 descriptorBinding = pool->getDescriptorBindingIndex(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
-
-			VkDescriptorBufferInfo bufferInfo{
-				.buffer = (VkBuffer)(gpuResource->getRawResource()),
-				.offset = createParams.buffer.firstElement * createParams.buffer.structureByteStride,
-				.range  = createParams.buffer.numElements * createParams.buffer.structureByteStride,
-			};
-			if (createParams.buffer.structureByteStride == 0)
-			{
-				bufferInfo.range = VK_WHOLE_SIZE;
-			}
-			bufferInfoArray.emplace_back(bufferInfo);
-
-			VkWriteDescriptorSet vkWrite{
-				.sType            = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-				.pNext            = nullptr,
-				.dstSet           = vkDescSet,
-				.dstBinding       = descriptorBinding,
-				.dstArrayElement  = descriptorStartIndex + i,
-				.descriptorCount  = 1,
-				.descriptorType   = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
-				.pImageInfo       = nullptr,
-				.pBufferInfo      = &bufferInfoArray[bufferInfoArray.size() - 1],
-				.pTexelBufferView = nullptr,
-			};
-			writeSets.emplace_back(vkWrite);
-		
-			outViews[i] = new(EMemoryTag::RHI) VulkanUnorderedAccessView(
-				this, gpuResource, descriptorHeap, descriptorStartIndex + i, bufferInfo);
-		}
-		else if (createParams.viewDimension == EUAVDimension::Texture2D)
-		{
-			TextureKind* textureKind = static_cast<TextureKind*>(gpuResource);
-			EPixelFormat textureFormat = textureKind->internal_getShapeDesc().format;
-			VkImageAspectFlags aspectMask = isDepthStencilFormat(textureFormat)
-				? VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT
-				: VK_IMAGE_ASPECT_COLOR_BIT;
-
-			VkImageViewCreateInfo createInfo{
-				.sType            = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
-				.pNext            = nullptr,
-				.flags            = (VkImageViewCreateFlags)0,
-				.image            = (VkImage)(gpuResource->getRawResource()),
-				.viewType         = into_vk::imageViewType(createParams.viewDimension),
-				.format           = into_vk::pixelFormat(createParams.format),
-				.components       = (VkComponentSwizzle)0,
-				.subresourceRange = VkImageSubresourceRange{
-					.aspectMask     = aspectMask,
-					.baseMipLevel   = createParams.texture2D.mipSlice,
-					.levelCount     = 1,
-					.baseArrayLayer = createParams.texture2D.planeSlice,
-					.layerCount     = 1,
-				}
-			};
-
-			VkImageView vkImageView = VK_NULL_HANDLE;
-			VkResult vkRet = vkCreateImageView(vkDevice, &createInfo, nullptr, &vkImageView);
-			CHECK(vkRet == VK_SUCCESS);
-
-			const uint32 descriptorBinding = pool->getDescriptorBindingIndex(VK_DESCRIPTOR_TYPE_STORAGE_IMAGE);
-			VkDescriptorImageInfo imageInfo{
-				.sampler     = VK_NULL_HANDLE,
-				.imageView   = vkImageView,
-				.imageLayout = VK_IMAGE_LAYOUT_GENERAL,
-			};
-			imageInfoArray.emplace_back(imageInfo);
-
-			VkWriteDescriptorSet vkWrite{
-				.sType            = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-				.pNext            = nullptr,
-				.dstSet           = vkDescSet,
-				.dstBinding       = descriptorBinding,
-				.dstArrayElement  = descriptorStartIndex + i,
-				.descriptorCount  = 1,
-				.descriptorType   = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
-				.pImageInfo       = &imageInfoArray[imageInfoArray.size() - 1],
-				.pBufferInfo      = nullptr,
-				.pTexelBufferView = nullptr,
-			};
-			vkUpdateDescriptorSets(vkDevice, 1, &vkWrite, 0, nullptr);
-
-			outViews[i] = new(EMemoryTag::RHI) VulkanUnorderedAccessView(
-				this, gpuResource, descriptorHeap, descriptorStartIndex + i, vkImageView);
-		}
-		else
-		{
-			// #todo-vulkan: createUAV other dimensions
-			CHECK_NO_ENTRY();
-		}
-	}
-
-	vkUpdateDescriptorSets(vkDevice, (uint32)writeSets.size(), writeSets.data(), 0, nullptr);
+	// #todo-vulkan: If all objects in inGpuResources have the same type,
+	// a single VkWriteDescriptorSet can cover multiple items in pImageInfo or pBufferInfo.
+	// But I designed this API for DX12 first, where it doesn't matter if a GPUResource if a buffer or a texture,
+	// so here we go...
+	createUAVUtil(numViews, outViews, inDescriptorHeap, inGpuResources, inCreateParams);
 }
 
 ShaderResourceView* VulkanDevice::createSRV(GPUResource* gpuResource, const ShaderResourceViewDesc& createParams)
@@ -1457,106 +1337,8 @@ RenderTargetView* VulkanDevice::createRTV(GPUResource* gpuResource, const Render
 
 UnorderedAccessView* VulkanDevice::createUAV(GPUResource* gpuResource, DescriptorHeap* descriptorHeap, const UnorderedAccessViewDesc& createParams)
 {
-	VulkanDescriptorPool* pool = static_cast<VulkanDescriptorPool*>(descriptorHeap);
-	VkDescriptorSet vkDescSet = pool->getVkDescriptorSetGlobal();
-	// In Vulkan backend, only persistent heaps are allowed for writing descriptors.
-	// Volatile views must copy descriptors from persistent heaps.
-	CHECK(pool->getCreateParams().purpose == EDescriptorHeapPurpose::Persistent);
-	CHECK(vkDescSet != VK_NULL_HANDLE);
-
-	VulkanUnorderedAccessView* uav = nullptr;
-
-	const uint32 descriptorIndex = descriptorHeap->allocateDescriptorIndex();
-
-	if (createParams.viewDimension == EUAVDimension::Buffer)
-	{
-		const uint32 descriptorBinding = pool->getDescriptorBindingIndex(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
-
-		VkDescriptorBufferInfo bufferInfo{
-			.buffer = (VkBuffer)(gpuResource->getRawResource()),
-			.offset = createParams.buffer.firstElement * createParams.buffer.structureByteStride,
-			.range  = createParams.buffer.numElements * createParams.buffer.structureByteStride,
-		};
-		if (createParams.buffer.structureByteStride == 0)
-		{
-			bufferInfo.range = VK_WHOLE_SIZE;
-		}
-
-		VkWriteDescriptorSet vkWrite{
-			.sType            = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-			.pNext            = nullptr,
-			.dstSet           = vkDescSet,
-			.dstBinding       = descriptorBinding,
-			.dstArrayElement  = descriptorIndex,
-			.descriptorCount  = 1,
-			.descriptorType   = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
-			.pImageInfo       = nullptr,
-			.pBufferInfo      = &bufferInfo,
-			.pTexelBufferView = nullptr,
-		};
-		vkUpdateDescriptorSets(vkDevice, 1, &vkWrite, 0, nullptr);
-		
-		uav = new(EMemoryTag::RHI) VulkanUnorderedAccessView(
-			this, gpuResource, descriptorHeap, descriptorIndex, bufferInfo);
-	}
-	else if (createParams.viewDimension == EUAVDimension::Texture2D)
-	{
-		TextureKind* textureKind = static_cast<TextureKind*>(gpuResource);
-		EPixelFormat textureFormat = textureKind->internal_getShapeDesc().format;
-		VkImageAspectFlags aspectMask = isDepthStencilFormat(textureFormat)
-			? VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT
-			: VK_IMAGE_ASPECT_COLOR_BIT;
-
-		VkImageViewCreateInfo createInfo{
-			.sType            = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
-			.pNext            = nullptr,
-			.flags            = (VkImageViewCreateFlags)0,
-			.image            = (VkImage)(gpuResource->getRawResource()),
-			.viewType         = into_vk::imageViewType(createParams.viewDimension),
-			.format           = into_vk::pixelFormat(createParams.format),
-			.components       = (VkComponentSwizzle)0,
-			.subresourceRange = VkImageSubresourceRange{
-				.aspectMask     = aspectMask,
-				.baseMipLevel   = createParams.texture2D.mipSlice,
-				.levelCount     = 1,
-				.baseArrayLayer = createParams.texture2D.planeSlice,
-				.layerCount     = 1,
-			}
-		};
-
-		VkImageView vkImageView = VK_NULL_HANDLE;
-		VkResult vkRet = vkCreateImageView(vkDevice, &createInfo, nullptr, &vkImageView);
-		CHECK(vkRet == VK_SUCCESS);
-
-		const uint32 descriptorBinding = pool->getDescriptorBindingIndex(VK_DESCRIPTOR_TYPE_STORAGE_IMAGE);
-		VkDescriptorImageInfo imageInfo{
-			.sampler     = VK_NULL_HANDLE,
-			.imageView   = vkImageView,
-			.imageLayout = VK_IMAGE_LAYOUT_GENERAL,
-		};
-		VkWriteDescriptorSet vkWrite{
-			.sType            = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-			.pNext            = nullptr,
-			.dstSet           = vkDescSet,
-			.dstBinding       = descriptorBinding,
-			.dstArrayElement  = descriptorIndex,
-			.descriptorCount  = 1,
-			.descriptorType   = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
-			.pImageInfo       = &imageInfo,
-			.pBufferInfo      = nullptr,
-			.pTexelBufferView = nullptr,
-		};
-		vkUpdateDescriptorSets(vkDevice, 1, &vkWrite, 0, nullptr);
-
-		uav = new(EMemoryTag::RHI) VulkanUnorderedAccessView(
-			this, gpuResource, descriptorHeap, descriptorIndex, vkImageView);
-	}
-	else
-	{
-		// #todo-vulkan: createUAV other dimensions
-		CHECK_NO_ENTRY();
-	}
-
+	UnorderedAccessView* uav = nullptr;
+	createUAVUtil(1, &uav, descriptorHeap, &gpuResource, &createParams);
 	return uav;
 }
 
@@ -2021,6 +1803,139 @@ ShaderResourceView* VulkanDevice::createSRVUtil(GPUResource* gpuResource, Descri
 	}
 
 	return srv;
+}
+
+void VulkanDevice::createUAVUtil(
+	uint32 numViews, UnorderedAccessView** outViews,
+	DescriptorHeap* inDescriptorHeap,
+	GPUResource** inGpuResources,
+	const UnorderedAccessViewDesc* inCreateParams)
+{
+	VulkanDescriptorPool* pool = static_cast<VulkanDescriptorPool*>(inDescriptorHeap);
+	VkDescriptorSet vkDescSet = pool->getVkDescriptorSetGlobal();
+	// In Vulkan backend, only persistent heaps are allowed for writing descriptors.
+	// Volatile views must copy descriptors from persistent heaps.
+	CHECK(pool->getCreateParams().purpose == EDescriptorHeapPurpose::Persistent);
+	CHECK(vkDescSet != VK_NULL_HANDLE);
+
+	// Precompute total counts to prevent resizing of std::vector.
+	uint32 numBuffers = 0, numTextures = 0;
+	for (uint32 i = 0; i < numViews; ++i)
+	{
+		EUAVDimension dim = inCreateParams[i].viewDimension;
+		if (dim == EUAVDimension::Buffer) numBuffers += 1;
+		else if (dim == EUAVDimension::Texture2D) numTextures += 1;
+		else CHECK_NO_ENTRY();
+	}
+
+	std::vector<VkDescriptorBufferInfo> bufferInfoArray;
+	std::vector<VkDescriptorImageInfo> imageInfoArray;
+	std::vector<VkWriteDescriptorSet> writeSets;
+	bufferInfoArray.reserve(numBuffers);
+	imageInfoArray.reserve(numTextures);
+	writeSets.reserve(numViews);
+
+	const uint32 descriptorStartIndex = inDescriptorHeap->allocateDescriptorIndexChunk(numViews);
+
+	for (uint32 i = 0; i < numViews; ++i)
+	{
+		const UnorderedAccessViewDesc& createParams = inCreateParams[i];
+		GPUResource* gpuResource = inGpuResources[i];
+
+		if (createParams.viewDimension == EUAVDimension::Buffer)
+		{
+			const uint32 descriptorBinding = pool->getDescriptorBindingIndex(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
+
+			VkDescriptorBufferInfo bufferInfo{
+				.buffer = (VkBuffer)(gpuResource->getRawResource()),
+				.offset = createParams.buffer.firstElement * createParams.buffer.structureByteStride,
+				.range  = createParams.buffer.numElements * createParams.buffer.structureByteStride,
+			};
+			if (createParams.buffer.structureByteStride == 0)
+			{
+				bufferInfo.range = VK_WHOLE_SIZE;
+			}
+			bufferInfoArray.emplace_back(bufferInfo);
+
+			VkWriteDescriptorSet vkWrite{
+				.sType            = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+				.pNext            = nullptr,
+				.dstSet           = vkDescSet,
+				.dstBinding       = descriptorBinding,
+				.dstArrayElement  = descriptorStartIndex + i,
+				.descriptorCount  = 1,
+				.descriptorType   = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+				.pImageInfo       = nullptr,
+				.pBufferInfo      = &bufferInfoArray[bufferInfoArray.size() - 1],
+				.pTexelBufferView = nullptr,
+			};
+			writeSets.emplace_back(vkWrite);
+		
+			outViews[i] = new(EMemoryTag::RHI) VulkanUnorderedAccessView(
+				this, gpuResource, inDescriptorHeap, descriptorStartIndex + i, bufferInfo);
+		}
+		else if (createParams.viewDimension == EUAVDimension::Texture2D)
+		{
+			TextureKind* textureKind = static_cast<TextureKind*>(gpuResource);
+			EPixelFormat textureFormat = textureKind->internal_getShapeDesc().format;
+			VkImageAspectFlags aspectMask = isDepthStencilFormat(textureFormat)
+				? VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT
+				: VK_IMAGE_ASPECT_COLOR_BIT;
+
+			VkImageViewCreateInfo createInfo{
+				.sType            = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+				.pNext            = nullptr,
+				.flags            = (VkImageViewCreateFlags)0,
+				.image            = (VkImage)(gpuResource->getRawResource()),
+				.viewType         = into_vk::imageViewType(createParams.viewDimension),
+				.format           = into_vk::pixelFormat(createParams.format),
+				.components       = (VkComponentSwizzle)0,
+				.subresourceRange = VkImageSubresourceRange{
+					.aspectMask     = aspectMask,
+					.baseMipLevel   = createParams.texture2D.mipSlice,
+					.levelCount     = 1,
+					.baseArrayLayer = createParams.texture2D.planeSlice,
+					.layerCount     = 1,
+				}
+			};
+
+			VkImageView vkImageView = VK_NULL_HANDLE;
+			VkResult vkRet = vkCreateImageView(vkDevice, &createInfo, nullptr, &vkImageView);
+			CHECK(vkRet == VK_SUCCESS);
+
+			const uint32 descriptorBinding = pool->getDescriptorBindingIndex(VK_DESCRIPTOR_TYPE_STORAGE_IMAGE);
+			VkDescriptorImageInfo imageInfo{
+				.sampler     = VK_NULL_HANDLE,
+				.imageView   = vkImageView,
+				.imageLayout = VK_IMAGE_LAYOUT_GENERAL,
+			};
+			imageInfoArray.emplace_back(imageInfo);
+
+			VkWriteDescriptorSet vkWrite{
+				.sType            = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+				.pNext            = nullptr,
+				.dstSet           = vkDescSet,
+				.dstBinding       = descriptorBinding,
+				.dstArrayElement  = descriptorStartIndex + i,
+				.descriptorCount  = 1,
+				.descriptorType   = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
+				.pImageInfo       = &imageInfoArray[imageInfoArray.size() - 1],
+				.pBufferInfo      = nullptr,
+				.pTexelBufferView = nullptr,
+			};
+			vkUpdateDescriptorSets(vkDevice, 1, &vkWrite, 0, nullptr);
+
+			outViews[i] = new(EMemoryTag::RHI) VulkanUnorderedAccessView(
+				this, gpuResource, inDescriptorHeap, descriptorStartIndex + i, vkImageView);
+		}
+		else
+		{
+			// #todo-vulkan: createUAV other dimensions
+			CHECK_NO_ENTRY();
+		}
+	}
+
+	vkUpdateDescriptorSets(vkDevice, (uint32)writeSets.size(), writeSets.data(), 0, nullptr);
 }
 
 #endif // COMPILE_BACKEND_VULKAN
