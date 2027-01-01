@@ -120,6 +120,94 @@ namespace RHI
 			delete renderDevice;
 		}
 
+		void EnsureConsecutiveDescriptorIndices()
+		{
+			// 1. Initialization
+
+			RenderDevice* renderDevice = rhi_test::createHeadlessDevice(graphicsAPI);
+			DescriptorHeap* srvHeap = createDescriptorHeap(renderDevice, EDescriptorHeapType::SRV, 20);
+			DescriptorHeap* uavHeap = createDescriptorHeap(renderDevice, EDescriptorHeapType::UAV, 20);
+
+			BufferCreateParams bufferParams{
+				.sizeInBytes = 1024 * sizeof(uint32),
+				.alignment   = 0,
+				.accessFlags = EBufferAccessFlags::SRV | EBufferAccessFlags::UAV,
+			};
+
+			const uint32 kNumBuffers = 10;
+			Buffer* buffers[kNumBuffers];
+			for (uint32 i = 0; i < kNumBuffers; ++i)
+			{
+				buffers[i] = renderDevice->createBuffer(bufferParams);
+				Assert::IsTrue(buffers[i] != nullptr, L"Failed to create a Buffer");
+			}
+
+			const ShaderResourceViewDesc invalidSrvDesc = { EPixelFormat::UNKNOWN, ESRVDimension::Unknown, {.buffer = {} } };
+			const UnorderedAccessViewDesc invalidUavDesc = { EPixelFormat::UNKNOWN, EUAVDimension::Unknown, {.buffer = {} } };
+			ShaderResourceViewDesc srvDescs[kNumBuffers] = { invalidSrvDesc, };
+			UnorderedAccessViewDesc uavDescs[kNumBuffers] = { invalidUavDesc, };
+			ShaderResourceView* SRVs[kNumBuffers];
+			UnorderedAccessView* UAVs[kNumBuffers];
+
+			for (uint32 i = 0; i < kNumBuffers; ++i)
+			{
+				srvDescs[i] = ShaderResourceViewDesc{
+					.format        = EPixelFormat::UNKNOWN,
+					.viewDimension = ESRVDimension::Buffer,
+					.buffer        = BufferSRVDesc{
+						.firstElement        = 0,
+						.numElements         = 1024,
+						.structureByteStride = sizeof(uint32),
+						.flags               = EBufferSRVFlags::None,
+					},
+				};
+			}
+			for (uint32 i = 0; i < kNumBuffers; ++i)
+			{
+				uavDescs[i] = UnorderedAccessViewDesc{
+					.format        = EPixelFormat::UNKNOWN,
+					.viewDimension = EUAVDimension::Buffer,
+					.buffer        = BufferUAVDesc{
+						.firstElement         = 0,
+						.numElements          = 1024,
+						.structureByteStride  = sizeof(uint32),
+						.counterOffsetInBytes = 0,
+						.flags                = EBufferUAVFlags::None,
+					},
+				};
+			}
+
+			renderDevice->createSRVArray(kNumBuffers, SRVs, srvHeap, (GPUResource**)buffers, srvDescs);
+			renderDevice->createUAVArray(kNumBuffers, UAVs, uavHeap, (GPUResource**)buffers, uavDescs);
+
+			// 2. Validation
+
+			uint32 firstIndex = SRVs[0]->getDescriptorIndexInHeap();
+			for (uint32 i = 1; i < kNumBuffers; ++i)
+			{
+				uint32 descIndex = SRVs[i]->getDescriptorIndexInHeap();
+				Assert::IsTrue(descIndex == firstIndex + i, L"SRV descriptor index is not consecutive");
+			}
+
+			firstIndex = UAVs[0]->getDescriptorIndexInHeap();
+			for (uint32 i = 0; i < kNumBuffers; ++i)
+			{
+				uint32 descIndex = UAVs[i]->getDescriptorIndexInHeap();
+				Assert::IsTrue(descIndex == firstIndex + i, L"UAV descriptor index is not consecutive");
+			}
+
+			// 3. Cleanup
+
+			for (uint32 i = 0; i < kNumBuffers; ++i) delete SRVs[i];
+			for (uint32 i = 0; i < kNumBuffers; ++i) delete UAVs[i];
+			delete srvHeap;
+			delete uavHeap;
+			for (uint32 i = 0; i < kNumBuffers; ++i) delete buffers[i];
+
+			renderDevice->destroy();
+			delete renderDevice;
+		}
+
 	// Utils
 	protected:
 		DescriptorHeap* createDescriptorHeap(RenderDevice* device, EDescriptorHeapType type, uint32 numDescriptors)
@@ -138,18 +226,26 @@ namespace RHI
 	TEST_CLASS(TestBufferResourceViewD3D12), TestBufferResourceViewBase<ERenderDeviceRawAPI::DirectX12>
 	{
 	public:
-		TEST_METHOD(CreateSingleView)
+		TEST_METHOD(EnsureUniqueDescriptorIndices)
 		{
 			TestBufferResourceViewBase::EnsureUniqueDescriptorIndices();
+		}
+		TEST_METHOD(EnsureConsecutiveDescriptorIndices)
+		{
+			TestBufferResourceViewBase::EnsureConsecutiveDescriptorIndices();
 		}
 	};
 
 	TEST_CLASS(TestBufferResourceViewVulkan), TestBufferResourceViewBase<ERenderDeviceRawAPI::Vulkan>
 	{
 	public:
-		TEST_METHOD(CreateSingleView)
+		TEST_METHOD(EnsureUniqueDescriptorIndices)
 		{
 			TestBufferResourceViewBase::EnsureUniqueDescriptorIndices();
+		}
+		TEST_METHOD(EnsureConsecutiveDescriptorIndices)
+		{
+			TestBufferResourceViewBase::EnsureConsecutiveDescriptorIndices();
 		}
 	};
 }
