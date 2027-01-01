@@ -70,8 +70,8 @@ void D3DAccelerationStructure::prebuild(
 		blasScratchOffset[blasIndex] = currScratchOffset;
 		blasResultOffset[blasIndex] = currResultOffset;
 
-		currScratchOffset += prebuildInfo.ScratchDataSizeInBytes;
-		currResultOffset += prebuildInfo.ResultDataMaxSizeInBytes;
+		currScratchOffset += Cymath::alignBytes64(prebuildInfo.ScratchDataSizeInBytes, D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BYTE_ALIGNMENT);
+		currResultOffset += Cymath::alignBytes64(prebuildInfo.ResultDataMaxSizeInBytes, D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BYTE_ALIGNMENT);
 	}
 
 	allocateUAVBuffer(
