@@ -11,10 +11,10 @@ enum class EApplicationReturnCode : int32
 
 struct ApplicationCreateParams
 {
-	void* nativeWindowHandle = nullptr;
-	std::wstring applicationName = L"ApplicationName";
-	//int32 numProgramArguments = 0;
-	//char** programArguments = nullptr;
+	void*        nativeWindowHandle  = nullptr;
+	std::wstring applicationName     = L"ApplicationName";
+	int32        numProgramArguments = 0;       // C++ main function arguments
+	wchar_t**    programArguments    = nullptr; // C++ main function arguments
 };
 
 class ApplicationBase

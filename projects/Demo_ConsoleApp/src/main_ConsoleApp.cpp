@@ -23,7 +23,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogApp);
 class DemoConsoleApp : public ConsoleApplication
 {
 protected:
-    virtual void onExecute() override
+    virtual void onExecute(int argc, wchar_t* argv[]) override
     {
 		// #todo-application: How to gracefully manage virtual paths?
 		ResourceFinder::get().addBaseDirectory(APP_SHADERS_DIR);
@@ -196,11 +196,13 @@ private:
 	}
 };
 
-int main()
+int wmain(int argc, wchar_t* argv[])
 {
     ApplicationCreateParams createParams{
-        .nativeWindowHandle = NULL,
-        .applicationName = L"ConsoleApplication",
+        .nativeWindowHandle  = NULL,
+        .applicationName     = L"ConsoleApplication",
+		.numProgramArguments = argc,
+		.programArguments    = argv,
     };
 
     DemoConsoleApp app;

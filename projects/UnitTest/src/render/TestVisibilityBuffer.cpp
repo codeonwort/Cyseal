@@ -64,7 +64,7 @@ public:
 	{}
 
 protected:
-	virtual void onExecute() override
+	virtual void onExecute(int argc, wchar_t* argv[]) override
 	{
 		onInitialize();
 		while (onTick()) {}

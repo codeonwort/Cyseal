@@ -15,22 +15,28 @@ int APIENTRY wWinMain(
 	_In_     int       nCmdShow)
 {
 	UNREFERENCED_PARAMETER(hPrevInstance);
-	UNREFERENCED_PARAMETER(lpCmdLine);
-	UNREFERENCED_PARAMETER(nCmdShow);
+
+	int32 numArgs = 0;
+	LPWSTR* wCmdArgs = ::CommandLineToArgvW(lpCmdLine, &numArgs);
 
 	app = new TestApplication;
 	app->setWindowTitle(L"Hello world");
 	app->setWindowPosition(200, 200);
 	app->setWindowSize(WINDOW_WIDTH, WINDOW_HEIGHT);
 
-	ApplicationCreateParams createParams;
-	createParams.nativeWindowHandle = hInstance;
-	createParams.applicationName = L"StudyDirectX12";
+	ApplicationCreateParams createParams{
+		.nativeWindowHandle  = hInstance,
+		.applicationName     = L"TestApplication",
+		.numProgramArguments = numArgs,
+		.programArguments    = wCmdArgs,
+	};
 	
 	// Enters the main loop.
 	EApplicationReturnCode ret = app->launch(createParams);
 
 	CHECK(ret == EApplicationReturnCode::Ok);
+
+	::LocalFree(wCmdArgs);
 
 	return 0;
 }

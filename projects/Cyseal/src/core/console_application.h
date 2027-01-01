@@ -7,11 +7,11 @@ class ConsoleApplication : public ApplicationBase
 public:
 	virtual EApplicationReturnCode launch(const ApplicationCreateParams& createParams) override
 	{
-		onExecute();
+		onExecute(createParams.numProgramArguments, createParams.programArguments);
 
 		return EApplicationReturnCode::Ok;
 	}
 
 protected:
-	virtual void onExecute() = 0;
+	virtual void onExecute(int numProgramArguments, wchar_t* programArguments[]) = 0;
 };
