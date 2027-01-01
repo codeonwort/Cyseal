@@ -82,6 +82,9 @@ public:
 	virtual void onInitialize(const RenderDeviceCreateParams& createParams) = 0;
 	virtual void onDestroy() {}
 
+	/// Invoked by device users, then the device does something (like DRED report in D3D12).
+	virtual void onDeviceRemoved() {}
+
 	virtual void recreateSwapChain(void* nativeWindowHandle, uint32 width, uint32 height) = 0;
 
 	virtual void flushCommandQueue() = 0;

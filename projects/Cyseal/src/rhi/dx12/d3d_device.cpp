@@ -82,6 +82,22 @@ static void reportD3DLiveObjects()
 #endif
 }
 
+static void reportDRED(ID3D12Device* device)
+{
+#if ENABLE_DRED
+	WRL::ComPtr<ID3D12DeviceRemovedExtendedData1> dred;
+	HR(device->QueryInterface(IID_PPV_ARGS(&dred)));
+
+	D3D12_DRED_AUTO_BREADCRUMBS_OUTPUT1 dreadBreadcrumbsOutput;
+	D3D12_DRED_PAGE_FAULT_OUTPUT dredPageFaultOutput;
+	HR(dred->GetAutoBreadcrumbsOutput1(&dreadBreadcrumbsOutput));
+	HR(dred->GetPageFaultAllocationOutput(&dredPageFaultOutput));
+
+	// #todo-dx12: Print DRED output somewhere?
+	// https://microsoft.github.io/DirectX-Specs/d3d/DeviceRemovedExtendedData.html
+#endif
+}
+
 D3DDevice::D3DDevice()
 	: RenderDevice()
 {
@@ -340,6 +356,11 @@ void D3DDevice::onDestroy()
 		pixHandle = NULL;
 	}
 #endif
+}
+
+void D3DDevice::onDeviceRemoved()
+{
+	reportDRED(device.Get());
 }
 
 void D3DDevice::initializeDearImgui()

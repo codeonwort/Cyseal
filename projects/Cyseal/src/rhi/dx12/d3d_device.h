@@ -22,6 +22,8 @@ public:
 
 	virtual void onDestroy() override;
 
+	virtual void onDeviceRemoved() override;
+
 	virtual void recreateSwapChain(void* nativeWindowHandle, uint32 width, uint32 height) override;
 
 	virtual void flushCommandQueue() override;

@@ -78,7 +78,7 @@ void D3DSwapChain::initialize(
 		.nodeMask       = 0,
 		.purpose        = EDescriptorHeapPurpose::Persistent,
 	};
-	heapRTV = UniquePtr<DescriptorHeap>(gRenderDevice->createDescriptorHeap(heapDesc));
+	heapRTV = UniquePtr<DescriptorHeap>(device->createDescriptorHeap(heapDesc));
 
 	swapChainBuffers.initialize(SWAP_CHAIN_BUFFER_COUNT);
 	backBufferRTVs.initialize(SWAP_CHAIN_BUFFER_COUNT);
@@ -160,7 +160,7 @@ void D3DSwapChain::createSwapchainImages()
 			.viewDimension = ERTVDimension::Texture2D,
 			.texture2D     = Texture2DRTVDesc {.mipSlice = 0, .planeSlice = 0 },
 		};
-		auto rtv = gRenderDevice->createRTV(swapChainBuffers.at(i), heapRTV.get(), rtvDesc);
+		auto rtv = device->createRTV(swapChainBuffers.at(i), heapRTV.get(), rtvDesc);
 		backBufferRTVs[i] = UniquePtr<RenderTargetView>(rtv);
 	}
 }
@@ -171,11 +171,9 @@ void D3DSwapChain::present(bool vsync)
 	UINT flags = vsync ? 0 : DXGI_PRESENT_ALLOW_TEARING;
 	HRESULT hResult = rawSwapChain->Present(syncInterval, flags);
 
-	// #todo-dx12: Report DRED log
-	// https://microsoft.github.io/DirectX-Specs/d3d/DeviceRemovedExtendedData.html
 	if (hResult == DXGI_ERROR_DEVICE_REMOVED || hResult == DXGI_ERROR_DEVICE_RESET)
 	{
-		CHECK_NO_ENTRY();
+		device->onDeviceRemoved();
 	}
 
 	HR(hResult);
