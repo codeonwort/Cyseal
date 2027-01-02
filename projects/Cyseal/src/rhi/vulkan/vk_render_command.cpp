@@ -589,15 +589,18 @@ void VulkanRenderCommandList::bindComputeShaderParameters(
 			continue;
 		}
 
-		// #todo-vulkan-shader: What to use?
-		CHECK(inParam.destOffsetIn32BitValues == param->range.offset);
+		// param->range.offset and param->range.size specifies the entire region of a push constant.
+		// SPT may update only subregion of a push constant.
+		uint32 offset = param->range.offset + 4 * inParam.destOffsetIn32BitValues; // offset by 1 => 4 bytes
+		uint32 size = 4 * (uint32)inParam.values.size();
+		CHECK(offset + size <= param->range.offset + param->range.size);
 
 		vkCmdPushConstants(
 			currentCommandBuffer,
 			vkPipelineLayout,
 			VK_SHADER_STAGE_COMPUTE_BIT,
-			param->range.offset,
-			param->range.size,
+			offset,
+			size,
 			inParam.values.data());
 	}
 
@@ -623,10 +626,34 @@ void VulkanRenderCommandList::bindComputeShaderParameters(
 	}
 }
 
-void VulkanRenderCommandList::updateComputeRootConstants(ComputePipelineState* pipelineState, const ShaderParameterTable* parameters)
+void VulkanRenderCommandList::updateComputeRootConstants(ComputePipelineState* pipelineState, const ShaderParameterTable* inParameters)
 {
-	// #todo-vulkan
-	CHECK_NO_ENTRY();
+	VulkanComputePipelineState* computePSO = static_cast<VulkanComputePipelineState*>(pipelineState);
+	VkPipelineLayout vkPipelineLayout = computePSO->getVkPipelineLayout();
+
+	for (const auto& inParam : inParameters->_pushConstants)
+	{
+		const VulkanPushConstantParameter* param = computePSO->findPushConstantParameter(inParam.name);
+		if (param == nullptr)
+		{
+			reportUndeclaredShaderParameter(inParam.name.c_str());
+			continue;
+		}
+
+		// param->range.offset and param->range.size specifies the entire region of a push constant.
+		// SPT may update only subregion of a push constant.
+		uint32 offset = param->range.offset + 4 * inParam.destOffsetIn32BitValues; // offset by 1 => 4 bytes
+		uint32 size = 4 * (uint32)inParam.values.size();
+		CHECK(offset + size <= param->range.offset + param->range.size);
+
+		vkCmdPushConstants(
+			currentCommandBuffer,
+			vkPipelineLayout,
+			VK_SHADER_STAGE_COMPUTE_BIT,
+			offset,
+			size,
+			inParam.values.data());
+	}
 }
 
 void VulkanRenderCommandList::dispatchCompute(uint32 threadGroupX, uint32 threadGroupY, uint32 threadGroupZ)
