@@ -1608,6 +1608,10 @@ void VulkanDevice::createSRVUtil(
 	imageInfoArray.reserve(numTextures);
 	writeSets.reserve(numViews);
 
+	// Not as intuitive as DX12 impl, but track resource dimensions and construct only single VkWriteDescriptorSet instance
+	// if all resources have tye same dimension.
+	ESRVDimension prevDimension = ESRVDimension::Unknown;
+
 	for (uint32 i = 0; i < numViews; ++i)
 	{
 		const ShaderResourceViewDesc& viewDesc = inViewDescs[i];
@@ -1629,19 +1633,27 @@ void VulkanDevice::createSRVUtil(
 			}
 			bufferInfoArray.emplace_back(bufferInfo);
 
-			VkWriteDescriptorSet vkWrite{
-				.sType            = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-				.pNext            = nullptr,
-				.dstSet           = vkDescSet,
-				.dstBinding       = descriptorBinding,
-				.dstArrayElement  = descriptorStartIndex + i,
-				.descriptorCount  = 1,
-				.descriptorType   = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
-				.pImageInfo       = nullptr,
-				.pBufferInfo      = &bufferInfoArray[bufferInfoArray.size() - 1],
-				.pTexelBufferView = nullptr,
-			};
-			writeSets.emplace_back(vkWrite);
+			if (prevDimension == viewDesc.viewDimension)
+			{
+				auto& lastSet = writeSets[writeSets.size() - 1];
+				lastSet.descriptorCount += 1;
+			}
+			else
+			{
+				VkWriteDescriptorSet vkWrite{
+					.sType            = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+					.pNext            = nullptr,
+					.dstSet           = vkDescSet,
+					.dstBinding       = descriptorBinding,
+					.dstArrayElement  = descriptorStartIndex + i,
+					.descriptorCount  = 1,
+					.descriptorType   = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+					.pImageInfo       = nullptr,
+					.pBufferInfo      = &bufferInfoArray[bufferInfoArray.size() - 1],
+					.pTexelBufferView = nullptr,
+				};
+				writeSets.emplace_back(vkWrite);
+			}
 		
 			outViews[i] = new(EMemoryTag::RHI) VulkanShaderResourceView(
 				this, gpuResource, inDescriptorHeap, descriptorStartIndex + i, vkBuffer);
@@ -1684,19 +1696,27 @@ void VulkanDevice::createSRVUtil(
 			};
 			imageInfoArray.emplace_back(imageInfo);
 
-			VkWriteDescriptorSet vkWrite{
-				.sType            = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-				.pNext            = nullptr,
-				.dstSet           = vkDescSet,
-				.dstBinding       = descriptorBinding,
-				.dstArrayElement  = descriptorStartIndex + i,
-				.descriptorCount  = 1,
-				.descriptorType   = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
-				.pImageInfo       = &imageInfoArray[imageInfoArray.size() - 1],
-				.pBufferInfo      = nullptr,
-				.pTexelBufferView = nullptr,
-			};
-			writeSets.emplace_back(vkWrite);
+			if (prevDimension == viewDesc.viewDimension)
+			{
+				auto& lastSet = writeSets[writeSets.size() - 1];
+				lastSet.descriptorCount += 1;
+			}
+			else
+			{
+				VkWriteDescriptorSet vkWrite{
+					.sType            = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+					.pNext            = nullptr,
+					.dstSet           = vkDescSet,
+					.dstBinding       = descriptorBinding,
+					.dstArrayElement  = descriptorStartIndex + i,
+					.descriptorCount  = 1,
+					.descriptorType   = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
+					.pImageInfo       = &imageInfoArray[imageInfoArray.size() - 1],
+					.pBufferInfo      = nullptr,
+					.pTexelBufferView = nullptr,
+				};
+				writeSets.emplace_back(vkWrite);
+			}
 
 			outViews[i] = new(EMemoryTag::RHI) VulkanShaderResourceView(
 				this, gpuResource, inDescriptorHeap, descriptorStartIndex + i, vkImageView);
@@ -1706,6 +1726,8 @@ void VulkanDevice::createSRVUtil(
 			// #todo-vulkan: createSRVUtil other dimensions
 			CHECK_NO_ENTRY();
 		}
+
+		prevDimension = viewDesc.viewDimension;
 	}
 
 	vkUpdateDescriptorSets(vkDevice, (uint32)writeSets.size(), writeSets.data(), 0, nullptr);
@@ -1740,7 +1762,7 @@ void VulkanDevice::createUAVUtil(
 	imageInfoArray.reserve(numTextures);
 	writeSets.reserve(numViews);
 
-	// Not as intuitive as DX12 impl, but track resource types and construct only single VkWriteDescriptorSet instance
+	// Not as intuitive as DX12 impl, but track resource dimensions and construct only single VkWriteDescriptorSet instance
 	// if all resources have tye same dimension.
 	EUAVDimension prevDimension = EUAVDimension::Unknown;
 
