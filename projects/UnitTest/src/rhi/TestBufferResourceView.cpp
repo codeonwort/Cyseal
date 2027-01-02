@@ -186,14 +186,14 @@ namespace RHI
 			for (uint32 i = 1; i < kNumBuffers; ++i)
 			{
 				uint32 descIndex = SRVs[i]->getDescriptorIndexInHeap();
-				Assert::IsTrue(descIndex == firstIndex + i, L"SRV descriptor index is not consecutive");
+				Assert::IsTrue(descIndex == firstIndex + i, L"SRV descriptor indices are not consecutive");
 			}
 
 			firstIndex = UAVs[0]->getDescriptorIndexInHeap();
 			for (uint32 i = 0; i < kNumBuffers; ++i)
 			{
 				uint32 descIndex = UAVs[i]->getDescriptorIndexInHeap();
-				Assert::IsTrue(descIndex == firstIndex + i, L"UAV descriptor index is not consecutive");
+				Assert::IsTrue(descIndex == firstIndex + i, L"UAV descriptor indices are not consecutive");
 			}
 
 			// 3. Cleanup

@@ -1807,7 +1807,7 @@ void VulkanDevice::createUAVUtil(
 				};
 				writeSets.emplace_back(vkWrite);
 			}
-		
+			
 			outViews[i] = new(EMemoryTag::RHI) VulkanUnorderedAccessView(
 				this, gpuResource, inDescriptorHeap, descriptorStartIndex + i, bufferInfo);
 		}
