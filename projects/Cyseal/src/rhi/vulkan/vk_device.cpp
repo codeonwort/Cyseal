@@ -1609,7 +1609,7 @@ void VulkanDevice::createSRVUtil(
 	writeSets.reserve(numViews);
 
 	// Not as intuitive as DX12 impl, but track resource dimensions and construct only single VkWriteDescriptorSet instance
-	// if all resources have tye same dimension.
+	// if all resources have the same dimension.
 	ESRVDimension prevDimension = ESRVDimension::Unknown;
 
 	for (uint32 i = 0; i < numViews; ++i)
@@ -1763,7 +1763,7 @@ void VulkanDevice::createUAVUtil(
 	writeSets.reserve(numViews);
 
 	// Not as intuitive as DX12 impl, but track resource dimensions and construct only single VkWriteDescriptorSet instance
-	// if all resources have tye same dimension.
+	// if all resources have the same dimension.
 	EUAVDimension prevDimension = EUAVDimension::Unknown;
 
 	for (uint32 i = 0; i < numViews; ++i)
