@@ -164,7 +164,7 @@ private:
 	VkExtent2D chooseSwapExtent(const VkSurfaceCapabilitiesKHR& capabilities, uint32 windowWidth, uint32 windowHeight);
 
 	void createSRVUtil(uint32 numViews, ShaderResourceView** outViews, DescriptorHeap* inDescriptorHeap, uint32 descriptorStartIndex, GPUResource** inGpuResources, const ShaderResourceViewDesc* inViewDescs);
-	void createUAVUtil(uint32 numViews, UnorderedAccessView** outViews, DescriptorHeap* descriptorHeap, uint32 descriptorStartIndex, GPUResource** inGpuResources, const UnorderedAccessViewDesc* inCreateParams);
+	void createUAVUtil(uint32 numViews, UnorderedAccessView** outViews, DescriptorHeap* descriptorHeap, uint32 descriptorStartIndex, GPUResource** inGpuResources, const UnorderedAccessViewDesc* inViewDescs);
 
 private:
 	VkInstance                  vkInstance = VK_NULL_HANDLE;

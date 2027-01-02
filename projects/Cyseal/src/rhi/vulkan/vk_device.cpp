@@ -1714,7 +1714,7 @@ void VulkanDevice::createSRVUtil(
 void VulkanDevice::createUAVUtil(
 	uint32 numViews, UnorderedAccessView** outViews,
 	DescriptorHeap* inDescriptorHeap, uint32 descriptorStartIndex,
-	GPUResource** inGpuResources, const UnorderedAccessViewDesc* inCreateParams)
+	GPUResource** inGpuResources, const UnorderedAccessViewDesc* inViewDescs)
 {
 	VulkanDescriptorPool* pool = static_cast<VulkanDescriptorPool*>(inDescriptorHeap);
 	VkDescriptorSet vkDescSet = pool->getVkDescriptorSetGlobal();
@@ -1727,7 +1727,7 @@ void VulkanDevice::createUAVUtil(
 	uint32 numBuffers = 0, numTextures = 0;
 	for (uint32 i = 0; i < numViews; ++i)
 	{
-		EUAVDimension dim = inCreateParams[i].viewDimension;
+		EUAVDimension dim = inViewDescs[i].viewDimension;
 		if (dim == EUAVDimension::Buffer) numBuffers += 1;
 		else if (dim == EUAVDimension::Texture2D) numTextures += 1;
 		else CHECK_NO_ENTRY();
@@ -1740,49 +1740,56 @@ void VulkanDevice::createUAVUtil(
 	imageInfoArray.reserve(numTextures);
 	writeSets.reserve(numViews);
 
-	// #todo-vulkan: If all objects in inGpuResources have the same type,
-	// a single VkWriteDescriptorSet can cover multiple items in pImageInfo or pBufferInfo.
-	// But I designed this API for DX12 first, where it doesn't matter if a GPUResource if a buffer or a texture,
-	// so here we go...
-	// #wip: Can optimize if I track prev dimension == curr dimension and merge write sets!
+	// Not as intuitive as DX12 impl, but track resource types and construct only single VkWriteDescriptorSet instance
+	// if all resources have tye same dimension.
+	EUAVDimension prevDimension = EUAVDimension::Unknown;
+
 	for (uint32 i = 0; i < numViews; ++i)
 	{
-		const UnorderedAccessViewDesc& createParams = inCreateParams[i];
+		const UnorderedAccessViewDesc& viewDesc = inViewDescs[i];
 		GPUResource* gpuResource = inGpuResources[i];
 
-		if (createParams.viewDimension == EUAVDimension::Buffer)
+		if (viewDesc.viewDimension == EUAVDimension::Buffer)
 		{
 			const uint32 descriptorBinding = pool->getDescriptorBindingIndex(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
 
 			VkDescriptorBufferInfo bufferInfo{
 				.buffer = (VkBuffer)(gpuResource->getRawResource()),
-				.offset = createParams.buffer.firstElement * createParams.buffer.structureByteStride,
-				.range  = createParams.buffer.numElements * createParams.buffer.structureByteStride,
+				.offset = viewDesc.buffer.firstElement * viewDesc.buffer.structureByteStride,
+				.range  = viewDesc.buffer.numElements * viewDesc.buffer.structureByteStride,
 			};
-			if (createParams.buffer.structureByteStride == 0)
+			if (viewDesc.buffer.structureByteStride == 0)
 			{
 				bufferInfo.range = VK_WHOLE_SIZE;
 			}
 			bufferInfoArray.emplace_back(bufferInfo);
 
-			VkWriteDescriptorSet vkWrite{
-				.sType            = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-				.pNext            = nullptr,
-				.dstSet           = vkDescSet,
-				.dstBinding       = descriptorBinding,
-				.dstArrayElement  = descriptorStartIndex + i,
-				.descriptorCount  = 1,
-				.descriptorType   = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
-				.pImageInfo       = nullptr,
-				.pBufferInfo      = &bufferInfoArray[bufferInfoArray.size() - 1],
-				.pTexelBufferView = nullptr,
-			};
-			writeSets.emplace_back(vkWrite);
+			if (prevDimension == viewDesc.viewDimension)
+			{
+				auto& lastSet = writeSets[writeSets.size() - 1];
+				lastSet.descriptorCount += 1;
+			}
+			else
+			{
+				VkWriteDescriptorSet vkWrite{
+					.sType            = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+					.pNext            = nullptr,
+					.dstSet           = vkDescSet,
+					.dstBinding       = descriptorBinding,
+					.dstArrayElement  = descriptorStartIndex + i,
+					.descriptorCount  = 1,
+					.descriptorType   = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+					.pImageInfo       = nullptr,
+					.pBufferInfo      = &bufferInfoArray[bufferInfoArray.size() - 1],
+					.pTexelBufferView = nullptr,
+				};
+				writeSets.emplace_back(vkWrite);
+			}
 		
 			outViews[i] = new(EMemoryTag::RHI) VulkanUnorderedAccessView(
 				this, gpuResource, inDescriptorHeap, descriptorStartIndex + i, bufferInfo);
 		}
-		else if (createParams.viewDimension == EUAVDimension::Texture2D)
+		else if (viewDesc.viewDimension == EUAVDimension::Texture2D)
 		{
 			TextureKind* textureKind = static_cast<TextureKind*>(gpuResource);
 			EPixelFormat textureFormat = textureKind->internal_getShapeDesc().format;
@@ -1795,14 +1802,14 @@ void VulkanDevice::createUAVUtil(
 				.pNext            = nullptr,
 				.flags            = (VkImageViewCreateFlags)0,
 				.image            = (VkImage)(gpuResource->getRawResource()),
-				.viewType         = into_vk::imageViewType(createParams.viewDimension),
-				.format           = into_vk::pixelFormat(createParams.format),
+				.viewType         = into_vk::imageViewType(viewDesc.viewDimension),
+				.format           = into_vk::pixelFormat(viewDesc.format),
 				.components       = (VkComponentSwizzle)0,
 				.subresourceRange = VkImageSubresourceRange{
 					.aspectMask     = aspectMask,
-					.baseMipLevel   = createParams.texture2D.mipSlice,
+					.baseMipLevel   = viewDesc.texture2D.mipSlice,
 					.levelCount     = 1,
-					.baseArrayLayer = createParams.texture2D.planeSlice,
+					.baseArrayLayer = viewDesc.texture2D.planeSlice,
 					.layerCount     = 1,
 				}
 			};
@@ -1819,19 +1826,27 @@ void VulkanDevice::createUAVUtil(
 			};
 			imageInfoArray.emplace_back(imageInfo);
 
-			VkWriteDescriptorSet vkWrite{
-				.sType            = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-				.pNext            = nullptr,
-				.dstSet           = vkDescSet,
-				.dstBinding       = descriptorBinding,
-				.dstArrayElement  = descriptorStartIndex + i,
-				.descriptorCount  = 1,
-				.descriptorType   = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
-				.pImageInfo       = &imageInfoArray[imageInfoArray.size() - 1],
-				.pBufferInfo      = nullptr,
-				.pTexelBufferView = nullptr,
-			};
-			vkUpdateDescriptorSets(vkDevice, 1, &vkWrite, 0, nullptr);
+			if (prevDimension == viewDesc.viewDimension)
+			{
+				auto& lastSet = writeSets[writeSets.size() - 1];
+				lastSet.descriptorCount += 1;
+			}
+			else
+			{
+				VkWriteDescriptorSet vkWrite{
+					.sType            = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+					.pNext            = nullptr,
+					.dstSet           = vkDescSet,
+					.dstBinding       = descriptorBinding,
+					.dstArrayElement  = descriptorStartIndex + i,
+					.descriptorCount  = 1,
+					.descriptorType   = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
+					.pImageInfo       = &imageInfoArray[imageInfoArray.size() - 1],
+					.pBufferInfo      = nullptr,
+					.pTexelBufferView = nullptr,
+				};
+				writeSets.emplace_back(vkWrite);
+			}
 
 			outViews[i] = new(EMemoryTag::RHI) VulkanUnorderedAccessView(
 				this, gpuResource, inDescriptorHeap, descriptorStartIndex + i, vkImageView);
@@ -1841,6 +1856,8 @@ void VulkanDevice::createUAVUtil(
 			// #todo-vulkan: createUAV other dimensions
 			CHECK_NO_ENTRY();
 		}
+
+		prevDimension = viewDesc.viewDimension;
 	}
 
 	vkUpdateDescriptorSets(vkDevice, (uint32)writeSets.size(), writeSets.data(), 0, nullptr);
