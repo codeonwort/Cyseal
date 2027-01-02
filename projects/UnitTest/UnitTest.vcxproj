@@ -150,6 +150,7 @@
     <ClCompile Include="src\rhi\TestBufferSharedHandle.cpp" />
     <ClCompile Include="src\rhi\TestBufferUpload.cpp" />
     <ClCompile Include="src\rhi\TestBufferResourceView.cpp" />
+    <ClCompile Include="src\rhi\TestPushConstant.cpp" />
     <ClCompile Include="src\rhi\test_rhi_utils.cpp" />
     <ClCompile Include="src\shader\TestShaderCodegen.cpp" />
     <ClCompile Include="src\render\TestBxDF.cpp" />
