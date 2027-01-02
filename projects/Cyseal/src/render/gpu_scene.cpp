@@ -282,7 +282,7 @@ void GPUScene::generateDrawcalls(RenderCommandList* commandList, const FrameInfo
 	auto descriptorHeap = drawcallPassDescriptor.resizeDescriptorHeap(frameInfo, SPT.totalDescriptors());
 	auto pipelineState = drawcallPipelineState.get();
 
-	const uint32 dispatchX = std::min(maxDrawcalls, 1024u);
+	const uint32 dispatchX = (maxDrawcalls + 1023) / 1024;
 	commandList->setComputePipelineState(pipelineState);
 	commandList->bindComputeShaderParameters(pipelineState, &SPT, descriptorHeap);
 	commandList->dispatchCompute(dispatchX, 1, 1);

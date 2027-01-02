@@ -102,7 +102,7 @@ void writeDrawcall(uint sceneItemIx)
 [numthreads(1024, 1, 1)]
 void mainCS(uint3 tid : SV_DispatchThreadID)
 {
-	for (uint ix = tid.x; ix < passUniform.maxDrawcalls; ix += 1024)
+	if (tid.x < passUniform.maxDrawcalls)
 	{
 		writeDrawcall(tid.x);
 	}
