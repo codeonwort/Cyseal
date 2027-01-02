@@ -1116,12 +1116,9 @@ void VulkanDevice::createSRVArray(uint32 numViews, ShaderResourceView** outViews
 
 void VulkanDevice::createUAVArray(uint32 numViews, UnorderedAccessView** outViews, DescriptorHeap* inDescriptorHeap, GPUResource** inGpuResources, const UnorderedAccessViewDesc* inCreateParams)
 {
-	// #todo-vulkan: If all objects in inGpuResources have the same type,
-	// a single VkWriteDescriptorSet can cover multiple items in pImageInfo or pBufferInfo.
-	// But I designed this API for DX12 first, where it doesn't matter if a GPUResource if a buffer or a texture,
-	// so here we go...
-	// #wip: Can optimize if I track prev dimension == curr dimension and merge write sets!
-	createUAVUtil(numViews, outViews, inDescriptorHeap, inGpuResources, inCreateParams);
+	CHECK(numViews > 0);
+	const uint32 descriptorStartIndex = inDescriptorHeap->allocateDescriptorIndexChunk(numViews);
+	createUAVUtil(numViews, outViews, inDescriptorHeap, descriptorStartIndex, inGpuResources, inCreateParams);
 }
 
 ShaderResourceView* VulkanDevice::createSRV(GPUResource* gpuResource, const ShaderResourceViewDesc& createParams)
@@ -1218,8 +1215,9 @@ RenderTargetView* VulkanDevice::createRTV(GPUResource* gpuResource, const Render
 
 UnorderedAccessView* VulkanDevice::createUAV(GPUResource* gpuResource, DescriptorHeap* descriptorHeap, const UnorderedAccessViewDesc& createParams)
 {
+	const uint32 descriptorIndex = descriptorHeap->allocateDescriptorIndex();
 	UnorderedAccessView* uav = nullptr;
-	createUAVUtil(1, &uav, descriptorHeap, &gpuResource, &createParams);
+	createUAVUtil(1, &uav, descriptorHeap, descriptorIndex, &gpuResource, &createParams);
 	return uav;
 }
 
@@ -1715,9 +1713,8 @@ void VulkanDevice::createSRVUtil(
 
 void VulkanDevice::createUAVUtil(
 	uint32 numViews, UnorderedAccessView** outViews,
-	DescriptorHeap* inDescriptorHeap,
-	GPUResource** inGpuResources,
-	const UnorderedAccessViewDesc* inCreateParams)
+	DescriptorHeap* inDescriptorHeap, uint32 descriptorStartIndex,
+	GPUResource** inGpuResources, const UnorderedAccessViewDesc* inCreateParams)
 {
 	VulkanDescriptorPool* pool = static_cast<VulkanDescriptorPool*>(inDescriptorHeap);
 	VkDescriptorSet vkDescSet = pool->getVkDescriptorSetGlobal();
@@ -1743,8 +1740,11 @@ void VulkanDevice::createUAVUtil(
 	imageInfoArray.reserve(numTextures);
 	writeSets.reserve(numViews);
 
-	const uint32 descriptorStartIndex = inDescriptorHeap->allocateDescriptorIndexChunk(numViews);
-
+	// #todo-vulkan: If all objects in inGpuResources have the same type,
+	// a single VkWriteDescriptorSet can cover multiple items in pImageInfo or pBufferInfo.
+	// But I designed this API for DX12 first, where it doesn't matter if a GPUResource if a buffer or a texture,
+	// so here we go...
+	// #wip: Can optimize if I track prev dimension == curr dimension and merge write sets!
 	for (uint32 i = 0; i < numViews; ++i)
 	{
 		const UnorderedAccessViewDesc& createParams = inCreateParams[i];
